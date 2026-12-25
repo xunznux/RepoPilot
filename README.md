@@ -42,6 +42,8 @@ D01 需要 `RP_CHAT_BASE_URL`（兼容基地址，去掉末尾的 `/chat/complet
 
 先读 [AGENTS.md](AGENTS.md)、[进度](docs/PROGRESS.md)、[决策](docs/DECISIONS.md) 和 [Git 工作流](docs/GIT_WORKFLOW.md)。可在 Codex 中输入 `$task-bootstrap 只检查 RepoPilot 当前状态，给出下一任务和验收条件`，也可按 [Skill 原文](.agents/skills/task-bootstrap/SKILL.md) 手动执行。
 
+开发任务结束或暂停时，AI 负责更新进度、记录已确定的决策并同步使用说明，无需手填。仓库没有后台监听。若会话意外关闭，下一次继续开发时 AI 会对照 Git 和复测结果补记。仅请求检查时保持只读。
+
 [飞书技术方案](https://my.feishu.cn/wiki/JHgRwiXceiCvmRkUUA9c4pmBn9c) 以最新修订为准。[AI 辅助开发手册](https://my.feishu.cn/wiki/ZNt6w2aD0iGDzmkdn8kca1Lfn2e) 约定协作节奏。已授权的本地 lark-cli 可按需只读查询，例如
 
 ```sh
