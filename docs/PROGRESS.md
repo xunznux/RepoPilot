@@ -24,13 +24,22 @@
 1. 为什么 WeKnora 的 `internal/models/api/embeddings.go` 允许读取却不会入库？
 2. 怎样证明 A 的可运行性不依赖 Graph？
 
-## 下一任务 · D01 · TODO · FR01 起点
+## 当前任务 · D01 · IN_PROGRESS · FR01 起点
 
-目标为锁定仓库与模型协议。先执行 `make verify` 和 `make doctor`，再对照技术方案第 02、03、04 章。缺 `RP_CHAT_BASE_URL`、`RP_CHAT_MODEL`、`RP_CHAT_KEY` 时仍可做协议设计和离线测试，真实验收保持未通过。
+从干净的 main `3a83d71` 新建 `feat/d01-model-protocol`。本轮只更新本记录，尚未创建 Go 包或安装 SDK。已用 lark-cli 核对方案修订 144 的开篇、第 01–03、04（D01）、11 章和手册修订 29 的第 02 章。第 02 章的清单与本地 repos.lock 逐字节一致。
+
+- **开工复测**　`make verify` 工程检查通过，无 Go 包，测试跳过。`make doctor` 离线检查按预期非零退出，当前进程缺 `RP_CHAT_BASE_URL`、`RP_CHAT_MODEL`、`RP_CHAT_KEY`。协议设计和离线测试可继续。CLI 尚未实现，回放未测，真实联调受阻。
 
 - **本人先做**　对照 Eino [Generate 与工具绑定](https://github.com/cloudwego/eino/blob/2a53e467b071335fc9010f829f7a9aae76743668/components/model/interface.go#L32-L103)、[FunctionCall 与 ToolCall](https://github.com/cloudwego/eino/blob/2a53e467b071335fc9010f829f7a9aae76743668/schema/message.go#L124-L144)、[消息字段](https://github.com/cloudwego/eino/blob/2a53e467b071335fc9010f829f7a9aae76743668/schema/message.go#L503-L532)，画普通文本与指定工具两条请求/响应，标出内部类型、协议转换点和失败输入。先独立解释，再动手。
 - **AI 配合**　先讨论按请求传 tools 与绑定客户端的取舍，审查协议草图和反例。D01 开发范围仅限命令装配、core 消息及 Model 契约、model 适配、相关测试和依赖。按分工协助样板，不代写核心逻辑。
 - **停止条件**　实现后才运行 `go run ./cmd/repopilot doctor`。显示两个锁定仓库、实际模型 ID 和脱敏结果。真实非流式文本与强制 `list_tree` 均须通过，检查名称、非空调用 ID 与可解码参数。缺配置仅报变量名并非零退出。第二配置可用回放验证装配，须标明未联调。本人能解释后再记完成。D02 才执行工具，D03 才写循环。
+
+### D01 学习与复盘
+
+AI 已核对固定提交的模型接口、工具绑定和消息字段。下一步由本人画两次独立探测的报文流程，标注协议边界并列反例。耗时、人工核对与返工、主要错误、口述和独立复现情况未知，未评分。下次先审草图再进入 Go 契约设计。
+
+1. HTTP 200 且外层响应能解码，为什么 `function.arguments` 仍可能无效？
+2. 同一轮两次调用同名函数时，哪个字段能让后续结果准确归属？
 
 ## 后续风险与交接习惯
 
