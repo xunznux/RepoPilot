@@ -1,0 +1,10 @@
+# 本地配置与运行数据
+.env
+.env.*
+!.env.example
+.repopilot/
+bin/
+*.test
+coverage.out
+coverage.html
+.DS_Store

@@ -1,0 +1,44 @@
+.PHONY: help setup doctor test verify
+
+help:
+	@echo 'setup   检查本地工具与 Go Module'
+	@echo 'doctor  检查 D01 环境变量是否齐全（离线）'
+	@echo 'test    运行 Go 测试，无包时明确跳过'
+	@echo 'verify  检查工程文件、锁清单、Git 差异和 Go 测试'
+
+setup:
+	@git --version
+	@go version
+	@command -v curl >/dev/null
+	@curl --version | head -1
+	@jq --version
+	@test "$$(go env GOMOD)" = "$$(pwd -P)/go.mod"
+	@go list -m
+
+doctor: setup
+	@missing=0; for name in RP_CHAT_BASE_URL RP_CHAT_MODEL RP_CHAT_KEY; do \
+		if ! printenv "$$name" | grep -q '[^[:space:]]'; then \
+			echo "缺少 $$name"; missing=1; \
+		fi; \
+	done; \
+	test "$$missing" = 0 && echo '变量已设置，未请求模型'
+
+test:
+	@packages=$$(go list ./...) || exit 1; \
+	if test -z "$$packages"; then \
+		echo 'SKIP 无 Go 包，未执行 go test'; \
+	else \
+		go test ./...; \
+	fi
+
+verify: setup test
+	@for file in AGENTS.md README.md docs/PROGRESS.md docs/DECISIONS.md \
+		docs/GIT_WORKFLOW.md .agents/skills/task-bootstrap/SKILL.md .gitignore .env.example; do \
+		test -s "$$file" || { echo "缺失或为空 $$file"; exit 1; }; \
+	done
+	@jq -es 'length == 1 and .[0].schema_version == 1' repos.lock >/dev/null
+	@jq -e '[.repos[].repo] | sort == ["Tencent/WeKnora","cloudwego/eino"]' repos.lock >/dev/null
+	@jq -e 'all(.repos[]; (.sha | test("^[0-9a-f]{40}$$")) and (.allow | type == "array" and length > 0))' repos.lock >/dev/null
+	@git diff --check
+	@git diff --cached --check
+	@echo 'OK 本地工程检查完成，未调用外部服务'

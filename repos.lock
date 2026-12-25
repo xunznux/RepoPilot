@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "repos": [
+    {
+      "repo": "cloudwego/eino",
+      "sha": "2a53e467b071335fc9010f829f7a9aae76743668",
+      "allow": [
+        "README.md",
+        "compose/",
+        "schema/",
+        "flow/agent/react/",
+        "adk/",
+        "components/"
+      ]
+    },
+    {
+      "repo": "Tencent/WeKnora",
+      "sha": "291ca9f57b02317636063ce4cb7bcaf701b6af20",
+      "allow": [
+        "README.md",
+        "internal/agent/",
+        "internal/application/service/",
+        "internal/models/api/embeddings.go",
+        "internal/models/api/embeddings_test.go"
+      ],
+      "index_include": [
+        "README.md",
+        "internal/agent/",
+        "internal/application/service/knowledgebase_search*.go"
+      ]
+    }
+  ]
+}

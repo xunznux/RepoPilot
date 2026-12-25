@@ -1,0 +1,52 @@
+# RepoPilot
+
+开源工程实践助手，面向希望核实依赖行为的 Go 开发者。比如两个参数都是 string，即使传反也能编译。RepoPilot 的目标是从固定版本的定义、调用点和测试核对实参含义，给出可回读的依据，缺少上下文时指出未知项。
+
+**目前只有 D00 工程基线。** 还没有可运行的 CLI、模型客户端或 Go 包。[进度](docs/PROGRESS.md)记录实际能力和下一任务。
+
+## 在仓库根目录复现
+
+macOS 或 Linux，Go 1.27.x、Git、GNU Make、curl 和 jq 1.6+。D00 不需要密钥、数据库或 SDK。
+
+```sh
+git status --short --branch
+git log -1 --oneline
+make setup
+make verify
+```
+
+- `setup` 检查工具及当前模块，预期显示 `example.com/repopilot`。目录检查失败时用 `go env GOMOD` 核对路径。
+- `verify` 检查协作文件、锁清单基本结构、已暂存和未暂存的 Git 差异，调用 `make test`。当前会出现 `matched no packages` 和 `SKIP`，最后显示本地工程检查完成。已有 Go 包时执行 `go test ./...`，失败会中止检查。
+- `make doctor` 仅离线检查 D01 三个环境变量是否非空。缺少时列出变量名并非零退出，不影响 D00。即使返回成功也不能证明模型支持工具调用。
+
+## 开发配置
+
+[.env.example](.env.example) 列出各阶段变量。用本机安全方式向启动进程导出变量，项目不会自动加载 `.env`。不要把凭据粘贴到聊天、终端命令历史或版本库。
+
+D01 需要 `RP_CHAT_BASE_URL`（兼容基地址，去掉末尾的 `/chat/completions`）、`RP_CHAT_MODEL`、`RP_CHAT_KEY`。所选服务须支持原生 tools 及按名称强制选择函数。真实模型验证命令将在 D01 实现。GitHub 公开读取可先匿名，限流时等待重置或使用只读 `RP_GITHUB_TOKEN`。D10 再准备 Embedding、PostgreSQL 16 和 pgvector。
+
+## 交付路线
+
+| 阶段 | 交付目标 |
+| --- | --- |
+| D01–07 · v0.1 | 原生工具循环、源码与历史查证、5 题基线 |
+| D08–14 · v0.2 | AST 和 Markdown 切片、BM25 与向量混合检索、召回对照 |
+| D15–21 · v0.3 | 主动查证、上下文管理、单文件核验、研究计划、有限复核与断点恢复 |
+| D22–24 · v1.0-a | 全新环境验收、8 道留出题、三类产品报告与故障验证 |
+| D25–28 | 优先修复 A，满足门槛才对照检索 DAG |
+| D29–30 | 冻结实际版本、演示、闭卷复现与面试 |
+
+计划中的 `ask` 用于查证，`research` 用于追溯经验和比较方案，`verify` 用于核验单份脱敏 Go 输入。三者共享原生执行循环与版本证据。A 关闭 Graph、MCP 和重排仍应独立运行。[repos.lock](repos.lock) 固定 Eino 和 WeKnora 的版本与范围，没有引入它们的运行时。
+
+## 接手入口
+
+先读 [AGENTS.md](AGENTS.md)、[进度](docs/PROGRESS.md)、[决策](docs/DECISIONS.md) 和 [Git 工作流](docs/GIT_WORKFLOW.md)。可在 Codex 中输入 `$task-bootstrap 只检查 RepoPilot 当前状态，给出下一任务和验收条件`，也可按 [Skill 原文](.agents/skills/task-bootstrap/SKILL.md) 手动执行。
+
+[飞书技术方案](https://my.feishu.cn/wiki/JHgRwiXceiCvmRkUUA9c4pmBn9c) 以最新修订为准。[AI 辅助开发手册](https://my.feishu.cn/wiki/ZNt6w2aD0iGDzmkdn8kca1Lfn2e) 约定协作节奏。已授权的本地 lark-cli 可按需只读查询，例如
+
+```sh
+lark-cli docs +fetch --doc https://my.feishu.cn/wiki/JHgRwiXceiCvmRkUUA9c4pmBn9c --scope keyword --keyword 'D01' --context-after 3 --doc-format markdown
+lark-cli docs +fetch --doc https://my.feishu.cn/wiki/ZNt6w2aD0iGDzmkdn8kca1Lfn2e --scope outline --doc-format markdown
+```
+
+资料包按阶段取用，D07 从 `RepoPilot-guide.zip` 的 `RepoPilot/testdata/questions/dev.jsonl` 取前五题，金标仅供独立评分。当前无需解压到工作区。
