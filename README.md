@@ -15,11 +15,13 @@ make setup
 make verify
 ```
 
-- `setup` 检查工具及当前模块，预期显示 `example.com/repopilot`。目录检查失败时用 `go env GOMOD` 核对路径。
+- `setup` 检查工具及当前模块，预期显示 `xunznux.top/repopilot`。目录检查失败时用 `go env GOMOD` 核对路径。
 - `verify` 检查协作文件、锁清单基本结构、已暂存和未暂存的 Git 差异，调用 `make test`。当前会出现 `matched no packages` 和 `SKIP`，最后显示本地工程检查完成。已有 Go 包时执行 `go test ./...`，失败会中止检查。
 - `make doctor` 仅离线检查 D01 三个环境变量是否非空。缺少时列出变量名并非零退出，不影响 D00。即使返回成功也不能证明模型支持工具调用。
 
 ## 开发配置
+
+项目内包统一使用 `xunznux.top/repopilot` 作为导入前缀。本地开发直接使用仓库根目录的 [go.mod](go.mod)，无需配置 DNS。按模块路径远程安装前，需在个人域名上配置指向实际 Git 仓库的 HTTPS `go-import` 元数据，详见 [ADR-003](docs/DECISIONS.md)。
 
 [.env.example](.env.example) 列出各阶段变量。用本机安全方式向启动进程导出变量，项目不会自动加载 `.env`。不要把凭据粘贴到聊天、终端命令历史或版本库。
 

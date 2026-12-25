@@ -1,3 +1,3 @@
-module example.com/repopilot
+module xunznux.top/repopilot
 
 go 1.27.0

@@ -9,7 +9,8 @@
 ### 复现记录
 
 - **协作更新**　`docs/d00-ai-handoff` 从 `502c484` 开始。AGENTS.md 标题改为《RepoPilot 开发与 AI 协作指南》，按 [ADR-002](DECISIONS.md) 由 AI 维护记忆。已更新 README 和 task-bootstrap，`make verify` 和 Skill 格式校验通过。新会话中断补记尚未实测。
-- **模块路径待定**　临时副本关闭 Go 代理后，`go list -m` 能识别 `xunznux.com` 和 `xunznux.com/repopilot`。本机与 Google 公共 DNS 查询均返回 NXDOMAIN。公开分发前需确认域名控制权、HTTPS 与 go-import 映射，或使用实际托管路径。本地开发不受影响。
+- **模块路径已确定**　`chore/d00-module-path` 从 `99030c8` 开始，按 [ADR-003](DECISIONS.md) 使用 `xunznux.top/repopilot`。关闭代理后 `go list -m` 返回新路径，隔离副本中临时内部包导入测试通过。仓库仍无 Go 业务代码。
+- **远程安装未验证**　本机和 Google 公共 DNS 查询 `xunznux.top` 返回 NXDOMAIN，HTTPS 请求未成功。当前无 Git 远端。公开安装前需确认真实仓库地址、DNS 和 HTTPS 静态映射，均不阻塞 D01。
 - **通过**　macOS arm64，Go 1.27.4、Git 2.50.1、GNU Make 3.81。用 `git clone --no-local . <新目录>` 检出 `1c0ec86`，从新目录执行 `make setup` 和 `make verify`，复查工作区干净。首次在 /tmp 下因路径别名误判，现用文件身份比较，已复测。
 - **通过**　Skill 的 `quick_validate.py` 校验通过。按接手步骤核对 Git、文档链接和本地检查。README 的两条 lark-cli 查询可用。未在独立 Codex 新会话验证自动触发。
 - **通过**　`cmp` 逐字节比对资料包、飞书方案第 02 章与仓库的 repos.lock。Eino 省略索引规则，WeKnora 仅索引 README、agent 目录及 service 下的 knowledgebase_search*.go，均在 allow 内。临时副本把 SHA 改为 bad，检查按预期失败。用 `git check-ignore` 验证 .env、本地运行记录和 bin 被排除，.env.example 可提交。
