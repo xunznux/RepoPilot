@@ -2,13 +2,28 @@
 
 2026-12-25 · 路线 A · 尚无产品版本。D00 单列准备，D01–30 计划 150 小时，实际投入未计时。技术方案修订 144，AI 手册修订 28，均经本地 lark-cli 只读核对。后续以飞书最新版本为准。
 
-## D00 · IN_PROGRESS · 开发准备
+## D00 · DONE · 工程准备
 
-从 main 的 `fb499ff` 在 `chore/d00-bootstrap` 建立工程基线。范围为模块、协作约定、任务交接、配置、锁清单、Makefile 和项目 Skill。见 [ADR-001](DECISIONS.md)。没有 Go 业务包、SDK、运行时或数据库。待完成本地检查与干净副本交接。
+从 main 的 `fb499ff` 在 `chore/d00-bootstrap` 建立工程基线。主变更 `28a5f51`，检查修复 `1c0ec86`，见 [ADR-001](DECISIONS.md)。用 `git log -1 --oneline` 确定交接提交，现场状态以 `git status --short --branch` 为准。
+
+### 复现记录
+
+- **通过**　macOS arm64，Go 1.27.4、Git 2.50.1、GNU Make 3.81。用 `git clone --no-local . <新目录>` 检出 `1c0ec86`，从新目录执行 `make setup` 和 `make verify`，复查工作区干净。首次在 /tmp 下因路径别名误判，现用文件身份比较，已复测。
+- **通过**　Skill 的 `quick_validate.py` 校验通过。按接手步骤核对 Git、文档链接和本地检查。README 的两条 lark-cli 查询可用。未在独立 Codex 新会话验证自动触发。
+- **通过**　`cmp` 逐字节比对资料包、飞书方案第 02 章与仓库的 repos.lock。Eino 省略索引规则，WeKnora 仅索引 README、agent 目录及 service 下的 knowledgebase_search*.go，均在 allow 内。临时副本把 SHA 改为 bad，检查按预期失败。用 `git check-ignore` 验证 .env、本地运行记录和 bin 被排除，.env.example 可提交。
+- **负例与跳过**　仓库没有 Go 包，`make test` 显示 SKIP。在隔离副本放入临时 Go 测试，确认失败会阻止 verify，改为通过后检查成功。临时测试不入库，无产品测试成绩。
+- **未联调**　当前进程缺下面三项，`make doctor` 仅报缺失变量名并非零退出。用虚拟值重跑成功且未回显值。没有调用模型、安装 SDK 或访问数据库。
+
+### 学习记录
+
+本人尚未口述，未评分。
+
+1. 为什么 WeKnora 的 `internal/models/api/embeddings.go` 允许读取却不会入库？
+2. 怎样证明 A 的可运行性不依赖 Graph？
 
 ## 下一任务 · D01 · TODO · FR01 起点
 
-目标为锁定仓库与模型协议。先执行 `make verify` 和 `make doctor`，再对照技术方案第 02、03、04 章。缺 Chat 配置时仍可做协议设计和离线测试，真实验收保持未通过。
+目标为锁定仓库与模型协议。先执行 `make verify` 和 `make doctor`，再对照技术方案第 02、03、04 章。缺 `RP_CHAT_BASE_URL`、`RP_CHAT_MODEL`、`RP_CHAT_KEY` 时仍可做协议设计和离线测试，真实验收保持未通过。
 
 - **本人先做**　对照 Eino [Generate 与工具绑定](https://github.com/cloudwego/eino/blob/2a53e467b071335fc9010f829f7a9aae76743668/components/model/interface.go#L32-L103)、[FunctionCall 与 ToolCall](https://github.com/cloudwego/eino/blob/2a53e467b071335fc9010f829f7a9aae76743668/schema/message.go#L124-L144)、[消息字段](https://github.com/cloudwego/eino/blob/2a53e467b071335fc9010f829f7a9aae76743668/schema/message.go#L503-L532)，画普通文本与指定工具两条请求/响应，标出内部类型、协议转换点和失败输入。先独立解释，再动手。
 - **AI 配合**　先讨论按请求传 tools 与绑定客户端的取舍，审查协议草图和反例。D01 开发范围仅限命令装配、core 消息及 Model 契约、model 适配、相关测试和依赖。按分工协助样板，不代写核心逻辑。
@@ -16,6 +31,6 @@
 
 ## 后续风险与交接习惯
 
-D02 GitHub 匿名 API 可能限流，可等额度重置或在本地配置只读 `RP_GITHUB_TOKEN`。D10 再准备数据库和 Embedding，当前 PATH 未找到 Docker。P1 及 A+ 均未启动。
+GitHub 匿名提交查询曾返回 403，响应头显示剩余额度为 0。重置后重试两仓的 `GET /repos/{repo}/commits/{sha}` 均返回 200，完整 SHA 与锁清单一致。D02 若再遇限流，可等额度重置或在本地配置只读 `RP_GITHUB_TOKEN`。D10 再准备数据库和 Embedding，当前 PATH 未找到 Docker。P1 及 A+ 均未启动。
 
 每次收尾更新任务状态（TODO / IN_PROGRESS / PARTIAL / BLOCKED / DONE）、分支与提交、变更范围、实测证据、失败及未测项、学习缺口和下一步。D01 起另记一行协作复盘，包含耗时、AI 工作、人工核对与返工、主要错误、独立复现情况和下次改进。未知项留空。
