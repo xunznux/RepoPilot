@@ -12,7 +12,7 @@ setup:
 	@command -v curl >/dev/null
 	@curl --version | head -1
 	@jq --version
-	@test "$$(go env GOMOD)" = "$$(pwd -P)/go.mod"
+	@test go.mod -ef "$$(go env GOMOD)" || { echo '请在 Go 模块根目录运行'; exit 1; }
 	@go list -m
 
 doctor: setup
@@ -36,9 +36,12 @@ verify: setup test
 		docs/GIT_WORKFLOW.md .agents/skills/task-bootstrap/SKILL.md .gitignore .env.example; do \
 		test -s "$$file" || { echo "缺失或为空 $$file"; exit 1; }; \
 	done
-	@jq -es 'length == 1 and .[0].schema_version == 1' repos.lock >/dev/null
-	@jq -e '[.repos[].repo] | sort == ["Tencent/WeKnora","cloudwego/eino"]' repos.lock >/dev/null
-	@jq -e 'all(.repos[]; (.sha | test("^[0-9a-f]{40}$$")) and (.allow | type == "array" and length > 0))' repos.lock >/dev/null
+	@jq -es 'length == 1 and .[0].schema_version == 1' repos.lock >/dev/null \
+		|| { echo '请检查 repos.lock 的 JSON 和 schema_version'; exit 1; }
+	@jq -e '[.repos[].repo] | sort == ["Tencent/WeKnora","cloudwego/eino"]' repos.lock >/dev/null \
+		|| { echo '请检查 repos.lock 的两个仓库名'; exit 1; }
+	@jq -e 'all(.repos[]; (.sha | test("^[0-9a-f]{40}$$")) and (.allow | type == "array" and length > 0))' repos.lock >/dev/null \
+		|| { echo '请检查 repos.lock 的 SHA 和 allow 列表'; exit 1; }
 	@git diff --check
 	@git diff --cached --check
 	@echo 'OK 本地工程检查完成，未调用外部服务'
