@@ -41,7 +41,8 @@
 - **协议参考**　对照 Eino [Generate 与工具绑定](https://github.com/cloudwego/eino/blob/2a53e467b071335fc9010f829f7a9aae76743668/components/model/interface.go#L32-L103)、[FunctionCall 与 ToolCall](https://github.com/cloudwego/eino/blob/2a53e467b071335fc9010f829f7a9aae76743668/schema/message.go#L124-L144)、[消息字段](https://github.com/cloudwego/eino/blob/2a53e467b071335fc9010f829f7a9aae76743668/schema/message.go#L503-L532)，画普通文本与指定工具两条请求/响应，标出内部类型、协议转换点和失败输入。独立推演尚未核验。
 - **SDK 离线验证**　在 `ce18446` 上按方案修订 150 引入官方 OpenAI Go SDK v3.111.0，更新 go.mod、go.sum 和 README。新增 [tool_choice_test.go](../internal/model/tool_choice_test.go)。`GOPROXY=off go test -count=1 -v ./internal/model`、`go mod verify`、`go vet ./internal/...` 和 `make verify` 通过。已验证字段省略、required 字符串、按名调用对象，以及多个分支同时赋值时报错。未创建客户端，回放和真实服务均未测。
 - **按名强制调用**　AI 按开发者委托实现 [namedToolChoice](../internal/model/tool_choice.go)，只处理强制模式且显式指定一个候选名的情况。`GOPROXY=off go test -count=1 -cover -v ./internal/model`、`go vet ./internal/...` 和 `make verify` 通过。6 个映射用例验证了指定函数的请求 JSON、选中第二个声明，以及多候选、未指定、自动和禁止时返回零值与 false。独立讲解待核验。
-- **下一步**　仅处理 `namedToolChoice` 返回 false 时的 `tool_choice` 映射，区分字段省略与字符串策略。工具声明过滤、普通文本请求和历史消息中 ResponseMeta 的过滤待做。
+- **工具选择策略**　在 `9e173a1` 上，AI 按委托实现 [toToolChoice](../internal/model/tool_choice.go)，复用按名调用分支，并通过 SDK 的 OfAuto 编码 auto、required 和 none。[TestToToolChoice](../internal/model/tool_choice_test.go) 的 8 个离线用例验证请求 JSON，包括无工具时省略整个字段、强制模式下只声明一个工具但未指定名称时仍用 required。`GOPROXY=off go test -count=1 -cover ./internal/model` 通过，语句覆盖率 100%。`go vet ./internal/...` 和 `make verify` 通过。未联调真实模型。
+- **下一步**　将 `ToolSpec` 转为 SDK 的工具声明，按 `AllowedToolNames` 过滤候选，验证 `list_tree` 的参数定义。普通文本请求和历史消息中 ResponseMeta 的过滤待做。
 - **停止条件**　实现后才运行 `go run ./cmd/repopilot doctor`。显示两个锁定仓库、实际模型 ID 和脱敏结果。真实非流式文本与强制 `list_tree` 均须通过，检查名称、非空调用 ID 与可解码参数。缺配置仅报变量名并非零退出。第二配置可用回放验证装配，须标明未联调。本人能解释后再记完成。D02 才执行工具，D03 才写循环。
 
 <a name="d01-tool-choice"></a>

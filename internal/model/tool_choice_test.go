@@ -10,6 +10,38 @@ import (
 	"xunznux.top/repopilot/internal/core"
 )
 
+func TestToToolChoice(t *testing.T) {
+	list := core.WithTools([]core.ToolSpec{{Name: "list_tree"}})
+	both := core.WithTools([]core.ToolSpec{{Name: "list_tree"}, {Name: "read_file"}})
+	forbid := core.WithToolChoice(core.ToolChoiceForbidden)
+	for _, tc := range []struct {
+		name string
+		opts []core.Option
+		want any // nil 表示请求中必须省略 tool_choice。
+	}{
+		{"普通文本", nil, nil},
+		{"无工具且禁止调用", []core.Option{forbid}, nil},
+		{"声明工具默认自动选择", []core.Option{list}, "auto"},
+		{"自动选择单个候选", []core.Option{both, core.WithToolChoice(core.ToolChoiceAuto, "read_file")}, "auto"},
+		{"禁止调用已声明工具", []core.Option{list, forbid}, "none"},
+		{"强制但未指定名称", []core.Option{list, core.WithToolChoice(core.ToolChoiceForced)}, "required"},
+		{"强制从多个候选中选择", []core.Option{both, core.WithToolChoice(core.ToolChoiceForced, "list_tree", "read_file")}, "required"},
+		{
+			"按名强制调用",
+			[]core.Option{both, core.WithToolChoice(core.ToolChoiceForced, "read_file")},
+			map[string]any{"type": "function", "function": map[string]any{"name": "read_file"}},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			opts, err := core.ResolveOptions(tc.opts...)
+			if err != nil {
+				t.Fatal(err)
+			}
+			assertToolChoiceJSON(t, toToolChoice(opts), tc.want)
+		})
+	}
+}
+
 func TestNamedToolChoice(t *testing.T) {
 	list := core.WithTools([]core.ToolSpec{{Name: "list_tree"}})
 	both := core.WithTools([]core.ToolSpec{{Name: "list_tree"}, {Name: "read_file"}})
