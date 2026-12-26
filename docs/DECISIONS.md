@@ -2,6 +2,12 @@
 
 按时间倒序记录采用方案、约束、备选方案与回退方法。关联提交可用 `git log --oneline -- docs/DECISIONS.md` 追踪。
 
+## ADR-007 · D01 · 在适配层复用官方 SDK 的 tool_choice 联合类型
+
+- **选择**　按技术方案第 02 章锁定 `github.com/openai/openai-go/v3 v3.111.0`。沿用 ADR-006 的请求语义，在 `internal/model` 映射为 SDK 的 [ChatCompletionToolChoiceOptionUnionParam](https://github.com/openai/openai-go/blob/c372dfc40fc461905317483dd4786ae069ff77c2/chatcompletion.go#L3659-L3691)。SDK 类型不进入 `internal/core`。
+- **理由**　同一个协议字段可省略、传字符串或传指定函数对象。复用 SDK 能减少维护请求结构与自定义 JSON 编码的工作。代价是新增依赖，需跟踪版本及兼容服务的行为差异。[MarshalUnion](https://github.com/openai/openai-go/blob/c372dfc40fc461905317483dd4786ae069ff77c2/packages/param/encoder.go#L151-L176) 在序列化时检查分支互斥，字符串取值、候选范围和响应仍需应用校验。详见 [D01 选型对比](PROGRESS.md#d01-tool-choice)。
+- **回退**　若服务协议无法用 SDK 表达，可在适配层改用 `net/http` 和私有请求结构，保留 `core.Model`。复测请求 JSON、错误处理和超时取消，再用真实 doctor 验证按名调用。
+
 ## ADR-006 · 2026-12-26 · Model.Generate 按请求接收函数式选项
 
 - **选择**　参考 Eino [Option、WithTools 和 WithToolChoice](https://github.com/cloudwego/eino/blob/2a53e467b071335fc9010f829f7a9aae76743668/components/model/option.go#L60-L166)。用 `Generate(ctx, messages, opts...)` 表达一次非流式对话。适配器逐次调用 `ResolveOptions`。同类选项以后者为准，ResolveOptions 统一校验最终配置。工具声明和候选名单切片独立复制，嵌套参数按 ADR-005 只读共享。

@@ -37,10 +37,42 @@
 - **文档同步**　两份飞书文档已导出至 `docs/feishu/` 并加入 Git 跟踪。用 `lark-cli docs +fetch --scope full --doc-format markdown` 复取核对，106 个标题、24 个代码块、52 张表格和 36 处文内跳转已检查。手册第 1.4 节的白板缺少下载权限，保留飞书直达链接。后续在相同路径更新，手册只从飞书同步。
 - **工具声明**　在 `496ec08` 上新增 `internal/core/tool.go`、`tool_test.go`，按 [ADR-005](DECISIONS.md) 支持字段描述与 `*jsonschema.Schema`。在 go.mod 和 go.sum 锁定 `github.com/eino-contrib/jsonschema v1.0.3` 及依赖。AGENTS.md 和 README 已同步。已回读核对飞书修订 147 的 5 个变更块，同步本地方案第 02–04 章。
 - **模型接口**　按 [ADR-006](DECISIONS.md) 新增 `internal/core/model.go` 和 `model_test.go`。实现 Model 接口与单次请求的函数式选项，覆盖普通文本、自动选择、按名称强制选择和禁止调用。开发者新增 `ToolChoiceForbidden` 后，离线测试复现了“未知的工具选择策略”，已补齐解析和切换测试。按开发者选择参考 Eino 引入 `AllowedToolNames`，自动和强制模式可限定多个候选，统一校验最终配置。对照 Eino 的 `AgenticModel` 后，开发者确认沿用 `Model` 和 `Message`，暂缓泛型重构。未新增依赖。已回读核对飞书修订 150 的 3 个变更块，同步本地方案第 02–04 章。
-- **当前复测**　`go test -count=1 -cover ./internal/core`、`go test -race -count=1 ./internal/core`、`go vet ./internal/core` 和 `make verify` 通过。离线测试覆盖单个及多个候选、名单替换与清除、工具与名单切片并发隔离、无效策略、空白及重复名称、未声明工具。此前 `go mod verify` 通过。两种写法生成等价的 `list_tree` 定义，测试覆盖嵌套参数、循环引用、顶层类型冲突、组合约束和扩展字段。已有消息及用量测试通过。离线 `make doctor` 仍缺上述三项配置。尚未实现模型适配和调用结果回填，回放和真实服务均未测。
+- **当前复测**　`go test -count=1 -cover ./internal/core`、`go test -race -count=1 ./internal/core`、`go vet ./internal/core` 和 `make verify` 通过。离线测试覆盖单个及多个候选、名单替换与清除、工具与名单切片并发隔离、无效策略、空白及重复名称、未声明工具。此前 `go mod verify` 通过。两种写法生成等价的 `list_tree` 定义，测试覆盖嵌套参数、循环引用、顶层类型冲突、组合约束和扩展字段。已有消息及用量测试通过。离线 `make doctor` 仍缺上述三项配置。模型适配尚未完成，调用结果回填未实现，回放和真实服务均未测。
 - **协议参考**　对照 Eino [Generate 与工具绑定](https://github.com/cloudwego/eino/blob/2a53e467b071335fc9010f829f7a9aae76743668/components/model/interface.go#L32-L103)、[FunctionCall 与 ToolCall](https://github.com/cloudwego/eino/blob/2a53e467b071335fc9010f829f7a9aae76743668/schema/message.go#L124-L144)、[消息字段](https://github.com/cloudwego/eino/blob/2a53e467b071335fc9010f829f7a9aae76743668/schema/message.go#L503-L532)，画普通文本与指定工具两条请求/响应，标出内部类型、协议转换点和失败输入。独立推演尚未核验。
-- **下一步**　仅讨论 `internal/model` 适配器的请求映射。开发者先推演普通文本与指定 list_tree 的请求字段，AI 对照协议检查工具选择及 ResponseMeta 的过滤。引入 SDK 前说明影响。
+- **SDK 离线验证**　在 `ce18446` 上按方案修订 150 引入官方 OpenAI Go SDK v3.111.0，更新 go.mod、go.sum 和 README。新增 [tool_choice_test.go](../internal/model/tool_choice_test.go)。`GOPROXY=off go test -count=1 -v ./internal/model`、`go mod verify`、`go vet ./internal/...` 和 `make verify` 通过。已验证字段省略、required 字符串、按名调用对象，以及多个分支同时赋值时报错。未创建客户端，回放和真实服务均未测。
+- **按名强制调用**　AI 按开发者委托实现 [namedToolChoice](../internal/model/tool_choice.go)，只处理强制模式且显式指定一个候选名的情况。`GOPROXY=off go test -count=1 -cover -v ./internal/model`、`go vet ./internal/...` 和 `make verify` 通过。6 个映射用例验证了指定函数的请求 JSON、选中第二个声明，以及多候选、未指定、自动和禁止时返回零值与 false。独立讲解待核验。
+- **下一步**　仅处理 `namedToolChoice` 返回 false 时的 `tool_choice` 映射，区分字段省略与字符串策略。工具声明过滤、普通文本请求和历史消息中 ResponseMeta 的过滤待做。
 - **停止条件**　实现后才运行 `go run ./cmd/repopilot doctor`。显示两个锁定仓库、实际模型 ID 和脱敏结果。真实非流式文本与强制 `list_tree` 均须通过，检查名称、非空调用 ID 与可解码参数。缺配置仅报变量名并非零退出。第二配置可用回放验证装配，须标明未联调。本人能解释后再记完成。D02 才执行工具，D03 才写循环。
+
+<a name="d01-tool-choice"></a>
+
+### D01 选型对比 · tool_choice 的 Go 表示
+
+开发者提出用 `any` 或沿用 `ParamsOneOf` 的思路。选择在适配层复用官方 SDK 的联合类型，原因与回退见 [ADR-007](DECISIONS.md)。自己用 `net/http` 可以直接控制请求字节、减少依赖，但也要自行维护协议字段、序列化和错误转换。
+
+| 方案 | 优点 | 代价与适用边界 |
+| --- | --- | --- |
+| `any` | 可直接编码字符串和对象，适合原型 | 数字、布尔值等错误类型也能编译，调用方需自行校验 |
+| `OneOf` 结构体（SDK 采用） | 每个分支有明确类型，统一编码，调用方可复用构造函数 | 仍可同时填写多个字段，需要运行时检查互斥。字符串分支也不能保证枚举合法 |
+| 封闭接口 | 非导出标记方法限制包外直接实现，一个接口值只持有一种动态类型，具体值可直接编码 | 包外可通过嵌入获得方法集。若需解码，还要识别 JSON 形状。自建接口需再转换为 SDK 参数 |
+| 泛型类型约束 | 编译期限定可接受的类型，适合复用泛型函数 | 约束不能直接用作普通字段。不同类型实参生成不同请求类型，按运行时策略切换较繁琐 |
+
+**协议反例**　只有 list_tree 一个候选时，`"required"` 也可能让模型选中它，但只能证明模型接受强制调用。doctor 必须发送 `{"type":"function","function":{"name":"list_tree"}}`，再检查返回的函数名、调用 ID 和参数。SDK 用 `OfAuto` 表示字符串分支，`OfFunctionToolChoice` 表示指定函数分支，二者同时设置时 `json.Marshal` 返回错误。
+
+### D01 设计备忘 · 可选参数与 Go 零值
+
+**何时需要额外状态**　假设将来支持 `Temperature`，省略该字段表示沿用服务端默认值，显式传 `0` 表示请求使用零值。普通 `float64` 无法区分这两种意图，直接加 `omitempty` 还会丢掉显式的零。判断依据是业务能否区分这两种输入。
+
+| 表示方式 | 能表达的状态 | 取舍 |
+| --- | --- | --- |
+| `T` | 值本身 | 最简单。当前 `MinLength` 省略和设为零都不限制字符串长度 |
+| `*T` | 未设置、已设置（含零值） | 适合少量字段。`Usage == nil` 表示未知，`&TokenUsage{}` 表示有记录且各计数为零 |
+| 自定义 `Optional[T]` | 用 `value T` 和 `set bool` 区分未设置与已设置 | 可跨字段复用，需维护构造、取值和映射逻辑。两态本身无法独立表达显式 null |
+| SDK 的 `param.Opt[T]` | 省略、显式 null、已设置（含零值） | 配合 SDK 的字段标签和编码器使用。仅放在适配层，仍需确认服务是否接受 null 和具体取值 |
+
+**源码与反例**　见锁定版本的 [Opt、NewOpt 和 Valid](https://github.com/openai/openai-go/blob/c372dfc40fc461905317483dd4786ae069ff77c2/packages/param/option.go#L11-L43)。`param.Opt[string]{}` 和 `openai.String("")` 的 Value 都是空字符串，后者标记为已设置。`Valid()` 只说明有非 null 值，不能证明空字符串是合法的 `tool_choice`。只有请求中整个联合类型未设置时，SDK 才通过 `omitzero` 省略该字段。
+
+**当前取舍**　D01 保留 `ToolChoice` 的自动默认值和 `Usage` 指针，暂不新增通用类型。将来多个参数需要保留显式零值时，再评估在 core 引入两态 `Optional[T]`，由适配器转换到 SDK。仅当业务还要区分显式 null 时再考虑三态。
 
 ### D01 学习与复盘
 

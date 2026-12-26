@@ -8,7 +8,7 @@
 
 macOS 或 Linux，Go 1.27.x、Git、GNU Make、curl 和 jq 1.6+。D00 不需要密钥、数据库或 SDK。
 
-D01 的工具声明使用 `github.com/eino-contrib/jsonschema v1.0.3`，版本与校验信息见 [go.mod](go.mod) 和 [go.sum](go.sum)。首次验证需要下载缺少的 Go 模块。缓存齐全后可以离线测试，无需模型密钥。
+D01 的工具声明使用 `github.com/eino-contrib/jsonschema v1.0.3`，模型适配层使用官方 `github.com/openai/openai-go/v3 v3.111.0`。版本与校验信息见 [go.mod](go.mod) 和 [go.sum](go.sum)。首次验证需要下载缺少的 Go 模块。缓存齐全后可以离线测试，无需模型密钥。
 
 ```sh
 git status --short --branch
