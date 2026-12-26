@@ -1,6 +1,6 @@
 # 当前进度
 
-2026-12-25 · 路线 A · 尚无产品版本。D00 单列准备，D01–30 计划 150 小时，实际投入未计时。技术方案修订 144，AI 手册修订 29，均经本地 lark-cli 只读核对。后续以飞书最新版本为准。
+2026-12-26 · 路线 A · 尚无产品版本。D00 单列准备，D01–30 计划 150 小时，实际投入未计时。[技术方案](feishu/TECHNICAL_PLAN.md)修订 145，[AI 手册](feishu/AI_GUIDE.md)修订 29。开发者当前确认的实现选择优先，冲突时按 AGENTS.md 同步本地 Markdown 和飞书技术方案。
 
 ## D00 · DONE · 工程准备
 
@@ -28,6 +28,7 @@
 
 从干净的 main `3a83d71` 新建 `feat/d01-model-protocol`。本轮只更新本记录，尚未创建 Go 包或安装 SDK。已用 lark-cli 核对方案修订 144 的开篇、第 01–03、04（D01）、11 章和手册修订 29 的第 02 章。第 02 章的清单与本地 repos.lock 逐字节一致。
 
+- **文档同步**　两份飞书文档已导出至 `docs/feishu/` 并加入 Git 跟踪。用 `lark-cli docs +fetch --scope full --doc-format markdown` 复取核对，106 个标题、24 个代码块、52 张表格和 36 处文内跳转已检查。手册第 1.4 节的白板缺少下载权限，保留飞书直达链接。后续在相同路径更新，手册只从飞书同步。
 - **开工复测**　`make verify` 工程检查通过，无 Go 包，测试跳过。`make doctor` 离线检查按预期非零退出，当前进程缺 `RP_CHAT_BASE_URL`、`RP_CHAT_MODEL`、`RP_CHAT_KEY`。协议设计和离线测试可继续。CLI 尚未实现，回放未测，真实联调受阻。
 
 - **本人先做**　对照 Eino [Generate 与工具绑定](https://github.com/cloudwego/eino/blob/2a53e467b071335fc9010f829f7a9aae76743668/components/model/interface.go#L32-L103)、[FunctionCall 与 ToolCall](https://github.com/cloudwego/eino/blob/2a53e467b071335fc9010f829f7a9aae76743668/schema/message.go#L124-L144)、[消息字段](https://github.com/cloudwego/eino/blob/2a53e467b071335fc9010f829f7a9aae76743668/schema/message.go#L503-L532)，画普通文本与指定工具两条请求/响应，标出内部类型、协议转换点和失败输入。先独立解释，再动手。

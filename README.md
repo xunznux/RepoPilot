@@ -46,7 +46,12 @@ D01 需要 `RP_CHAT_BASE_URL`（兼容基地址，去掉末尾的 `/chat/complet
 
 开发任务结束或暂停时，AI 负责更新进度、记录已确定的决策并同步使用说明，无需手填。仓库没有后台监听。若会话意外关闭，下一次继续开发时 AI 会对照 Git 和复测结果补记。仅请求检查时保持只读。
 
-[飞书技术方案](https://my.feishu.cn/wiki/JHgRwiXceiCvmRkUUA9c4pmBn9c) 以最新修订为准。[AI 辅助开发手册](https://my.feishu.cn/wiki/ZNt6w2aD0iGDzmkdn8kca1Lfn2e) 约定协作节奏。已授权的本地 lark-cli 可按需只读查询，例如
+| 开发参考 | Git 跟踪的 Markdown | 飞书原文 |
+| --- | --- | --- |
+| 技术方案与实施计划 | [本地方案](docs/feishu/TECHNICAL_PLAN.md) · [D01](docs/feishu/TECHNICAL_PLAN.md#d01) | [技术方案](https://my.feishu.cn/wiki/JHgRwiXceiCvmRkUUA9c4pmBn9c) |
+| AI 辅助开发手册 | [本地手册](docs/feishu/AI_GUIDE.md) | [协作手册](https://my.feishu.cn/wiki/ZNt6w2aD0iGDzmkdn8kca1Lfn2e) |
+
+文首标明对应的飞书修订号。方案与开发者当前确认的选择冲突时，按当前选择实现，由 AI 同步更新本地方案和飞书原文。手册从飞书同步到本地。两份资料仅供开发参考。接手时可用本地 lark-cli 只读查询，例如
 
 ```sh
 lark-cli docs +fetch --doc https://my.feishu.cn/wiki/JHgRwiXceiCvmRkUUA9c4pmBn9c --scope keyword --keyword 'D01' --context-after 3 --doc-format markdown
