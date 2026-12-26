@@ -1,6 +1,6 @@
 # 当前进度
 
-2026-12-26 · 路线 A · 尚无产品版本。D00 单列准备，D01–30 计划 150 小时，实际投入未计时。[技术方案](feishu/TECHNICAL_PLAN.md)修订 145，[AI 手册](feishu/AI_GUIDE.md)修订 29。开发者当前确认的实现选择优先，冲突时按 AGENTS.md 同步本地 Markdown 和飞书技术方案。
+2026-12-26 · 路线 A · 尚无产品版本。D00 单列准备，D01–30 计划 150 小时，实际投入未计时。[技术方案](feishu/TECHNICAL_PLAN.md)修订 150，[AI 手册](feishu/AI_GUIDE.md)修订 29。开发者当前确认的实现选择优先，冲突时按 AGENTS.md 同步本地 Markdown 和飞书技术方案。
 
 ## D00 · DONE · 工程准备
 
@@ -26,24 +26,31 @@
 
 ## 当前任务 · D01 · IN_PROGRESS · FR01 起点
 
-从干净的 main `3a83d71` 新建 `feat/d01-model-protocol`。本轮只更新本记录，尚未创建 Go 包或安装 SDK。已用 lark-cli 核对方案修订 144 的开篇、第 01–03、04（D01）、11 章和手册修订 29 的第 02 章。第 02 章的清单与本地 repos.lock 逐字节一致。
+从干净的 main `3a83d71` 新建 `feat/d01-model-protocol`。已用 lark-cli 核对方案修订 144 的开篇、第 01–03、04（D01）、11 章和手册修订 29 的第 02 章。开工时第 02 章的清单与本地 repos.lock 逐字节一致。
 
-- **文档同步**　两份飞书文档已导出至 `docs/feishu/` 并加入 Git 跟踪。用 `lark-cli docs +fetch --scope full --doc-format markdown` 复取核对，106 个标题、24 个代码块、52 张表格和 36 处文内跳转已检查。手册第 1.4 节的白板缺少下载权限，保留飞书直达链接。后续在相同路径更新，手册只从飞书同步。
+- **FR01 版本更新**　按开发者要求将 [repos.lock](../repos.lock) 中 WeKnora 从 `291ca9f5` 更新为本地 HEAD [`3d8a8142`](https://github.com/Tencent/WeKnora/commit/3d8a814284a4622f48c9353df37044d3c8265142)。Eino、读取和索引范围不变。飞书修订 145 已同步锁清单、命令和引用。GitHub 提交页与本地 SHA 一致，公开 README 的 Git blob ID 与本地一致，D02 参考的 `registry.go` 和 `param_validate.go` 两版无差异。
+
 - **开工复测**　`make verify` 工程检查通过，无 Go 包，测试跳过。`make doctor` 离线检查按预期非零退出，当前进程缺 `RP_CHAT_BASE_URL`、`RP_CHAT_MODEL`、`RP_CHAT_KEY`。协议设计和离线测试可继续。CLI 尚未实现，回放未测，真实联调受阻。
 
-- **本人先做**　对照 Eino [Generate 与工具绑定](https://github.com/cloudwego/eino/blob/2a53e467b071335fc9010f829f7a9aae76743668/components/model/interface.go#L32-L103)、[FunctionCall 与 ToolCall](https://github.com/cloudwego/eino/blob/2a53e467b071335fc9010f829f7a9aae76743668/schema/message.go#L124-L144)、[消息字段](https://github.com/cloudwego/eino/blob/2a53e467b071335fc9010f829f7a9aae76743668/schema/message.go#L503-L532)，画普通文本与指定工具两条请求/响应，标出内部类型、协议转换点和失败输入。先独立解释，再动手。
-- **AI 配合**　先讨论按请求传 tools 与绑定客户端的取舍，审查协议草图和反例。D01 开发范围仅限命令装配、core 消息及 Model 契约、model 适配、相关测试和依赖。按分工协助样板，不代写核心逻辑。
+- **调用结构**　按开发者意愿参考 Eino，将方案第 03 章的扁平 `Call` 拆为 `ToolCall`（调用 ID）和内嵌于其 `Function` 字段的 `FunctionCall`（名称、参数）。模型生成的实参仍以 `json.RawMessage` 保存。D01 仅支持非流式函数调用，暂不引入 `Index`、`Type` 和 `Extra`。
+- **响应信息**　基础消息与测试已提交为 `1153cef`。本轮在 `internal/core/message.go` 和 `message_test.go` 实现并测试 [ADR-004](DECISIONS.md) 中的 `Message.ResponseMeta` 和 `TokenUsage`。已同步 AGENTS.md、README 和接手 Skill。通过 lark-cli 回读[技术方案修订 145](https://my.feishu.cn/wiki/JHgRwiXceiCvmRkUUA9c4pmBn9c#doxcnwTZsdguxrgQ6wD7GmJVp6b)，38 个更新块的文字和链接符合预期，第 03 章消息类型与代码一致。
+- **文档同步**　两份飞书文档已导出至 `docs/feishu/` 并加入 Git 跟踪。用 `lark-cli docs +fetch --scope full --doc-format markdown` 复取核对，106 个标题、24 个代码块、52 张表格和 36 处文内跳转已检查。手册第 1.4 节的白板缺少下载权限，保留飞书直达链接。后续在相同路径更新，手册只从飞书同步。
+- **工具声明**　在 `496ec08` 上新增 `internal/core/tool.go`、`tool_test.go`，按 [ADR-005](DECISIONS.md) 支持字段描述与 `*jsonschema.Schema`。在 go.mod 和 go.sum 锁定 `github.com/eino-contrib/jsonschema v1.0.3` 及依赖。AGENTS.md 和 README 已同步。已回读核对飞书修订 147 的 5 个变更块，同步本地方案第 02–04 章。
+- **模型接口**　按 [ADR-006](DECISIONS.md) 新增 `internal/core/model.go` 和 `model_test.go`。实现 Model 接口与单次请求的函数式选项，覆盖普通文本、自动选择、按名称强制选择和禁止调用。开发者新增 `ToolChoiceForbidden` 后，离线测试复现了“未知的工具选择策略”，已补齐解析和切换测试。按开发者选择参考 Eino 引入 `AllowedToolNames`，自动和强制模式可限定多个候选，统一校验最终配置。对照 Eino 的 `AgenticModel` 后，开发者确认沿用 `Model` 和 `Message`，暂缓泛型重构。未新增依赖。已回读核对飞书修订 150 的 3 个变更块，同步本地方案第 02–04 章。
+- **当前复测**　`go test -count=1 -cover ./internal/core`、`go test -race -count=1 ./internal/core`、`go vet ./internal/core` 和 `make verify` 通过。离线测试覆盖单个及多个候选、名单替换与清除、工具与名单切片并发隔离、无效策略、空白及重复名称、未声明工具。此前 `go mod verify` 通过。两种写法生成等价的 `list_tree` 定义，测试覆盖嵌套参数、循环引用、顶层类型冲突、组合约束和扩展字段。已有消息及用量测试通过。离线 `make doctor` 仍缺上述三项配置。尚未实现模型适配和调用结果回填，回放和真实服务均未测。
+- **协议参考**　对照 Eino [Generate 与工具绑定](https://github.com/cloudwego/eino/blob/2a53e467b071335fc9010f829f7a9aae76743668/components/model/interface.go#L32-L103)、[FunctionCall 与 ToolCall](https://github.com/cloudwego/eino/blob/2a53e467b071335fc9010f829f7a9aae76743668/schema/message.go#L124-L144)、[消息字段](https://github.com/cloudwego/eino/blob/2a53e467b071335fc9010f829f7a9aae76743668/schema/message.go#L503-L532)，画普通文本与指定工具两条请求/响应，标出内部类型、协议转换点和失败输入。独立推演尚未核验。
+- **下一步**　仅讨论 `internal/model` 适配器的请求映射。开发者先推演普通文本与指定 list_tree 的请求字段，AI 对照协议检查工具选择及 ResponseMeta 的过滤。引入 SDK 前说明影响。
 - **停止条件**　实现后才运行 `go run ./cmd/repopilot doctor`。显示两个锁定仓库、实际模型 ID 和脱敏结果。真实非流式文本与强制 `list_tree` 均须通过，检查名称、非空调用 ID 与可解码参数。缺配置仅报变量名并非零退出。第二配置可用回放验证装配，须标明未联调。本人能解释后再记完成。D02 才执行工具，D03 才写循环。
 
 ### D01 学习与复盘
 
-AI 已核对固定提交的模型接口、工具绑定和消息字段。上一轮一次给出三项练习，开发者要求逐步讨论，已写入 AGENTS.md。下一步只画普通文本探测的一次请求与响应，等本人反馈后再继续。耗时、人工核对与返工、口述和独立复现情况未知，未评分。
+开发者选择用常量表示消息角色，并说明了 `ToolCalls` 保存调用列表、每条工具结果只关联一个 `ToolCallID`。AI 按委托实现消息结构，按开发者选择参考 Eino 组织响应信息和工具声明。本轮开发者选择方案 B，AI 实现函数式选项和离线测试。单次请求的配置隔离、`Function.Arguments` 的校验边界和未知用量的处理仍待独立讲解。耗时、人工核对与返工、完整口述和独立复现情况未知，未评分。
 
 1. HTTP 200 且外层响应能解码，为什么 `function.arguments` 仍可能无效？
-2. 同一轮两次调用同名函数时，哪个字段能让后续结果准确归属？
+2. 为什么 doctor 的第二次请求只传 `tool_choice=required` 无法验证按名称选择函数？
 
 ## 后续风险与交接习惯
 
-GitHub 匿名提交查询曾返回 403，响应头显示剩余额度为 0。重置后重试两仓的 `GET /repos/{repo}/commits/{sha}` 均返回 200，完整 SHA 与锁清单一致。D02 若再遇限流，可等额度重置或在本地配置只读 `RP_GITHUB_TOKEN`。D10 再准备数据库和 Embedding，当前 PATH 未找到 Docker。P1 及 A+ 均未启动。
+D01 更新 WeKnora 后，GitHub 匿名提交 API 首次返回 403，剩余额度为 0。重置后重试 `GET /repos/Tencent/WeKnora/commits/{sha}` 返回 200，完整提交 SHA 和根目录树 SHA 均与本地一致。D10 再准备数据库和 Embedding，当前 PATH 未找到 Docker。P1 及 A+ 均未启动。
 
 每次收尾更新任务状态（TODO / IN_PROGRESS / PARTIAL / BLOCKED / DONE）、分支与提交、变更范围、实测证据、失败及未测项、学习缺口和下一步。D01 起另记一行协作复盘，包含耗时、AI 工作、人工核对与返工、主要错误、独立复现情况和下次改进。未知项留空。

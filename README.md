@@ -2,11 +2,13 @@
 
 开源工程实践助手，面向希望核实依赖行为的 Go 开发者。比如两个参数都是 string，即使传反也能编译。RepoPilot 的目标是从固定版本的定义、调用点和测试核对实参含义，给出可回读的依据，缺少上下文时指出未知项。
 
-**目前只有 D00 工程基线。** 还没有可运行的 CLI、模型客户端或 Go 包。[进度](docs/PROGRESS.md)记录实际能力和下一任务。
+**D01 开发中。** 已建立 `internal/core` 包，尚无可运行的 CLI 或模型客户端。[进度](docs/PROGRESS.md)记录实际能力和下一任务。
 
 ## 在仓库根目录复现
 
 macOS 或 Linux，Go 1.27.x、Git、GNU Make、curl 和 jq 1.6+。D00 不需要密钥、数据库或 SDK。
+
+D01 的工具声明使用 `github.com/eino-contrib/jsonschema v1.0.3`，版本与校验信息见 [go.mod](go.mod) 和 [go.sum](go.sum)。首次验证需要下载缺少的 Go 模块。缓存齐全后可以离线测试，无需模型密钥。
 
 ```sh
 git status --short --branch
@@ -16,7 +18,7 @@ make verify
 ```
 
 - `setup` 检查工具及当前模块，预期显示 `xunznux.top/repopilot`。目录检查失败时用 `go env GOMOD` 核对路径。
-- `verify` 检查协作文件、锁清单基本结构、已暂存和未暂存的 Git 差异，调用 `make test`。当前会出现 `matched no packages` 和 `SKIP`，最后显示本地工程检查完成。已有 Go 包时执行 `go test ./...`，失败会中止检查。
+- `verify` 检查协作文件、锁清单基本结构、已暂存和未暂存的 Git 差异，调用 `make test`。已有 Go 包时执行 `go test ./...`，失败会中止检查。`[no test files]` 表示该包尚无测试文件。
 - `make doctor` 仅离线检查 D01 三个环境变量是否非空。缺少时列出变量名并非零退出，不影响 D00。即使返回成功也不能证明模型支持工具调用。
 
 ## 开发配置

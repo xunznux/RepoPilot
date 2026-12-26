@@ -33,6 +33,26 @@ type ToolCall struct {
 	Function FunctionCall
 }
 
+// TokenUsage 记录模型服务报告的本次请求用量。
+type TokenUsage struct {
+	// PromptTokens 包含本次请求发送的历史消息等输入。
+	PromptTokens int
+	// CompletionTokens 表示模型生成的 token 数。
+	CompletionTokens int
+	// TotalTokens 保留服务端报告的总量。
+	TotalTokens int
+}
+
+// ResponseMeta 保存模型响应的附加信息，供能力探测和用量统计使用。
+type ResponseMeta struct {
+	// ModelID 是服务端实际返回的模型标识，可能与请求时的别名不同。
+	ModelID string
+	// FinishReason 保留模型结束生成的原因，例如 stop、tool_calls 或 length。
+	FinishReason string
+	// Usage 为 nil 表示服务端未提供用量，不能按零消耗统计。
+	Usage *TokenUsage
+}
+
 // Message 表示对话历史中的一条消息。
 type Message struct {
 	// Role 标识这条消息的发送角色。
@@ -43,4 +63,6 @@ type Message struct {
 	ToolCalls []ToolCall
 	// ToolCallID 仅用于 RoleTool 消息，指向本条结果对应的 ToolCall.ID。
 	ToolCallID string
+	// ResponseMeta 仅用于模型响应。适配器构造下一次请求时应忽略此字段。
+	ResponseMeta *ResponseMeta
 }

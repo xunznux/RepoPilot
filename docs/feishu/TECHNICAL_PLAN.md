@@ -1,6 +1,6 @@
 # RepoPilot｜开源工程实践助手 · 30 天技术方案与实施计划
 
-> [飞书原文](https://my.feishu.cn/wiki/JHgRwiXceiCvmRkUUA9c4pmBn9c) · 修订 145
+> [飞书原文](https://my.feishu.cn/wiki/JHgRwiXceiCvmRkUUA9c4pmBn9c) · 修订 150
 
 ## 产品定位与首版能力选择
 
@@ -181,7 +181,7 @@ CLI → 解析仓库与版本 → 校验配置 → App.Run
   离线入库 → 固定提交 → 文件过滤 → 切片 → 词法与向量索引 → 发布
 ```
 
-**装配规则**　--runtime native|graph 只选择检索流水线。App 始终装配 runtime/native.Run；graph 暴露 Retriever 实现，绝不启动第二个模型循环。cmd/repopilot 负责创建所有具体对象。core 只依赖标准库，其余包依赖接口，native 不导入 graph。A 阶段传 graph 返回明确的未支持错误。
+**装配规则**　--runtime native|graph 只选择检索流水线。App 始终装配 runtime/native.Run；graph 暴露 Retriever 实现，绝不启动第二个模型循环。cmd/repopilot 负责创建所有具体对象。core 优先使用标准库，允许引入职责明确、与服务商无关的基础库。工具参数声明使用 github.com/eino-contrib/jsonschema，模型与外部服务的 SDK 类型留在适配层。其余包依赖接口，native 不导入 graph。A 阶段传 graph 返回明确的未支持错误。
 
 ### 目标目录与归属 · 按任务逐步建包
 
@@ -232,7 +232,7 @@ type Runtime interface {
     Run(context.Context, Request) (Answer, error)
 }
 type Model interface {
-    Generate(context.Context, []Message, []ToolSpec) (Message, error)
+    Generate(ctx context.Context, messages []Message, opts ...Option) (Message, error)
 }
 type EmbeddingModel interface {
     Embed(context.Context, []string) ([][]float32, error)
@@ -257,7 +257,7 @@ type RunStore interface {
 }
 ```
 
-**接口演进**　Model 表示 Chat 模型。D01 定义 Model，D02 增加 Tool，D10 增加 EmbeddingModel，D11 增加 Retriever，D13 增加 Reranker，D19 补齐 RunStore。值对象见第 03 章。Embedding 按输入顺序返回，重排结果用从 0 开始的候选下标。
+**接口演进**　Model 表示 Chat 模型。Generate 通过函数式选项配置单次请求。适配器每次调用 ResolveOptions(opts...)，不修改共享客户端。WithTools 替换工具列表，WithToolChoice 同时替换 ToolChoice 和候选名单 AllowedToolNames。自动和强制模式可传多个名称，名单为空时可选全部已声明工具。强制模式要求至少调用一个工具，禁止模式不接受名单。同类选项以后者为准。ResolveOptions 校验最终配置，声明和候选中的名称各自非空且唯一，候选必须已声明，强制模式必须有工具。D01 定义 Model，D02 增加 Tool，D10 增加 EmbeddingModel，D11 增加 Retriever，D13 增加 Reranker，D19 补齐 RunStore。值对象见第 03 章。Embedding 按输入顺序返回，重排结果用从 0 开始的候选下标。
 
 **装配与切换**　cmd/repopilot 根据配置选择 internal/model 中的适配器。兼容协议共用适配器，新协议在这里转换消息、工具调用 ID、错误与用量。SDK 类型不得进入 core。修改配置后重启 CLI，新任务使用新配置。已保存的任务继续绑定原模型配置和索引快照，恢复时如不匹配就提示恢复原配置或新建任务。
 
@@ -287,6 +287,7 @@ git init
 go mod init xunznux.top/repopilot
 mkdir -p cmd/repopilot internal/core internal/model docs
 printf '%s\n' '.env' '.repopilot/' 'bin/' >> .gitignore
+go get github.com/eino-contrib/jsonschema@v1.0.3
 go get github.com/openai/openai-go/v3@v3.111.0
 # 先写完 D01 的 main、模型适配器和测试，再执行下面两条
 go mod tidy
@@ -470,7 +471,37 @@ type Request struct {
     Scope Scope
     Budget Budget
 }
-type ToolSpec struct { Name, Description string; Params json.RawMessage }
+type DataType string
+const (
+    TypeObject  DataType = "object"
+    TypeArray   DataType = "array"
+    TypeString  DataType = "string"
+    TypeInteger DataType = "integer"
+    TypeNumber  DataType = "number"
+    TypeBoolean DataType = "boolean"
+    TypeNull    DataType = "null"
+)
+type ParameterInfo struct {
+    Type      DataType
+    Desc      string
+    Required  bool
+    Enum      []string
+    MinLength int
+    ElemInfo  *ParameterInfo
+    SubParams map[string]*ParameterInfo
+}
+// NewParamsOneOfByParams 接收只读字段树，生成的对象禁止额外字段。
+// NewParamsOneOfByJSONSchema 接收 *jsonschema.Schema，完整声明须为 object 类型。
+// ToJSONSchema() (*jsonschema.Schema, error) 返回只读定义。完整入口共享传入的指针。
+type ParamsOneOf struct {
+    params map[string]*ParameterInfo
+    schema *jsonschema.Schema
+}
+type ToolSpec struct {
+    Name        string
+    Description string
+    Params      *ParamsOneOf // nil 表示无参
+}
 type RoleType string
 const (
     RoleSystem    RoleType = "system"
@@ -610,7 +641,7 @@ type Snapshot struct {
 
 ### 从模型响应到可交付答案
 
-**D01 · 先验证工具协议**　doctor 发两次请求。第一次只要简短文本，第二次只声明 list_tree 并强制选择该函数，提示查询根目录。参数定义为下例。检查 name、非空 ID 与 arguments 可解码即可，D02 才真正访问 GitHub。普通 ask 恢复 tool_choice=auto。
+**D01 · 先验证工具协议**　doctor 发两次请求。第一次不传选项，只要简短文本，省略 tools 和 tool_choice。第二次用 WithTools([]ToolSpec{listTree}) 只声明 list_tree，用 WithToolChoice(ToolChoiceForced, "list_tree") 按名称强制调用该函数，提示查询根目录。强制模式显式指定一个名称时，适配器将 tool_choice 映射为指定函数的对象，仅传 required 无法验证按名称选择。强制模式未指定名称或指定多个名称时用 required。自动和强制模式若提供候选名单，适配器只发送名单内的工具声明。下例的 path 可用 ParameterInfo{Type: TypeString, MinLength: 1, Required: true} 声明，也可用 \*jsonschema.Schema 声明完整参数对象。适配器调用 ToJSONSchema() 取得定义并映射到 parameters，转换失败时停止发送请求。FunctionCall.Arguments 仍用 json.RawMessage 保存模型生成的实参，执行前须另行校验。检查 name、非空 ID 与 arguments 可解码即可，D02 才真正访问 GitHub。普通 ask 只传 WithTools，默认采用 ToolChoiceAuto，对应 tool_choice=auto。若本轮保留工具声明但禁止调用，传 WithToolChoice(ToolChoiceForbidden)，适配器将其映射为 tool_choice=none。未声明工具时仍省略 tools 和 tool_choice。
 
 ```json
 {
@@ -780,7 +811,7 @@ NEW → RUNNING → DONE / FAILED
 
 - [ ] **D01　锁定仓库与模型协议**　·　5 h　·　依赖 Go、Git、一个支持 tools 的模型
 
-**实现**　按第 02 章初始化 CLI、internal/core 与 internal/model。写入 repos.lock、创建交接文件。定义 Message、ResponseMeta、TokenUsage、ToolSpec 和 Model.Generate。由装配层按配置创建 Chat 客户端，适配器处理协议差异。doctor 分别发普通请求和指定 list_tree 的非流式工具请求。
+**实现**　按第 02 章初始化 CLI、internal/core 与 internal/model。写入 repos.lock、创建交接文件。定义 Message、ResponseMeta、TokenUsage、ToolSpec 和 Model.Generate。用离线测试验证请求选项的隔离、自动和强制模式下的单个及多个候选、名单清除与替换、禁止调用以及空白、重复、未声明名称的报错。用离线测试验证 ParameterInfo 和 \*jsonschema.Schema 两种写法生成等价的 list_tree 参数定义。由装配层按配置创建 Chat 客户端，适配器处理协议差异。doctor 分别发普通请求和指定 list_tree 的非流式工具请求。
 
 **验收**　执行 go run ./cmd/repopilot doctor。显示两份锁定仓库、实际模型 ID 和脱敏响应。校验 tool_calls 的 ID、函数名和参数，缺配置只报变量名并非零退出。切换第二份配置验证客户端选择，无第二个可用模型时用回放测装配并标注未联调。至少一个真实模型通过才算完成，D01 无需数据库。
 
@@ -788,7 +819,7 @@ NEW → RUNNING → DONE / FAILED
 
 - [ ] **D02　实现工具契约和注册表**　·　5 h　·　依赖 D01
 
-**实现**　实现 Tool、Registry、ToolSpec。通过 GitHub Git Trees 接口直接读取 Eino 锁定提交的根目录，先实现非递归 list_tree。限制 Scope，校验参数和同名注册。D04 再扩充本地快照与文件操作。
+**实现**　实现 Tool 和 Registry，复用 D01 的 ToolSpec。通过 GitHub Git Trees 接口直接读取 Eino 锁定提交的根目录，先实现非递归 list_tree。限制 Scope，校验参数和同名注册。D04 再扩充本地快照与文件操作。
 
 **验收**　在没有模型和本地索引时直接调工具，返回根目录 compose。额外字段、越界路径、未知工具和重复注册必须失败。保留一次真实响应作为脱敏回放。
 
