@@ -2,9 +2,9 @@
 
 **当前进度**　[D01 · 锁定仓库与模型协议](#d01) · `IN_PROGRESS` · FR01 · 路线 A · 尚无产品版本
 
-**已验证**　`feat/d01-model-protocol` 上的 `6823fee` 已通过工具选择策略的离线测试。模型请求尚未发出。
+**已验证**　`feat/d01-model-protocol` 在 `6823fee` 基础上完成工具参数转换。工具选择策略和 SDK 参数 JSON 均通过离线测试。模型请求尚未发出。
 
-**下一步**　在 `internal/model` 将一个 `ToolSpec` 的参数转换为 SDK 的 `FunctionParameters`。先用 `list_tree` 验证必填项、最小长度和额外字段限制都保留。
+**下一步**　在 `internal/model` 复用 `toFunctionParameters`，把单个 `ToolSpec` 的名称、描述和参数组装为 SDK 函数工具，验证 `list_tree` 完整声明的 JSON。
 
 **阻塞**　真实联调缺 `RP_CHAT_BASE_URL`、`RP_CHAT_MODEL`、`RP_CHAT_KEY`。可继续离线开发。
 
@@ -27,7 +27,8 @@ FR01 起点 · 2026-12-25 开工，2026-12-26 续做 · [D01 计划](feishu/TECH
 
 - [x] 固定两个仓库的版本和访问范围，建立消息、工具参数及模型接口。
 - [x] 在适配层验证 `tool_choice` 的字段省略、字符串策略和指定函数对象。
-- [ ] 转换工具声明，按 `AllowedToolNames` 过滤。
+- [x] 将两种参数定义转换为 SDK 的 `FunctionParameters`，验证无参、嵌套约束和大整数。
+- [ ] 组装单个工具声明，再按 `AllowedToolNames` 过滤工具列表。
 - [ ] 完成消息双向转换，发送历史消息时排除 `ResponseMeta`。
 - [ ] 按配置装配客户端，实现 `Model.Generate` 和 `cmd/repopilot doctor`。缺配置时仅显示变量名，非零退出。
 - [ ] 执行 `go run ./cmd/repopilot doctor`。显示两份锁定仓库、实际模型 ID 和脱敏结果。真实文本及按名强制调用 `list_tree` 均通过，检查函数名、非空调用 ID 和可解码的参数。
@@ -92,7 +93,11 @@ D01 只验证调用协议。D02 执行工具，D03 编写原生循环。D10 再�
 - **分层与复用**　`core.ToolSpec.Params` 支持字段简写和完整 Schema。两种写法都能生成相同的 [list_tree 参数定义](../internal/core/tool_test.go)，例如 `path` 必填且长度至少为 1。只有 `internal/model` 需要了解 SDK 的 `openai.FunctionParameters`。以后更换 SDK 可以沿用工具定义，执行前的实参校验也可复用这份契约。
 - **校验边界**　按 [ADR-005](DECISIONS.md)，完整 Schema 入口只检查顶层对象类型。模型仍可能返回 `{"path":""}`，这段 JSON 能解码却违反最小长度约束。D02 执行工具前还要校验实际参数。
 
-**转换方案待验证**　手动遍历赋值可行，但容易漏掉嵌套约束和扩展字段。反射还要处理标签和自定义编码。建议在适配层复用 Schema 的 `MarshalJSON`，再用启用 `UseNumber()` 的 JSON 解码器读入 SDK 参数类型，避免大整数默认转为 `float64` 时丢失精度。代价是额外的编解码和分配。当前尚未实现这一步。
+**转换方案**　逐字段手写映射容易漏掉嵌套约束和扩展字段，反射还要处理标签和自定义编码。实际采用 [toFunctionParameters](../internal/model/tool.go) 复用 Schema 的 `MarshalJSON`，只拆开顶层对象并遍历赋值。每个值保留为 `json.RawMessage`。代价是一次额外的编解码和分配，换来对布尔 Schema、扩展字段和数字原文的保留。
+
+#### 为什么只用 `UseNumber()` 仍然不够？
+
+最初计划用 `UseNumber()` 避免大整数通过 `float64` 时舍入。它能保住解码时的数字文本，但 openai-go v3.111.0 的编码器把标准库 `json.Number` 当作字符串，连 `minLength` 这样的约束也会改变类型。改为保留原始 JSON 后，测试在 SDK 编码完成后用 `UseNumber()` 读取结果，核对数值及其 JSON 类型。见[嵌套大整数回归测试](../internal/model/tool_test.go)。
 
 ### 实现与变更
 
@@ -104,6 +109,7 @@ D01 只验证调用协议。D02 执行工具，D03 编写原生循环。D10 再�
 | `ce18446` | 补齐响应元数据、工具声明、函数式选项及测试。锁定 `github.com/eino-contrib/jsonschema v1.0.3`，更新 WeKnora 版本 | [tool.go](../internal/core/tool.go) · [model.go](../internal/core/model.go) · [repos.lock](../repos.lock) |
 | `9e173a1` | 引入 `github.com/openai/openai-go/v3 v3.111.0`，`namedToolChoice` 处理显式指定一个函数的强制调用 | [依赖](../go.mod) · [校验和](../go.sum) |
 | `6823fee` | `toToolChoice` 复用按名分支，无工具时省略字段，通过 `OfAuto` 编码 auto、required 和 none | [tool_choice.go](../internal/model/tool_choice.go) |
+| 本轮 | 将参数契约转为 SDK 参数对象。按开发者要求调整逐步结对方式，默认由 AI 实现、验证并讲解当前小步 | [tool.go](../internal/model/tool.go) · [协作指南](../AGENTS.md) |
 
 <details>
 <summary>版本核对与文档同步证据</summary>
@@ -123,7 +129,8 @@ D01 只验证调用协议。D02 执行工具，D03 编写原生循环。D10 再�
 | --- | --- | --- |
 | 通过 | `make verify` · `go mod verify` · `go vet ./internal/...` | 开工时无 Go 包，测试跳过。现已执行 core 和 model 两个包的离线测试 |
 | 通过 | `go test -count=1 -cover ./internal/core` · `go test -race -count=1 ./internal/core` | [消息](../internal/core/message_test.go)、[选项](../internal/core/model_test.go)及[参数](../internal/core/tool_test.go)测试通过，含并发切片隔离、名单替换、空白及重复名称、未声明工具、嵌套与循环、顶层类型冲突、组合约束和扩展字段 |
-| 通过 | `GOPROXY=off go test -count=1 -cover -v ./internal/model` | [请求序列化测试](../internal/model/tool_choice_test.go)含 6 个按名分支用例和 8 个策略映射用例。已验证多分支冲突报错。该包语句覆盖率 100%，未创建客户端 |
+| 通过 | `GOPROXY=off go test -count=1 -cover -v ./internal/model` | [请求序列化测试](../internal/model/tool_choice_test.go)含 6 个按名分支用例和 8 个策略映射用例。已验证多分支冲突报错。工具选择阶段该包语句覆盖率 100%，未创建客户端 |
+| 通过 | `GOPROXY=off go test -count=1 -cover ./internal/...` | [参数转换测试](../internal/model/tool_test.go)覆盖两种 list_tree 写法、无参与显式空对象、嵌套数组、扩展字段、大整数及错误链。加入转换后 model 语句覆盖率 96.3% |
 | 预期失败 | `make doctor` | 离线检查缺少文首三项配置，仅输出缺失变量名并非零退出 |
 | 未测 | 第二份配置回放 | CLI 和客户端装配尚未完成 |
 | 阻塞 | 真实模型联调 | CLI 未实现，配置未齐。离线序列化无法证明服务端支持按名调用 |
@@ -137,6 +144,7 @@ D01 只验证调用协议。D02 执行工具，D03 编写原生循环。D10 再�
 | 接口设计 | 单个 `ToolName` 无法表达“允许多个工具，但只选其中一部分” | 将策略和 `AllowedToolNames` 分开，合并选项后校验最终名单 | 多候选、名单替换和并发复用测试通过。实际请求过滤待做 |
 | 实现 | 新增 `ToolChoiceForbidden` 后，解析器仍报未知策略 | 补齐禁止模式的校验，替换策略时一并替换名单 | 从强制切到禁止不残留旧名称，有工具时序列化为 `"none"` |
 | 验收设计 | 只声明一个工具时，`"required"` 和点名调用可能得到同一结果 | 分别断言请求中的字符串和指定函数对象 | 离线用例通过，真实 doctor 仍待验证 |
+| SDK 编码 | `maximum` 被编码为字符串 `"9007199254740993"` | 用 `json.RawMessage` 保留每个顶层值 | 回归测试检查 SDK 函数定义 JSON 中的 `maximum` 是精确数字 `9007199254740993` |
 | 版本核对 | GitHub 匿名提交 API 返回 403，额度为 0 | 等待重置后重试 `GET /repos/Tencent/WeKnora/commits/{sha}` | 返回 200，完整提交 SHA 和根目录树 SHA 均与本地一致 |
 
 ### 学习与自测
