@@ -297,6 +297,16 @@ RepoPilot 的 [probeText](../cmd/repopilot/doctor.go) 同样复用正式调用�
 
 点名约束的是函数名，返回列表可能含多个调用。[probeNamedTool](../cmd/repopilot/doctor.go) 要求至少一项，并逐项检查名称、非空 ID 和参数对象。直接用 `json.Unmarshal` 解到 map 时，`null` 会返回 nil 错误和 nil map，须额外拒绝。即使 `{}` 能通过 D01 的格式检查，仍缺少执行所需的 `path`。D02 执行前再检查字段和授权范围。
 
+<a name="d01-report"></a>
+
+#### 每完成一个小步就写文章，还是等 Dxx 完成后再写？
+
+开发者选择在整日任务完成后统一成文。小步中保留问题、反例、决策和验证依据，避免打断结对。收尾时用 [stage-review](../.agents/skills/stage-review/SKILL.md) 按知识依赖组织整章，用 [tech-article](../.agents/skills/tech-article/SKILL.md) 写小节、[tech-figure](../.agents/skills/tech-figure/SKILL.md) 集中配图。章末用一个例子串起模块，里程碑另追踪跨模块行为。代价是跨会话讨论可能遗失，因此按原始问答和原则编号查漏，缺证的动机保留未知。
+
+#### 开始写之前，哪些事由 AI 规划，哪些要问开发者？
+
+开发者希望刚接触 Agent 的读者也能看懂。AI 先查资料，自己选好例子、讲解顺序和配图，在对话中说清本次要写什么、画到哪一步、交付到哪里。范围清楚就继续。若“当时版本”可能指只测文本或已加按名探测的版本，图中会相差一次请求，应先说明差异，等开发者选定再写。整章沿用同一份[图文计划](../.agents/skills/stage-review/references/teaching.md)，无须每节重复确认。
+
 <a name="d01-principles"></a>
 
 ### 设计思想与原则
@@ -373,6 +383,18 @@ SDK 默认重试可能让一次生成产生三次 HTTP 尝试，上层若只按�
 
 同一原则也适用于 `stop` 和完整正文。它能通过文本探测，却无法证明服务执行了指定函数的选择策略。分别保留[两次探测](#d01-doctor-tool)的模型 ID，避免把不同响应的证据归给同一个模型。
 
+<a name="d01-p12"></a>
+
+#### D01-P12 · 在问题发生时留证，等完整行为可验证时再组织讲解
+
+例如单测能证明参数转换正确，不能证明 CLI 发出了指定请求。开发时及时保存两处证据，写章时再按一次请求串起它们，区分实际接入、模拟和真实结果。[本次约定](#d01-report)只控制正式成文的时间，独立指定的文章和插图仍可单做。
+
+<a name="d01-p13"></a>
+
+#### D01-P13 · 用同一个例子把技术判断讲回读者关心的结果
+
+单说“按名探测通过”，初学者容易以为目录已经查过了。先让读者找图中的返回箭头，再讲 [probeNamedTool](../cmd/repopilot/doctor.go) 检查了哪些字段，最后回到原问题。模型发来了查目录的请求，程序还没拿到文件清单。通俗总结要保留这个区别。能否学会还需读者换一个例子独立判断。见[图文示例](../.agents/skills/stage-review/references/teaching.md)和[真实联调的验收边界](#d01-live-probes)。
+
 <a name="d01-changes"></a>
 
 ### 实现与变更
@@ -409,6 +431,7 @@ SDK 默认重试可能让一次生成产生三次 HTTP 尝试，上层若只按�
 | `427e50c` · [config.go](../cmd/repopilot/config.go) · [main.go](../cmd/repopilot/main.go) · [README](../README.md) | 构造函数只接收具名配置，无法指出缺了哪些环境变量。此前只有 Makefile 检查变量是否非空 | CLI 汇总缺项并调用 `NewChatModel` 校验完整配置。缺项只报变量名，非法格式返回脱敏错误。配置检查阶段只构造客户端，随后再接入文本探测 |
 | `ae0674a` · [doctor.go](../cmd/repopilot/doctor.go) · [测试](../cmd/repopilot/doctor_test.go) | 构造客户端无法证明能收到完整文本，直接打印回复还会暴露对话 | 通过 `core.Model.Generate` 发出无工具请求。检查正文、调用、结束原因和实际模型 ID，仅编码报告字段。模拟服务下文本通过仍标记部分完成，按名调用尚未接入 |
 | 基于 `ae0674a` · [probeNamedTool](../cmd/repopilot/doctor.go) · [命令入口](../cmd/repopilot/main.go) · [测试](../cmd/repopilot/doctor_test.go) | 真实文本成功仍无法判断服务能否按名调用。旧模拟服务只会回复问候 | 第二次独立请求显式点名 `list_tree`。检查每个调用，失败只报告阶段和脱敏原因。两项通过时分别报告实际模型 ID，保留 `partial` 直到接入清单。两组本地配置均已验证 |
+| 基于 `ae0674a` · [学习报告](#d01-report) · [协作指南](../AGENTS.md) | 同一 Dxx 可跨多次会话，逐步出文会重复修改章节和配图 | 新增三个中文 Skill 和日章、小节、系统复盘模板。在 Dxx 完成并写完日终复盘后才归档，产品 FR01 验收条件不变 |
 
 <details>
 <summary>版本核对与文档同步证据</summary>
@@ -459,6 +482,10 @@ SDK 默认重试可能让一次生成产生三次 HTTP 尝试，上层若只按�
 <a name="d01-live-probes"></a>
 
 **真实联调的验收边界**　开发者在接入第二次请求后运行 `doctor` 并提供脱敏输出。按 [probeNamedTool](../cmd/repopilot/doctor.go) 的成功条件，第二次回复以 `tool_calls` 结束，至少包含一次调用，每项函数名均为 `list_tree`、ID 非空、参数能解码成 JSON 对象。报告未展示实参，无法据此确认 `path` 的值。程序没有执行工具或访问 GitHub。[命令入口](../cmd/repopilot/main.go) 在两项通过后仍返回 `partial`，原因是仓库清单尚未检查。
+
+**学习报告专项验证**　三项 `quick_validate.py`、`GOPROXY=off make verify` 和 `GOPROXY=off go test -count=1 ./...` 通过。隔离样例中，已完成日生成全书、篇、章目录及小节和独立复盘，两个原则均可追到正文，未完成日未建目录。已明确同一请求按日分别判断。样例使用表格，未实测生图和真实里程碑归档。本仓库 D01 仍在进行中，未生成正式报告。
+
+**初学者图文规则 · 起点 `adde540`**　开发者希望先了解要讲什么，再开始写和画。三个入口与模板已共用[写作约定](../.agents/skills/stage-review/references/teaching.md)。复核了整章、独立文章和单图的说明顺序，以及版本有歧义时等答复的规则。三项 Skill 校验、相对链接、`GOPROXY=off make verify` 和示例相关的 `TestProbeNamedToolReply`、`TestDoctorTextAndNamedTool`、`TestDoctorNamedToolFailures` 本地测试通过。未在新会话实际出图或验证读者理解。
 
 <a name="d01-fixes"></a>
 
