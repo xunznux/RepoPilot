@@ -2,9 +2,9 @@
 
 **当前进度**　[D01 · 锁定仓库与模型协议](#d01) · `IN_PROGRESS` · FR01 · 路线 A · 尚无产品版本
 
-**已验证**　`feat/d01-model-protocol` 在 `aee769b` 的非流式响应转换基础上完成请求组装。离线核对了普通文本和按名强制调用 `list_tree` 两种请求的完整 JSON，也验证了额外声明的工具会被候选名单过滤。未向模型服务发送请求。
+**已验证**　`feat/d01-model-protocol` 在 `386366e` 的请求组装基础上实现非流式 `Generate`。用本地 `httptest` 验证 SDK 发出的文本请求、返回的实际模型 ID、结束原因和用量，以及限流、取消和响应校验。尚未请求真实模型。
 
-**下一步**　在 `internal/model` 实现非流式 `Model.Generate`，用 SDK 的 `Chat.Completions.New` 串起 `buildRequest` 和 `fromResponse`，通过本地 `httptest` 服务验证一次文本请求与响应。
+**下一步**　复用本地 HTTP 测试服务，验证 `Generate` 按名强制调用 `list_tree` 的请求和响应。检查收到的工具声明与 `tool_choice`，再核对返回的调用 ID、函数名和实参。只验证协议，不执行工具。
 
 **阻塞**　真实联调缺 `RP_CHAT_BASE_URL`、`RP_CHAT_MODEL`、`RP_CHAT_KEY`。可继续离线开发。
 
@@ -38,7 +38,9 @@ FR01 起点 · 2026-12-25 开工，2026-12-26 续做 · [D01 计划](feishu/TECH
 - [x] 将 SDK 返回的函数调用列表转成 `[]core.ToolCall`，验证参数编码和整批失败行为。
 - [x] 将调用列表与可选正文、响应元数据组装成一条助手消息，检查结束原因与列表是否一致。
 - [x] 组装并离线验证两种完整的 Chat Completions 请求。
-- [ ] 按配置装配客户端，实现 `Model.Generate` 和 `cmd/repopilot doctor`。缺配置时仅显示变量名，非零退出。
+- [x] 实现非流式 `Model.Generate`，在本地 HTTP 服务验证文本请求、响应及错误路径。
+- [ ] 在本地 HTTP 服务验证按名强制调用 `list_tree` 的请求与响应。
+- [ ] 按配置装配客户端，实现 `cmd/repopilot doctor`。缺配置时仅显示变量名，非零退出。
 - [ ] 执行 `go run ./cmd/repopilot doctor`。显示两份锁定仓库、实际模型 ID 和脱敏结果。真实文本及按名强制调用 `list_tree` 均通过，检查函数名、非空调用 ID 和可解码的参数。
 - [ ] 切换第二份配置验证装配。没有第二个真实模型时可用回放，单独标注未联调。
 - [ ] 本人独立讲解普通文本与按名调用的协议流程、关键取舍和失败路径。
@@ -177,9 +179,21 @@ WeKnora 的 [OllamaChat.toolCallTo](https://github.com/Tencent/WeKnora/blob/3d8a
 
 #### 为什么把组装请求和发送 HTTP 分开？
 
-参考 eino-ext `03db0f5c` 的 [Client.genRequest](https://github.com/cloudwego/eino-ext/blob/03db0f5c5bdf69f798db7ca6418fa499cf86a228/libs/acl/openai/chat_model.go#L565-L576) 与 [Generate](https://github.com/cloudwego/eino-ext/blob/03db0f5c5bdf69f798db7ca6418fa499cf86a228/libs/acl/openai/chat_model.go#L754-L760)，以及 WeKnora 的 [OllamaChat.buildChatRequest](https://github.com/Tencent/WeKnora/blob/3d8a814284a4622f48c9353df37044d3c8265142/internal/models/chat/ollama.go#L117-L127)。RepoPilot 的 [buildRequest](../internal/model/request.go) 每次只解析一次选项，`tools` 和 `tool_choice` 共用同一份已校验的候选名单。消息或工具转换失败时返回请求零值并保留错误原因，后续 `Generate` 应直接返回错误，避免发送不完整的请求。
+参考 eino-ext `03db0f5c` 的 [Client.genRequest](https://github.com/cloudwego/eino-ext/blob/03db0f5c5bdf69f798db7ca6418fa499cf86a228/libs/acl/openai/chat_model.go#L565-L576) 与 [Generate](https://github.com/cloudwego/eino-ext/blob/03db0f5c5bdf69f798db7ca6418fa499cf86a228/libs/acl/openai/chat_model.go#L754-L760)，以及 WeKnora 的 [OllamaChat.buildChatRequest](https://github.com/Tencent/WeKnora/blob/3d8a814284a4622f48c9353df37044d3c8265142/internal/models/chat/ollama.go#L117-L127)。RepoPilot 的 [buildRequest](../internal/model/request.go) 每次只解析一次选项，`tools` 和 `tool_choice` 共用同一份已校验的候选名单。消息或工具转换失败时返回请求零值并保留错误原因，`Generate` 直接返回错误，避免发送不完整的请求。
 
 例如先声明 `read_file` 和 `list_tree`，再按名强制调用 `list_tree`，发出的请求应与一开始只声明并点名 `list_tree` 完全相同。[完整请求测试](../internal/model/request_test.go) 离线比较 SDK 编码后的 JSON，可以发现多发的声明、遗漏的约束或错误的策略。服务端是否遵守策略仍需真实联调。
+
+#### 一次非流式生成中，接口、适配器和 SDK 各做什么？
+
+以用户发出“请简短问好”为例。Eino `2a53e467` 的 [BaseModel.Generate](https://github.com/cloudwego/eino/blob/2a53e467b071335fc9010f829f7a9aae76743668/components/model/interface.go#L31-L39) 约定输入消息历史和选项，等待一条完整消息。eino-ext `03db0f5c` 的 [Client.Generate](https://github.com/cloudwego/eino-ext/blob/03db0f5c5bdf69f798db7ca6418fa499cf86a228/libs/acl/openai/chat_model.go#L754-L792) 先让 `genRequest` 转换历史和选项，再由 SDK 的 `CreateChatCompletion` 发请求，最后用 `buildGenerateResponse` 转回通用消息。开始、出错和结束回调让框架能观察这次调用。
+
+WeKnora `3d8a8142` 的 [OllamaChat.Chat](https://github.com/Tencent/WeKnora/blob/3d8a814284a4622f48c9353df37044d3c8265142/internal/models/chat/ollama.go#L159-L218) 关闭流式后，通过 Ollama 的回调读取正文、调用和用量，最终返回一份 `ChatResponse`。即使有正文也保留 `DoneReason`，上层才能区分正常结束与长度截断。这里的回调用来接收响应，和 eino-ext 的调用过程通知用途不同。
+
+RepoPilot 的 [Generate](../internal/model/generate.go) 沿用三段分工。官方 SDK 的 `ChatCompletionService.New` 直接返回整个响应，`fromResponse` 校验候选并保留结束原因和服务端实际返回的模型 ID。本地测试请求别名 `chat-alias`，收到 `chat-v1`，确认上层看到后者。暂不引入框架回调或流式接口。
+
+#### 为什么要关闭 SDK 自动重试？
+
+openai-go v3.111.0 的 [WithMaxRetries](https://github.com/openai/openai-go/blob/c372dfc40fc461905317483dd4786ae069ff77c2/option/requestoption.go#L109-L122) 默认最多重试两次。一次 `Generate` 遇到 429 时，上层若只记一次调用，实际网络尝试可能达到三次。D01 选择关闭自动重试，将重试决策留给后续共享预算。单次 HTTP 调用先设 30 秒上限，调用方更早的期限或取消仍然生效。这个值尚未经真实模型验证。`requestError` 用 `Unwrap` 保留错误原因，对外显示取消、超时或 HTTP 状态码等摘要。
 
 ### 实现与变更
 
@@ -200,7 +214,9 @@ WeKnora 的 [OllamaChat.toolCallTo](https://github.com/Tencent/WeKnora/blob/3d8a
 | `de48fca` | 约定在关键判断旁说明设计依据与处理后果 | [协作指南](../AGENTS.md) |
 | `aee769b` | 将 `fromTextResponse` 扩展为 `fromResponse`，选取零号候选，经 `validateChoice` 校验后组装正文、调用、实际模型 ID、结束原因及可选用量 | [response.go](../internal/model/response.go) |
 | `aee769b` | `fromToolCalls` 只接受函数调用，检查 ID、函数名和参数，保留顺序。单项失败时保留下标和错误类别，整条消息返回零值 | [response.go](../internal/model/response.go) |
-| 本轮 | `buildRequest` 校验模型 ID，复用选项解析、历史消息和工具转换，组装完整的 `openai.ChatCompletionNewParams` | [request.go](../internal/model/request.go) |
+| `386366e` | `buildRequest` 校验模型 ID，复用选项解析、历史消息和工具转换，组装完整的 `openai.ChatCompletionNewParams` | [request.go](../internal/model/request.go) |
+| `38972f1` | 引用其他仓库时先讲清其设计和调用链，再说明 RepoPilot 的取舍 | [协作指南](../AGENTS.md) |
+| 本轮 | `chatModel.Generate` 串起请求组装、SDK 调用和响应校验。测试直接装配本地服务，实际配置入口待实现 | [generate.go](../internal/model/generate.go) · [当前能力](../README.md) |
 
 <details>
 <summary>版本核对与文档同步证据</summary>
@@ -231,9 +247,10 @@ WeKnora 的 [OllamaChat.toolCallTo](https://github.com/Tencent/WeKnora/blob/3d8a
 | 通过 | `GOPROXY=off go test -count=1 -run '^TestFromResponse' -v ./internal/model` · `GOPROXY=off go test -count=1 -cover ./internal/...` | [统一响应测试](../internal/model/response_test.go)覆盖乱序候选、6 种用量情况、4 种调用正文形式、结束原因冲突和第二项失败。core 语句覆盖率 100%，model 99.4% |
 | 通过 | `GOPROXY=off go test -count=1 -v -run '^TestFromToolCalls' ./internal/model` · `GOPROXY=off go test -count=1 -cover ./internal/...` | [工具调用列表测试](../internal/model/response_test.go)覆盖同名调用往返、空列表和 13 个失败用例，含参数截断、错误类型及错误脱敏。core 语句覆盖率 100%，model 99.3% |
 | 通过 | `GOPROXY=off go test -count=1 -v -run '^TestBuildRequest' ./internal/model` · `GOPROXY=off go test -count=1 -cover ./internal/...` | [完整请求测试](../internal/model/request_test.go)核对普通文本、按名强制和多工具筛选。空白模型 ID、强制调用但未声明工具、空历史、非法 Schema 均返回请求零值和可识别的错误。core 语句覆盖率 100%，model 99.4% |
+| 通过 · 本地模拟 | `GOPROXY=off go test -count=1 -run '^TestGenerate' -v ./internal/model` · `GOPROXY=off go test -race -count=3 -run '^TestGenerate' ./internal/model` | [HTTP 测试](../internal/model/generate_test.go)验证 POST 路径、完整文本请求、响应元数据、无效选项和已过期上下文不发请求、429 只请求一次、错误脱敏、200 缺少候选、在途取消。竞态检查通过。全包离线复测 `go test -count=1 -cover ./internal/...`，core 语句覆盖率 100%，model 99.5% |
 | 预期失败 | `make doctor` | 离线检查缺少文首三项配置，仅输出缺失变量名并非零退出 |
 | 未测 | 第二份配置回放 | CLI 和客户端装配尚未完成 |
-| 阻塞 | 真实模型联调 | CLI 未实现，配置未齐。离线序列化无法证明服务端支持按名调用 |
+| 阻塞 | 真实模型联调 | CLI 未实现，配置未齐。离线序列化与本地模拟均无法证明真实服务支持按名调用 |
 
 <a name="d01-fixes"></a>
 
