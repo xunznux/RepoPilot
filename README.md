@@ -2,7 +2,7 @@
 
 开源工程实践助手，面向希望核实依赖行为的 Go 开发者。比如两个参数都是 string，即使传反也能编译。RepoPilot 的目标是从固定版本的定义、调用点和测试核对实参含义，给出可回读的依据，缺少上下文时指出未知项。
 
-**D01 开发中。** `doctor` 已接入普通文本和按名调用 `list_tree` 两项探测。两项均已通过本地 HTTP 模拟和开发者的真实模型验证。CLI 还未检查仓库清单，探测期间不执行工具。[进度](docs/PROGRESS.md)记录验收证据和下一任务。
+**D01 开发中。** `doctor` 已接入仓库清单、普通文本和按名调用 `list_tree` 三项检查。完整命令已通过本地 HTTP 模拟。开发者此前用真实模型通过了两项模型探测，接入清单后的真实复测待做。详见[开发记录](docs/PROGRESS.md)。
 
 ## 在仓库根目录复现
 
@@ -29,14 +29,16 @@ make verify
 
 D01 需要 `RP_CHAT_BASE_URL`、`RP_CHAT_MODEL`、`RP_CHAT_KEY`。所选服务须支持原生 tools 及按名称强制选择函数。
 
-**仅检查变量是否齐全时运行 `make doctor`。** 在仓库根目录运行 `go run ./cmd/repopilot doctor` 时，配置通过校验后会向所配模型服务顺序发送最多两次请求，可能产生费用。每次请求的超时上限为 30 秒。
+**仅检查变量是否齐全时运行 `make doctor`。** 完整检查从仓库根目录运行 `go run ./cmd/repopilot doctor`。配置和清单通过后会向所配模型服务顺序发送最多两次请求，可能产生费用。每次请求的超时上限为 30 秒。
 
-1. 发送“请简短问好。”，省略 `tools` 和 `tool_choice`。要求完整的纯文本回复。失败时停止探测。
-2. 用一条独立消息请求查询根目录，声明并按名指定 `list_tree`。要求至少一个调用，逐项检查函数名、非空调用 ID 和可解码为 JSON 对象的参数。此时不检查路径权限、不访问 GitHub。
+1. 读取当前目录的 [repos.lock](repos.lock)，检查版本、仓库名、SHA 格式和路径规则。只做本地检查，未联网确认提交是否存在。
+2. 发送“请简短问好。”，省略 `tools` 和 `tool_choice`。要求完整的纯文本回复。失败时停止探测。
+3. 用一条独立消息请求查询根目录，声明并按名指定 `list_tree`。要求至少一个调用，逐项检查函数名、非空调用 ID 和可解码为 JSON 对象的参数。清单内容不会发送给模型，探测期间不执行工具。
 
 - 缺失、空串和纯空白都视为未配置。一次列出所有缺失变量名，程序退出码为 `2`。配置齐全但格式无效时也返回 `2`，提示错误字段，隐藏输入值。
-- 任一请求失败、回复截断、第一步意外返回调用或第二步仅返回文本等情况，程序退出 `3`。按 Ctrl+C 中断探测时退出 `4`。错误写入标准错误流，标明失败阶段，不回显正文、调用 ID 或参数。
-- 两项通过后，标准输出只有一份 JSON，例如 `{"status":"partial","model_id":"chat-v1","text_available":true,"tool_model_id":"chat-v1","named_tool_available":true}`。`model_id` 和 `tool_model_id` 分别来自文本和工具请求的响应，可能与配置别名不同。仓库清单尚未检查，程序暂时退出 `4`（部分完成）。
+- 清单缺失或无效时退出 `2`，不请求模型。版本 1 要求 Eino 和 WeKnora 各出现一次，接受清单内的仓库名及对应的 GitHub HTTPS 仓库地址。SHA 必须是 40 位小写十六进制。目录以 `/` 结尾，文件按完整路径授权。`index_include` 省略时继承 `allow`，空数组表示不索引。索引规则只允许在文件名使用 `*`，不得超出读取范围。
+- 任一请求失败、回复截断、普通问候意外返回调用或按名探测仅返回文本时，程序退出 `3`。按 Ctrl+C 中断探测时退出 `4`。错误写入标准错误流，标明失败阶段，不回显正文、调用 ID 或参数。
+- 全部通过时退出 `0`。标准输出只有一份 JSON，`status` 为 `ok`，`repos` 依照清单顺序列出仓库名和完整 SHA。`model_id` 和 `tool_model_id` 分别来自两次响应，`text_available` 和 `named_tool_available` 均为 `true`。`disabled_capabilities` 中的 `tool_execution` 表示本阶段尚未启用工具执行。
 - `go run` 在子程序非零退出时会显示 `exit status N`。脚本如需直接读取程序退出码，请先执行 `go build -o ./bin/repopilot ./cmd/repopilot`，再运行 `./bin/repopilot doctor`。
 
 基地址填写可信服务的 HTTP(S) 地址，例如 `https://example.invalid/compatible-mode/v1`，远程服务建议使用 HTTPS。保留服务商的路径前缀，去掉末尾的 `/chat/completions`，不要包含用户名、密码、查询参数或片段。[模型构造函数](internal/model/client.go) 只使用显式传入的配置，不继承 `OPENAI_*`。请求不跟随重定向，请填写最终服务的基地址。

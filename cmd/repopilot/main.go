@@ -6,11 +6,13 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"os/signal"
 	"strings"
 
 	"xunznux.top/repopilot/internal/model"
+	"xunznux.top/repopilot/internal/source/github"
 )
 
 const (
@@ -43,6 +45,17 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		return exitInvalidInput
 	}
 
+	// 创建客户端不发请求。先检查本地清单，避免无效配置消耗模型额度。
+	repos, err := github.LoadLock(".")
+	if err != nil {
+		if errors.Is(err, fs.ErrNotExist) {
+			fmt.Fprintln(stderr, "找不到 repos.lock，请在仓库根目录运行")
+		} else {
+			fmt.Fprintln(stderr, err)
+		}
+		return exitInvalidInput
+	}
+
 	report, err := probeChat(ctx, chat)
 	if err != nil {
 		fmt.Fprintln(stderr, err)
@@ -53,10 +66,16 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		return exitFailure
 	}
 
+	// 两项探测和清单都通过后才报告成功。D01 只验证调用协议，未执行仓库工具。
+	report.Status = "ok"
+	report.DisabledCapabilities = []string{"tool_execution"}
+	for _, repo := range repos {
+		report.Repos = append(report.Repos, repo.Revision)
+	}
 	if err := json.NewEncoder(stdout).Encode(report); err != nil {
 		fmt.Fprintln(stderr, "无法写入探测结果")
 		return exitFailure
 	}
-	fmt.Fprintln(stderr, "普通文本和按名调用 list_tree 探测通过，尚未验证仓库清单")
-	return exitPartial
+	fmt.Fprintln(stderr, "仓库清单、普通文本和按名调用 list_tree 探测通过")
+	return 0
 }

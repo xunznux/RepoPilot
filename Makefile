@@ -38,7 +38,7 @@ verify: setup test
 	done
 	@jq -es 'length == 1 and .[0].schema_version == 1' repos.lock >/dev/null \
 		|| { echo '请检查 repos.lock 的 JSON 和 schema_version'; exit 1; }
-	@jq -e '[.repos[].repo] | sort == ["Tencent/WeKnora","cloudwego/eino"]' repos.lock >/dev/null \
+	@jq -e '[.repos[].repo | ltrimstr("https://github.com/")] | sort == ["Tencent/WeKnora","cloudwego/eino"]' repos.lock >/dev/null \
 		|| { echo '请检查 repos.lock 的两个仓库名'; exit 1; }
 	@jq -e 'all(.repos[]; (.sha | test("^[0-9a-f]{40}$$")) and (.allow | type == "array" and length > 0))' repos.lock >/dev/null \
 		|| { echo '请检查 repos.lock 的 SHA 和 allow 列表'; exit 1; }

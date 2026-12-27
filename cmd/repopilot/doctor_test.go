@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"reflect"
 	"strings"
 	"sync/atomic"
@@ -15,13 +16,53 @@ import (
 	"xunznux.top/repopilot/internal/core"
 )
 
+// 使用独立于项目清单的版本和排列顺序，验证报告确实来自当前目录。
+const doctorLock = `{"schema_version":1,"repos":[
+	{"repo":"https://github.com/Tencent/WeKnora","sha":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","allow":["private/"]},
+	{"repo":"cloudwego/eino","sha":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","allow":["private/"],"index_include":[]}
+]}`
+
 func setupDoctorServer(t *testing.T, handler http.HandlerFunc) {
 	t.Helper()
+	t.Chdir(t.TempDir())
+	if err := os.WriteFile("repos.lock", []byte(doctorLock), 0600); err != nil {
+		t.Fatal(err)
+	}
 	server := httptest.NewServer(handler)
 	t.Cleanup(server.Close)
 	t.Setenv("RP_CHAT_BASE_URL", server.URL+"/compatible/v1")
 	t.Setenv("RP_CHAT_MODEL", "chat-alias")
 	t.Setenv("RP_CHAT_KEY", "private-test-key")
+}
+
+func TestDoctorInvalidLock(t *testing.T) {
+	for _, tc := range []struct {
+		name, data, hint string
+	}{
+		{"缺失", "", "找不到"},
+		{"损坏", `{"private-detail":`, "JSON"},
+		{"第二个版本无效", strings.Replace(doctorLock, strings.Repeat("b", 40), "private-ref", 1), "sha"},
+		{"索引越权", strings.Replace(doctorLock, "[]", `["other/"]`, 1), "index_include"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			setupDoctorServer(t, func(http.ResponseWriter, *http.Request) {
+				t.Error("清单校验失败时不应请求模型")
+			})
+			if tc.data == "" {
+				if err := os.Remove("repos.lock"); err != nil {
+					t.Fatal(err)
+				}
+			} else if err := os.WriteFile("repos.lock", []byte(tc.data), 0600); err != nil {
+				t.Fatal(err)
+			}
+			var stdout, stderr bytes.Buffer
+			code := run(t.Context(), []string{"doctor"}, &stdout, &stderr)
+			if code != 2 || stdout.Len() != 0 || !strings.Contains(stderr.String(), "repos.lock") ||
+				!strings.Contains(stderr.String(), tc.hint) || strings.Contains(stderr.String(), "private") {
+				t.Fatal("无效清单应退出 2，只提示文件名和脱敏原因")
+			}
+		})
+	}
 }
 
 const doctorTextReply = `{"model":"chat-v1","choices":[{"index":0,"finish_reason":"stop",
@@ -83,13 +124,18 @@ func TestDoctorTextAndNamedTool(t *testing.T) {
 	setupDoctorProbes(t, http.StatusOK, doctorToolReply(doctorToolCall))
 	var stdout, stderr bytes.Buffer
 	code := run(t.Context(), []string{"doctor"}, &stdout, &stderr)
-	if code != 4 || !strings.Contains(stderr.String(), "尚未验证仓库清单") {
-		t.Fatal("两项探测通过后应明确仓库清单仍未验证")
+	if code != 0 || !strings.Contains(stderr.String(), "仓库清单") {
+		t.Fatal("清单和两项模型探测都通过时应退出 0")
 	}
 	// 同一别名的两次响应可以有不同 ID，报告不能把两项能力都归给第一次返回的模型。
 	want := map[string]any{
-		"status": "partial", "model_id": "chat-v1", "text_available": true,
+		"status": "ok", "model_id": "chat-v1", "text_available": true,
 		"tool_model_id": "tool-v1", "named_tool_available": true,
+		"repos": []any{
+			map[string]any{"repo": "Tencent/WeKnora", "sha": strings.Repeat("a", 40)},
+			map[string]any{"repo": "cloudwego/eino", "sha": strings.Repeat("b", 40)},
+		},
+		"disabled_capabilities": []any{"tool_execution"},
 	}
 	var got map[string]any
 	if err := json.Unmarshal(stdout.Bytes(), &got); err != nil || !reflect.DeepEqual(got, want) ||

@@ -8,15 +8,18 @@ import (
 	"strings"
 
 	"xunznux.top/repopilot/internal/core"
+	"xunznux.top/repopilot/internal/source/github"
 )
 
 // doctorReport 仅列出允许展示的字段，避免序列化模型回复正文、调用参数或配置。
 type doctorReport struct {
-	Status             string `json:"status"`
-	ModelID            string `json:"model_id"`
-	TextAvailable      bool   `json:"text_available"`
-	ToolModelID        string `json:"tool_model_id"`
-	NamedToolAvailable bool   `json:"named_tool_available"`
+	Status               string            `json:"status"`
+	Repos                []github.Revision `json:"repos"`
+	ModelID              string            `json:"model_id"`
+	TextAvailable        bool              `json:"text_available"`
+	ToolModelID          string            `json:"tool_model_id"`
+	NamedToolAvailable   bool              `json:"named_tool_available"`
+	DisabledCapabilities []string          `json:"disabled_capabilities"`
 }
 
 // probeChat 复用同一个客户端，分别用独立的消息历史验证文本和按名调用。
@@ -29,9 +32,8 @@ func probeChat(ctx context.Context, chat core.Model) (doctorReport, error) {
 	if err != nil {
 		return doctorReport{}, fmt.Errorf("普通文本探测通过，按名调用 list_tree 探测失败：%w", err)
 	}
-	// 网关可能将同一别名路由到不同模型，分别报告两次的实际 ID。仓库清单仍待检查。
+	// 网关可能将同一别名路由到不同模型，分别报告两次的实际 ID。
 	return doctorReport{
-		Status:             "partial",
 		ModelID:            textID,
 		TextAvailable:      true,
 		ToolModelID:        toolID,
