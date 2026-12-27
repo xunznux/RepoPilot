@@ -14,25 +14,24 @@ import (
 	"time"
 
 	"github.com/openai/openai-go/v3"
-	"github.com/openai/openai-go/v3/option"
 
 	"xunznux.top/repopilot/internal/core"
 )
 
-func testChatModel(t *testing.T, handler http.HandlerFunc) *chatModel {
+func testChatModel(t *testing.T, handler http.HandlerFunc) core.Model {
 	t.Helper()
 	server := httptest.NewServer(handler)
 	t.Cleanup(server.Close)
 
-	// 只创建 Chat Completions 服务，显式指向本地测试地址，不继承开发机的 OpenAI 配置。
-	return &chatModel{
-		modelID: "chat-alias",
-		completions: openai.NewChatCompletionService(
-			option.WithBaseURL(server.URL+"/v1"),
-			option.WithHTTPClient(server.Client()),
-			option.WithAPIKey("local-test"),
-		),
+	m, err := NewChatModel(ChatConfig{
+		BaseURL: server.URL + "/v1",
+		ModelID: "chat-alias",
+		APIKey:  "local-test",
+	})
+	if err != nil {
+		t.Fatal(err)
 	}
+	return m
 }
 
 func checkChatRequest(t *testing.T, r *http.Request, want map[string]any) {

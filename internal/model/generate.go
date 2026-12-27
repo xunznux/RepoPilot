@@ -53,6 +53,9 @@ func (e *requestError) Error() string {
 	if errors.Is(e.cause, context.DeadlineExceeded) {
 		return "模型请求超时"
 	}
+	if errors.Is(e.cause, errChatRedirect) {
+		return errChatRedirect.Error()
+	}
 	if apiErr, ok := errors.AsType[*openai.Error](e.cause); ok {
 		return fmt.Sprintf("模型请求失败（HTTP %d）", apiErr.StatusCode)
 	}
