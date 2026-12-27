@@ -1,49 +1,78 @@
 # 工程决策
 
-按时间倒序记录采用方案、约束、备选方案与回退方法。关联提交可用 `git log --oneline -- docs/DECISIONS.md` 追踪。
+按时间倒序记录工程取舍。每条包含当时的问题、选择依据、已知结果和重评条件。结果可包含决策之后的复测，历史提交用 `git log --oneline -- docs/DECISIONS.md` 追踪。标为「回看」的内容是根据现有代码和证据补充的分析。
+
+<a name="adr-008"></a>
+
+## ADR-008 · D01 · 显式配置 Chat 实例，隔离凭据
+
+- **场景与风险**　D01 要切换配置复测同一套对话能力。同一进程下，[SDK 顶层客户端](https://github.com/openai/openai-go/blob/c372dfc40fc461905317483dd4786ae069ff77c2/client.go#L70-L118) 默认合并环境中的地址、凭据和附加请求头。即使模型名正确，请求也可能带上另一项服务的配置。同主机的两个路径也可能属于不同服务，307 重定向可转发原请求正文。
+- **选择与时机**　让 [NewChatModel](../internal/model/client.go) 按值接收具名的 `ChatConfig`，校验后用基地址、模型 ID 和凭据创建独立的 `ChatCompletionService`，返回 `core.Model`。构造不发请求，HTTP 客户端拒绝重定向，调用方须直接提供可信的最终基地址。工具和策略按 [ADR-006](#adr-006) 逐次传入。配置隔离今天就能检验，新增厂商会带来哪些协议差异仍未知，暂缓拆分共享客户端，详见[多厂商取舍](PROGRESS.md#d01-provider-design)。
+- **结果与影响**　[本地测试](../internal/model/client_test.go) 中两个服务并发时各自只收到预期请求，12 个无效配置在构造时被拒绝，307 的目标未收到请求。需要配置正确的最终路径，无法依赖网关自动跳转。CLI 装配和真实兼容性未验证。
+- **重评与回退**　若需要 SDK 的其他服务，可在适配层换用关闭环境默认值的客户端，保留显式配置与重定向保护。复跑双实例及重定向测试，再用真实 doctor 验证文本和按名调用。
+
+<a name="adr-007"></a>
 
 ## ADR-007 · D01 · 在适配层复用官方 SDK 的 tool_choice 联合类型
 
-- **选择**　按技术方案第 02 章锁定 `github.com/openai/openai-go/v3 v3.111.0`。沿用 ADR-006 的请求语义，在 `internal/model` 映射为 SDK 的 [ChatCompletionToolChoiceOptionUnionParam](https://github.com/openai/openai-go/blob/c372dfc40fc461905317483dd4786ae069ff77c2/chatcompletion.go#L3659-L3691)。SDK 类型不进入 `internal/core`。
-- **理由**　同一个协议字段可省略、传字符串或传指定函数对象。复用 SDK 能减少维护请求结构与自定义 JSON 编码的工作。代价是新增依赖，需跟踪版本及兼容服务的行为差异。[MarshalUnion](https://github.com/openai/openai-go/blob/c372dfc40fc461905317483dd4786ae069ff77c2/packages/param/encoder.go#L151-L176) 在序列化时检查分支互斥，字符串取值、候选范围和响应仍需应用校验。详见 [D01 选型对比](PROGRESS.md#d01-tool-choice)。
-- **回退**　若服务协议无法用 SDK 表达，可在适配层改用 `net/http` 和私有请求结构，保留 `core.Model`。复测请求 JSON、错误处理和超时取消，再用真实 doctor 验证按名调用。
+- **场景与问题**　Chat Completions 的 `tool_choice` 可以省略、传字符串或传指定函数对象。当只声明 `list_tree` 时，`"required"` 也可能返回它。只核对回复会把“至少调用一个”误当成“能指定函数”。
+- **选择与代价**　按技术方案第 02 章锁定 `github.com/openai/openai-go/v3 v3.111.0`。在 `internal/model` 将逐请求策略映射为 [ChatCompletionToolChoiceOptionUnionParam](https://github.com/openai/openai-go/blob/c372dfc40fc461905317483dd4786ae069ff77c2/chatcompletion.go#L3659-L3691)，仅强制且显式指定一个名称时构造函数对象。`any` 允许错误类型通过编译，自建联合类型要重复维护编码。复用 SDK 增加版本依赖，[MarshalUnion](https://github.com/openai/openai-go/blob/c372dfc40fc461905317483dd4786ae069ff77c2/packages/param/encoder.go#L151-L176) 只在编码时检查分支互斥，策略取值、候选与响应仍由应用检查。见 [D01 选型对比](PROGRESS.md#d01-tool-choice)。
+- **结果与影响**　[序列化测试](../internal/model/tool_choice_test.go) 覆盖省略、字符串、对象和分支冲突。[HTTP 测试](../internal/model/generate_test.go) 同时核对请求与响应。曾用 `go test -overlay` 去掉点名参数，模拟回复不变，测试仍检出 `tool_choice` 错误。此结果只证明本地能发现请求退化，真实服务尚未验收。
+- **重评与回退**　若服务协议无法用 SDK 表达，可在适配层改用 `net/http` 和私有请求结构，保留 `core.Model`。复测请求 JSON、错误处理和超时取消，再用真实 doctor 验证按名调用。
+
+<a name="adr-006"></a>
 
 ## ADR-006 · 2026-12-26 · Model.Generate 按请求接收函数式选项
 
-- **选择**　参考 Eino [Option、WithTools 和 WithToolChoice](https://github.com/cloudwego/eino/blob/2a53e467b071335fc9010f829f7a9aae76743668/components/model/option.go#L60-L166)。用 `Generate(ctx, messages, opts...)` 表达一次非流式对话。适配器逐次调用 `ResolveOptions`。同类选项以后者为准，ResolveOptions 统一校验最终配置。工具声明和候选名单切片独立复制，嵌套参数按 ADR-005 只读共享。
-- **理由**　`ToolChoice` 控制是否调用，`AllowedToolNames` 控制可选范围。自动和强制模式允许多个候选，空名单表示全部已声明工具。候选名必须已声明、非空且唯一。强制模式至少需要一个工具，doctor 仍显式指定 list_tree 验证按名选择。禁止模式保留声明且不接受候选名单。有工具时默认自动选择，禁止时映射为 `tool_choice=none`。无工具时省略两个协议字段。配置错误用 `ErrInvalidModelOptions` 识别，Schema 转换错误单独处理。
-- **消息类型**　目前 `Model.Generate` 直接使用 `Message`，已能表达文本、工具调用和结果回填。多个服务商可通过适配器共用这一类型。若以后需要第二种独立的消息结构，且两种结构共享生成接口，再评估 Eino 的 `BaseModel[M messageType]` 设计。
-- **备选与回退**　直接传 `[]ToolSpec` 还需额外表达选择策略。将策略绑定到共享客户端会增加并发隔离成本。若选项间的约束增多，可改为显式传递 `Options`，保留逐请求校验并迁移调用方、适配器与测试。
+- **场景与问题**　同一个客户端要先回答普通文本，再强制调用 `list_tree`。若把工具策略写进共享实例，并发请求可能覆盖彼此的选择。仅传 `[]ToolSpec` 表达不了是否必须调用，单个 `ToolName` 又会丢掉多个候选中的其余名称。
+- **选择与代价**　参考 Eino [Option、WithTools 和 WithToolChoice](https://github.com/cloudwego/eino/blob/2a53e467b071335fc9010f829f7a9aae76743668/components/model/option.go#L60-L166)，使用 `Generate(ctx, messages, opts...)`。每次由 [ResolveOptions](../internal/core/model.go) 按顺序合并，同类选项以后者为准，最后校验，允许先写策略再声明工具。构造和应用时各复制一次声明与名单切片，增加分配，嵌套参数仍须只读共享。
+- **行为与结果**　有工具时默认自动选择。自动与强制模式的空名单表示全部工具，名单中的名称须已声明、非空且唯一。强制至少要声明一个工具。禁止模式拒绝候选名单，保留声明并发送 `"none"`。无工具的合法请求省略两个协议字段。非法选项返回 `ErrInvalidModelOptions`，Schema 转换错误单独处理。[选项测试](../internal/core/model_test.go) 验证了多候选、强制切到禁止时清除旧名单，以及 8 个并发子用例独立修改结果。竞态检查通过，未覆盖调用方并发修改共享参数树。
+- **重评与回退**　若选项间的约束难以从调用处看清，可改传显式 `Options`，保留逐请求校验并迁移调用方、适配器与测试。当前文本、调用与结果都能用 `Message` 表达。回看 Eino 的 `BaseModel[M messageType]`，若引入第二套独立消息结构且两者确实共用生成接口，再评估泛型。仅增加服务商不会产生第二种消息类型。
+
+<a name="adr-005"></a>
 
 ## ADR-005 · 2026-12-26 · ToolSpec 支持两种参数声明
 
-- **选择**　参考 Eino [ParamsOneOf](https://github.com/cloudwego/eino/blob/2a53e467b071335fc9010f829f7a9aae76743668/schema/tool.go#L250-L334)。`internal/core` 优先使用标准库，允许采用与服务商无关的基础库。工具声明使用 `github.com/eino-contrib/jsonschema v1.0.3`，不引入 Agent 框架运行时。模型 SDK 留在适配层。
-- **理由**　`ToolSpec.Params` 通过 `ParameterInfo` 或 `*jsonschema.Schema` 构造。简写支持必填、枚举、嵌套和最小长度，生成的对象禁止额外字段。复杂约束可直接使用 Schema 的类型化字段。适配器统一调用 `ToJSONSchema()`，无参工具可省略 `Params`。
-- **边界与回退**　完整入口只检查顶层对象类型，返回共享指针，调用方须按只读使用。模型生成的 `FunctionCall.Arguments` 仍用 `json.RawMessage` 保存，执行前另行校验。若需移除该依赖，可恢复修订 146 的原始 JSON 入口和返回类型，复测两种声明序列化后的等价性及适配器。
+- **场景与问题**　`list_tree` 要求 `path` 为非空字符串。直接用原始 JSON 声明时，拼错 `minLength` 或把数值写成字符串不会触发 Go 编译错误。只提供简写又难以表达 `anyOf` 等组合约束，每加一个关键字都要修改项目自己的类型与转换逻辑。
+- **选择与代价**　参考 Eino [ParamsOneOf](https://github.com/cloudwego/eino/blob/2a53e467b071335fc9010f829f7a9aae76743668/schema/tool.go#L250-L334)，[ToolSpec.Params](../internal/core/tool.go) 接受字段简写或完整 `*jsonschema.Schema`，无参时可省略。简写支持必填、枚举、嵌套和最小长度，生成的对象禁止额外字段。适配器统一调用 `ToJSONSchema()`。核心层因此依赖服务商无关的基础库 `github.com/eino-contrib/jsonschema v1.0.3`，无需引入 Agent 框架运行时或模型 SDK。
+- **结果与边界**　[参数测试](../internal/core/tool_test.go) 中两种入口生成相同的 `list_tree` 参数定义，简写拒绝整数的 `MinLength` 和循环引用，完整入口保留组合约束。完整入口只检查顶层对象类型，返回共享指针，调用方须只读。模型仍可能返回 `{"path":""}`，D01 用 `json.RawMessage` 保存实参，D02 执行前仍要单独校验。
+- **重评与回退**　简写缺少某项约束时先用完整入口。若需移除该依赖，可恢复方案修订 146 的原始 JSON 入口和返回类型，复测两种声明序列化后的等价性及适配器对嵌套约束和数字类型的保留。
+
+<a name="adr-004"></a>
 
 ## ADR-004 · 2026-12-26 · 模型响应信息跟随 Message
 
-- **选择**　参考 Eino 锁定版本的 [ResponseMeta](https://github.com/cloudwego/eino/blob/2a53e467b071335fc9010f829f7a9aae76743668/schema/message.go#L452-L461)。约定 `Model.Generate` 返回 `(Message, error)`。模型回复可携带 `ResponseMeta`，记录实际模型 ID、结束原因和可选的 `TokenUsage`。适配器发送历史消息时应排除响应元数据。
-- **理由**　普通输入和工具结果无需填充模型用量。服务未报告用量时保留 `Usage == nil`，统计时能区分未知和明确的零值。实际模型 ID 用于 doctor 核实服务端返回的标识。暂不保存概率和明细用量。
-- **备选与回退**　修订 144 用 `Turn` 包装消息和用量。若将来一次请求返回多条消息并共享统计量，可恢复请求级包装，迁移用量到该层，更新接口、适配器及回放测试，避免重复计数。
+- **场景与问题**　一次非流式请求只取一条助手消息，doctor 要核对服务返回的模型 ID，调用方还要判断回复是否完整并统计用量。请求别名可能与返回的模型 ID 不同。若把未上报的三个计数直接读为 Go 零值，统计会把未知消耗算成零。
+- **选择与代价**　方案修订 144 用 `Turn` 包装消息和用量。参考 Eino [ResponseMeta](https://github.com/cloudwego/eino/blob/2a53e467b071335fc9010f829f7a9aae76743668/schema/message.go#L452-L461)，约定 `Model.Generate` 返回 `(Message, error)`。将实际模型 ID、结束原因和可选的 `*TokenUsage` 附在响应消息上，调用方可直接保留该消息。普通输入与工具结果无需填充，发送历史时适配器要主动排除元数据。当前没有使用概率或细分用量的验收项，提前加入会增加各适配器需要映射的可选字段，暂不保存。
+- **结果与影响**　[本地 HTTP 测试](../internal/model/generate_test.go) 请求 `chat-alias`，调用方读到 `chat-v1`。[响应测试](../internal/model/response_test.go) 区分 `Usage == nil` 和显式三个零，[历史转换测试](../internal/model/message_test.go) 确认请求不携带响应元数据。拿到正文仍需检查结束原因，`length` 可能表示截断。
+- **重评与回退**　若一次请求要返回多条消息且共享一份用量，把统计复制给每条消息可能导致重复计数。届时可恢复请求级包装，迁移接口、适配器及回放测试，验证同一请求只计一次。
+
+<a name="adr-003"></a>
 
 ## ADR-003 · 2026-12-25 · Go Module 使用 xunznux.top/repopilot
 
-采用开发者的个人域名，保留小写项目名作为路径，替代 ADR-001 的临时模块名。其他项目可使用同一域名下的不同路径。Git 远端可以单独确定，迁移托管平台时无需改动项目内的 import。
+- **场景与选择**　D00 尚无 Git 远端，`example.com/repopilot` 只是占位路径。开发者选择个人域名，`3a83d71` 将模块改为 `xunznux.top/repopilot`，同一域名可用其他路径区分项目。迁移托管平台时可以保持包导入路径稳定。
+- **时机与结果**　回看这次迁移，当时还没有业务包，改路径无需批量更新内部 import。关闭代理后 `go list -m` 返回新路径，隔离副本的临时内部包导入通过。D00 本机和 Google 公共 DNS 查询返回 NXDOMAIN，HTTPS 请求失败。该观察只反映当时的环境，本地导入成功不能证明可公开安装。
+- **代价与回退**　公开分发需持续维护域名和 HTTPS，让 `/repopilot?go-get=1` 和包子路径返回匹配的 [go-import 元数据](https://go.dev/ref/mod#vcs-find)。发布前核对真实远端和映射并从干净环境验证安装。若无法长期维护域名，在首次发布前改用实际托管路径并同步 import。
 
-本地开发不依赖域名解析。公开分发时需持续维护域名和 HTTPS，让 `/repopilot?go-get=1` 和包子路径返回匹配的 [go-import 元数据](https://go.dev/ref/mod#vcs-find)。若无法长期维护域名，在首次发布前改用实际托管路径并同步 import。
+<a name="adr-002"></a>
 
 ## ADR-002 · 2026-12-25 · AI 负责维护项目记忆
 
-开发者无需手填记录。开发任务收尾、暂停或受阻时，AI 按 [协作指南](../AGENTS.md) 更新进度，出现长期取舍时更新本文件。中断后由 [接手流程](../.agents/skills/task-bootstrap/SKILL.md) 结合 Git 和复测补记。仅凭 Git 提交无法判断口述、测试与未提交工作的状态，因此暂不引入提交钩子自动生成结论。只读任务不写入。若记录有误，保留真实证据并按 Git 差异纠正相关条目。
+- **场景与问题**　结对开发可能停在实现中途。提交记录能还原已提交的代码，却无法说明未提交修改归属、哪些用例真的跑过、开发者是否独立讲解过。只靠提交钩子生成结论，容易把提交完成误记为验收完成。
+- **选择与代价**　`99030c8` 将记录维护交给 AI，开发者无需手填。收尾、暂停或受阻时按 [协作指南](../AGENTS.md) 更新进度，长期取舍写入本文件。中断后按 [接手流程](../.agents/skills/task-bootstrap/SKILL.md) 对照 Git 差异和复测补记。只读检查不写入。代价是每次交接都要查证，无法从 Git 推断的口述与耗时须保留未知。
+- **结果与纠偏**　D00 的 Skill 格式、文档链接和本地检查通过，独立新会话自动触发与中断补记仍未实测。D01 回看发现有些变更行只列动作和提交，单独阅读难以解释设计时机。已补充场景、原因、结果和影响，要求今后单条核对。若记录与证据冲突，保留原始证据，按 Git 差异、复现结果或开发者确认纠正对应条目。
+
+<a name="adr-001"></a>
 
 ## ADR-001 · 2026-12-25 · D00 本地工程基线
 
-- **背景**　空目录，无远端地址。飞书技术方案修订 144 第 02 章建议 Go 1.27.x，开发手册修订 28 要求首周先建最小可复现流程。
-- **选择**　起点 `fb499ff` 使用临时模块名（已由 ADR-003 替代），`go.mod` 最低 Go 1.27.0，开发机 1.27.4。
-- **取舍**　提前绑定猜测的 GitHub 地址可能引用错误仓库。现在只保留模块、清单、协作文件和离线检查，首个有代码的任务再引入 SDK、go.sum 和包目录。代价是 D00 无法做业务回归，必须明示跳过。
-- **验证边界**　D00 的 `make doctor` 仅查变量是否非空。D01 新增真实模型探测时保留独立的离线检查，避免每次本地验收调用付费服务。若 jq 成为额外负担，待 Go 已有清单读取测试后可由它接替结构检查。
+- **场景与问题**　D00 从空目录开始，尚无远端和 Go 业务包。技术方案修订 144 第 02 章建议 Go 1.27.x，开发手册修订 28 要求首周先建最小可复现流程。猜测 GitHub 路径可能指向错误仓库，若本地检查依赖模型凭据，新的检出环境也无法独立验证工程。
+- **选择与时机**　`fb499ff` 初始化 `example.com/repopilot`，当时 `go.mod` 写的是 `go 1.27.4`。`28a5f51` 将最低版本设为 `1.27.0`，加入清单、协作文件和离线检查。回看版本差异，这避免把本机补丁版本写成最低要求，实测环境仍为 1.27.4。模块名随后由 [ADR-003](#adr-003) 替代。有代码使用时再引入 SDK、go.sum 和包目录。
+- **结果与影响**　`1c0ec86` 修复路径别名误判后，干净检出的 `make setup`、`make verify` 通过。隔离副本的错误 SHA 和故意失败的测试分别能阻止验收。D00 正式仓库没有 Go 包，测试明确跳过，`make doctor` 只检查变量非空。详见 [D00 验收](PROGRESS.md#d00-tests)。
+- **重评与回退**　D01 增加真实探测时保留独立的离线检查，避免每次本地验证调用付费服务。若 jq 成为环境负担，等 Go 清单读取测试能覆盖现有错误输入后再替换。
 
 ## 方案约束 · A 与 A+
 
-沿用技术方案第 01–03、07 章。A 在唯一原生循环下直接调用检索函数，便于逐步调试和独立交付。提前图化会同时引入调度、取消和汇聚语义，使故障归因更难。只保留 Retriever 替换边界，按 D11 任务再定义接口。A+ 若有资格启动，仅改变一次检索的执行方式，回退至 native 时不改模型循环、证据格式或评测输入。此处是设计约束，尚无运行时实现。
+- **场景与时机**　路线 A 要能独立调试、交付和评测。若在检索结果尚未验证时同时引入图调度、取消和汇聚，出现漏召回时很难区分检索错误与分支未完成。按[技术方案](feishu/TECHNICAL_PLAN.md)第 01–03、07 章，A 的原生循环直接调用检索函数，D11 再定义 Retriever 接口。
+- **影响与重评**　当前只是计划，尚无运行时验证。推迟图化保留独立基线，代价是本月可能只交付 A。仅当 D24 五项通过、`v1.0-a` 可独立检出运行、扣除 D29–D30 收尾后还剩完整 20 小时，才在独立分支评估 A+。A+ 只替换单次检索的内部调度，用同题对照验证，回退至 native 时保持模型循环、证据格式和评测输入不变。

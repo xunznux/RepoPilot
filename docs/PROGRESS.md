@@ -2,16 +2,18 @@
 
 **当前进度**　[D01 · 锁定仓库与模型协议](#d01) · `IN_PROGRESS` · FR01 · 路线 A · 尚无产品版本
 
-**已验证**　`feat/d01-model-protocol` 在 `95c2012` 基础上用本地 HTTP 服务验证了 `Generate` 的普通文本和按名工具调用。确认请求点名 `list_tree`，成功响应保留调用 ID 和参数，缺少 ID 或参数截断时拒绝整条消息。未请求真实模型，未执行工具。
+**已验证**　`feat/d01-model-protocol` 在 `f4aec69` 实现 `NewChatModel`。两个本地服务并发验证了地址、请求模型、凭据与返回模型 ID 的隔离。已有普通文本与按名调用测试改用相同构造入口，复测通过。未请求真实模型，未执行工具。
 
-**下一步**　在 `internal/model` 提供按显式配置创建 Chat 模型的构造函数，用两组本地 HTTP 测试配置验证地址、模型 ID 和凭据互相隔离。读取环境变量留给 CLI 装配层。
+**记录复核**　已补查 [D00 工程准备](#d00)、[D01 实现与变更](#d01-changes) 和 8 条[工程决策](DECISIONS.md)，补写场景、原因和影响。对未来厂商的拆分建议见[多厂商设计时机](#d01-provider-design)，尚未引入新的抽象。
+
+**下一步**　在 `cmd/repopilot` 实现 Chat 环境变量读取，映射到 `model.ChatConfig`。测试缺项和空白值只列出缺失变量名，齐全时可交给 `NewChatModel`，无需请求真实模型。
 
 **阻塞**　真实联调缺 `RP_CHAT_BASE_URL`、`RP_CHAT_MODEL`、`RP_CHAT_KEY`。可继续离线开发。
 
-| 开发日 | 状态 | 快速定位 |
-| --- | --- | --- |
-| [D01 · 锁定仓库与模型协议](#d01) | IN_PROGRESS | [设计与选型](#d01-design) · [设计问答](#d01-qa) · [验收证据](#d01-tests) · [问题与改进](#d01-fixes) · [阶段复盘](#d01-review) |
-| [D00 · 工程准备](#d00) | DONE | [验收证据](#d00-tests) · [问题与改进](#d00-fixes) · [日终复盘](#d00-review) |
+| 开发日 | 状态 | 设计思想与原则 | 快速定位 |
+| --- | --- | --- | --- |
+| [D01 · 锁定仓库与模型协议](#d01) | IN_PROGRESS | [架构演进、协议与验证](#d01-principles) | [设计与选型](#d01-design) · [设计问答](#d01-qa) · [多厂商取舍](#d01-provider-design) · [实现与变更](#d01-changes) · [验收证据](#d01-tests) · [问题与改进](#d01-fixes) · [阶段复盘](#d01-review) |
+| [D00 · 工程准备](#d00) | DONE | [可复现性与证据边界](#d00-principles) | [验收证据](#d00-tests) · [问题与改进](#d00-fixes) · [日终复盘](#d00-review) |
 
 D00 单列。D01–D30 计划 150 小时，实际投入未计时。依据 [技术方案](feishu/TECHNICAL_PLAN.md) 修订 150 和 [AI 手册](feishu/AI_GUIDE.md) 修订 29。长期取舍见[工程决策](DECISIONS.md)，更新与交接规则见[协作指南](../AGENTS.md)。用 `git status --short --branch` 和 `git log -1 --oneline` 核对现场。
 
@@ -19,7 +21,7 @@ D00 单列。D01–D30 计划 150 小时，实际投入未计时。依据 [技�
 
 ## D01 · 锁定仓库与模型协议
 
-FR01 起点 · 2026-12-25 开工，2026-12-26 续做 · [D01 计划](feishu/TECHNICAL_PLAN.md#d01) · 从 `main` 的 `3a83d71` 新建 `feat/d01-model-protocol` · 计划 5 小时
+FR01 起点 · 2026-12-25 开工，12-26、12-27 有后续提交 · [D01 计划](feishu/TECHNICAL_PLAN.md#d01) · 从 `main` 的 `3a83d71` 新建 `feat/d01-model-protocol` · 计划 5 小时
 
 ### 任务与验收标准
 
@@ -40,7 +42,8 @@ FR01 起点 · 2026-12-25 开工，2026-12-26 续做 · [D01 计划](feishu/TECH
 - [x] 组装并离线验证两种完整的 Chat Completions 请求。
 - [x] 实现非流式 `Model.Generate`，在本地 HTTP 服务验证文本请求、响应及错误路径。
 - [x] 在本地 HTTP 服务验证按名强制调用 `list_tree` 的请求与响应。
-- [ ] 按配置装配客户端，实现 `cmd/repopilot doctor`。缺配置时仅显示变量名，非零退出。
+- [x] 按显式配置构造 Chat 模型，验证双实例隔离、配置错误脱敏和重定向保护。
+- [ ] 在 CLI 读取配置并装配客户端，实现 `cmd/repopilot doctor`。缺配置时仅显示变量名，非零退出。
 - [ ] 执行 `go run ./cmd/repopilot doctor`。显示两份锁定仓库、实际模型 ID 和脱敏结果。真实文本及按名强制调用 `list_tree` 均通过，检查函数名、非空调用 ID 和可解码的参数。
 - [ ] 切换第二份配置验证装配。没有第二个真实模型时可用回放，单独标注未联调。
 - [ ] 本人独立讲解普通文本与按名调用的协议流程、关键取舍和失败路径。
@@ -51,13 +54,14 @@ D01 只验证调用协议。D02 执行工具，D03 编写原生循环。D10 再�
 
 ### 设计与选型
 
-| 环节 | 选择与理由 | 代价或边界 |
+| 场景与问题 | 选择与理由 | 已验证的效果与边界 |
 | --- | --- | --- |
-| 消息与调用 | 将扁平 `Call` 拆成 `ToolCall` 和 `FunctionCall`。调用 ID 与函数名、实参分开，同名调用仍可逐条关联 | 实参保留 `json.RawMessage`，执行前另行校验。非流式场景暂不引入 `Index`、`Type` 和 `Extra` |
-| 响应信息 | [ADR-004](DECISIONS.md) 将实际模型 ID、结束原因和用量放在 `Message.ResponseMeta`，调用方可直接使用返回的消息 | 用量未知与零消耗要区分，响应信息不回传 |
-| 参数声明 | [ADR-005](DECISIONS.md) 支持字段简写与完整 Schema，统一由 `ToJSONSchema()` 输出 | 嵌套定义只读共享。完整入口只检查顶层对象类型 |
-| 请求选项 | [ADR-006](DECISIONS.md) 用函数式选项把是否调用与候选范围分开，按请求解析，避免并发修改共享客户端 | 只使用 `Message`，第二种消息类型出现后再评估 Eino 的 `BaseModel[M messageType]` |
-| 协议转换 | [ADR-007](DECISIONS.md) 在 `internal/model` 复用官方 SDK 的联合类型 | 需要处理协议差异并复测 SDK 升级。见[四种方案对比](#d01-tool-choice) |
+| 一轮可以两次调用 `list_tree`，按函数名无法区分结果 | 将方案的扁平 `Call` 拆成 `ToolCall` 和 `FunctionCall`，分别表达调用身份和函数内容 | 同名调用可按 ID 读回各自的参数。实参用 `json.RawMessage` 保留，执行前另行校验 |
+| doctor 需要实际模型 ID，用量缺失不能算零消耗 | [ADR-004](DECISIONS.md#adr-004) 让单条回复携带 `ResponseMeta`，`Usage` 用指针表示是否有记录 | 本地服务返回的 ID 可以不同于请求别名。历史消息不回传响应信息 |
+| `list_tree.path` 只需非空字符串，复杂工具可能需要组合约束 | [ADR-005](DECISIONS.md#adr-005) 保留简写和完整 Schema，统一由 `ToJSONSchema()` 输出 | 两种声明生成相同的 `list_tree` 定义。嵌套定义只读共享，完整入口只检查顶层对象类型 |
+| 并发请求的工具策略不同，单个名称也无法表示候选子集 | [ADR-006](DECISIONS.md#adr-006) 每次解析函数式选项，分开表示是否调用与候选范围 | 并发隔离与策略切换测试通过。复制切片会多分配内存 |
+| 仅看回复分不清强制任意工具和指定某个函数 | [ADR-007](DECISIONS.md#adr-007) 在适配层用 SDK 联合类型编码不同形状，见[四种方案对比](#d01-tool-choice) | 本地 HTTP 测试能检出按名对象退化成字符串。升级 SDK 需要复测最终 JSON |
+| 同一进程中两个服务的地址和凭据必须隔离 | [ADR-008](DECISIONS.md#adr-008) 由 `ChatConfig` 显式构造 `core.Model`，拒绝重定向 | 两个本地实例互不影响。调用方需提供可信最终地址，真实兼容性待测。见[多厂商设计时机](#d01-provider-design) |
 
 **参考源码**　Eino 锁定版本 `2a53e467` 的 [Generate 与工具绑定](https://github.com/cloudwego/eino/blob/2a53e467b071335fc9010f829f7a9aae76743668/components/model/interface.go#L32-L103)、[FunctionCall 与 ToolCall](https://github.com/cloudwego/eino/blob/2a53e467b071335fc9010f829f7a9aae76743668/schema/message.go#L124-L144)、[消息字段](https://github.com/cloudwego/eino/blob/2a53e467b071335fc9010f829f7a9aae76743668/schema/message.go#L503-L532)。
 
@@ -65,7 +69,7 @@ D01 只验证调用协议。D02 执行工具，D03 编写原生循环。D10 再�
 
 #### `tool_choice` 的四种表示方式
 
-开发者提出用 `any` 或沿用 `ParamsOneOf` 的思路。选择在适配层复用官方 SDK 的联合类型，原因与回退见 [ADR-007](DECISIONS.md)。自己用 `net/http` 可以直接控制请求字节、减少依赖，但也要自行维护协议字段、序列化和错误转换。
+同一字段在普通文本请求中可以省略，在强制任选时是字符串，在点名调用时是函数对象。开发者提出用 `any` 或沿用 `ParamsOneOf` 的思路。适配层最终复用官方 SDK 的联合类型，既能给每种形状明确的 Go 类型，也省去重复维护编码器的工作。回退见 [ADR-007](DECISIONS.md#adr-007)。自己用 `net/http` 可以直接控制请求字节、减少依赖，但也要自行维护协议字段、序列化和错误转换。
 
 | 方案 | 优点 | 代价与适用边界 |
 | --- | --- | --- |
@@ -89,11 +93,31 @@ D01 只验证调用协议。D02 执行工具，D03 编写原生循环。D10 再�
 
 **源码与反例**　见锁定版本的 [Opt、NewOpt 和 Valid](https://github.com/openai/openai-go/blob/c372dfc40fc461905317483dd4786ae069ff77c2/packages/param/option.go#L11-L43)。`param.Opt[string]{}` 和 `openai.String("")` 的 Value 都是空字符串，后者标记为已设置。`Valid()` 只说明有非 null 值，不能证明空字符串是合法的 `tool_choice`。只有请求中整个联合类型未设置时，SDK 才通过 `omitzero` 省略该字段。
 
-**当前取舍**　D01 保留 `ToolChoice` 的自动默认值和 `Usage` 指针，暂不新增通用类型。将来多个参数需要保留显式零值时，再评估在 core 引入两态 `Optional[T]`，由适配器转换到 SDK。仅当业务还要区分显式 null 时再考虑三态。
+**当前取舍**　D01 保留 `ToolChoice` 的自动默认值和 `Usage` 指针。[用量测试](../internal/model/response_test.go) 已能区分未上报与显式三个零。`Temperature` 只是举例，提前引入通用类型会多出一套构造和映射规则，目前没有额外状态需要它来表达。将来多个参数需要保留显式零值时，再评估在 core 引入两态 `Optional[T]`，由适配器转换到 SDK。仅当业务还要区分显式 null 时再考虑三态。
 
 <a name="d01-qa"></a>
 
 ### 设计问答
+
+#### 两次调用同一个函数，为什么还要区分 ToolCall 和 FunctionCall？
+
+模型在一条 assistant 消息里请求两次 `list_tree`，分别查 `compose` 和 `schema`。函数名相同，甚至允许参数相同，按名称关联结果会有歧义。参考 Eino [ToolCall 与 FunctionCall](https://github.com/cloudwego/eino/blob/2a53e467b071335fc9010f829f7a9aae76743668/schema/message.go#L124-L144)，[core.Message](../internal/core/message.go) 的 `ToolCalls` 保存请求列表。每个 `ToolCall.ID` 标识一次调用，`FunctionCall` 描述要调用什么和用什么参数。回填时每条 tool 消息只有一个 `ToolCallID`，指向对应的请求。
+
+扁平 `Call` 也能存下这三个值。拆开的理由是让读代码的人能区分“关联哪次结果”和“怎样解析函数参数”，代价是访问多一层 `Function`。[同名调用测试](../internal/core/message_test.go) 验证序列化后 `call_1` 仍对应 `compose`、`call_2` 对应 `schema`。实际执行和跨消息配对分别留给 D02、D03。
+
+角色用 `RoleType` 常量统一写法，减少分散的字符串拼写。Go 仍允许传入未知角色，[消息转换测试](../internal/model/message_test.go) 验证了拒绝路径。当前只接收非流式函数调用，没有分片要靠 `Index` 拼接，也没有第二种调用类型需要分派，暂不在核心层加入 `Index`、`Type` 或 `Extra`。协议要求的 `type` 由适配器负责。
+
+#### 为什么用 map 声明参数，转换时又要排序和检查指针？
+
+`list_tree` 的 `path` 是对象的一个具名字段。参考 Eino [ParameterInfo 和 ToJSONSchema](https://github.com/cloudwego/eino/blob/2a53e467b071335fc9010f829f7a9aae76743668/schema/tool.go#L250-L334)，`map[string]*ParameterInfo` 以字段名为键，值描述类型和约束。这样无需在每个值里再存一次名称。Go 遍历 map 的顺序不稳定，[parameterSchema](../internal/core/tool.go) 按名称排序后生成 `properties` 与 `required`，避免相同定义在请求或回放中出现无关差异。
+
+指针允许 `from`、`to` 共用一份枚举，也允许误把子节点指回父节点。全局去重会把前一种合法复用误判成循环。转换只标记当前递归路径，返回时删除标记。进入类型分支前还要拦截约束错配，否则整数的 `MinLength` 会被静默丢掉。[嵌套与非法定义测试](../internal/core/tool_test.go) 验证两个字段均被保留，`required` 按 `from`、`to` 排列，循环和不匹配的约束会报错。共享定义须保持只读。
+
+#### 为什么保留多个工具名，却暂缓 Eino 的泛型模型接口？
+
+假设某轮声明三个工具，只允许模型在 `list_tree` 和 `read_file` 中选。只取第一个名字会误删 `read_file`，强制模式下甚至会把“从两个候选中至少选一个”变成“只能点名一个”。参考 Eino [WithToolChoice](https://github.com/cloudwego/eino/blob/2a53e467b071335fc9010f829f7a9aae76743668/components/model/option.go#L154-L164)，[ResolveOptions](../internal/core/model.go) 保留完整名单，等所有选项合并后再检查名称是否非空、唯一且已声明。强制模式下，两个候选对应两个工具声明和 `"required"`，显式指定一个名字才生成点名对象。[选项测试](../internal/core/model_test.go) 与[请求测试](../internal/model/tool_test.go) 验证了候选过滤和替换。
+
+泛型解决的是另一处变化。Eino [BaseModel](https://github.com/cloudwego/eino/blob/2a53e467b071335fc9010f829f7a9aae76743668/components/model/interface.go#L26-L39) 让输入和输出使用同一种消息类型，[AgenticModel](https://github.com/cloudwego/eino/blob/2a53e467b071335fc9010f829f7a9aae76743668/components/model/interface.go#L105-L109) 是它针对 `*schema.AgenticMessage` 的别名。D01 的普通文本、工具调用和结果都能用 `core.Message` 表达。提前抽象会增加类型约束与接口适配工作，当前没有第二种消息来检验设计。等两种独立消息都需要同样的生成接口时再评估，届时要迁移调用方并复跑两套消息的测试。
 
 #### SDK 最终接收 `map[string]any`，为什么还要先定义 Schema？
 
@@ -101,23 +125,23 @@ D01 只验证调用协议。D02 执行工具，D03 编写原生循环。D10 再�
 
 - **类型安全**　用 `map[string]any{"tyep": "string", "minLength": "1"}` 声明字段可以通过编译，但键名拼错了，长度也写成了字符串。改用 [ParameterInfo](../internal/core/tool.go) 后，Go 编译器能发现字段名和类型错误。给整数设置 `MinLength` 在 Go 中仍然合法，简写入口会在 `ToJSONSchema()` 转换时拒绝这种组合。
 - **分层与复用**　`core.ToolSpec.Params` 支持字段简写和完整 Schema。两种写法都能生成相同的 [list_tree 参数定义](../internal/core/tool_test.go)，例如 `path` 必填且长度至少为 1。只有 `internal/model` 需要了解 SDK 的 `openai.FunctionParameters`。以后更换 SDK 可以沿用工具定义，执行前的实参校验也可复用这份契约。
-- **校验边界**　按 [ADR-005](DECISIONS.md)，完整 Schema 入口只检查顶层对象类型。模型仍可能返回 `{"path":""}`，这段 JSON 能解码却违反最小长度约束。D02 执行工具前还要校验实际参数。
+- **校验边界**　按 [ADR-005](DECISIONS.md#adr-005)，完整 Schema 入口只检查顶层对象类型。模型仍可能返回 `{"path":""}`，这段 JSON 能解码却违反最小长度约束。D02 执行工具前还要校验实际参数。
 
 **转换方案**　逐字段手写映射容易漏掉嵌套约束和扩展字段，反射还要处理标签和自定义编码。实际采用 [toFunctionParameters](../internal/model/tool.go) 复用 Schema 的 `MarshalJSON`，只拆开顶层对象并遍历赋值。每个值保留为 `json.RawMessage`。代价是一次额外的编解码和分配，换来对布尔 Schema、扩展字段和数字原文的保留。
 
 #### 为什么只用 `UseNumber()` 仍然不够？
 
-最初计划用 `UseNumber()` 避免大整数通过 `float64` 时舍入。它能保住解码时的数字文本，但 openai-go v3.111.0 的编码器把标准库 `json.Number` 当作字符串，连 `minLength` 这样的约束也会改变类型。改为保留原始 JSON 后，测试在 SDK 编码完成后用 `UseNumber()` 读取结果，核对数值及其 JSON 类型。见[嵌套大整数回归测试](../internal/model/tool_test.go)。
+将工具声明中的 `maximum: 9007199254740993` 转成 SDK 参数时，最初计划用 `UseNumber()` 避免大整数通过 `float64` 时舍入。它能保住解码时的数字文本，但 openai-go v3.111.0 的编码器把标准库 `json.Number` 当作字符串，连 `minLength` 这样的约束也会改变类型。改为逐项保留原始 JSON 后，测试在 SDK 编码完成后用 `UseNumber()` 读取结果，确认 `maximum` 仍是数字 `9007199254740993`，没有被舍入或加上引号。见[嵌套大整数回归测试](../internal/model/tool_test.go)。
 
 #### 为什么按声明顺序先过滤再转换？
 
 `AllowedToolNames` 只限定本轮候选范围，没有优先级含义。[toTools](../internal/model/tool.go) 用 map 查询名称，遍历 `opts.Tools` 保持声明顺序。先过滤可以跳过未入选工具的 Schema 转换。若入选工具转换失败，返回 `nil` 和带工具名的错误，避免调用方拿到不完整的声明列表。
 
-空名单表示保留全部声明。禁止调用时仍保留声明，由 [toToolChoice](../internal/model/tool_choice.go) 发送 `"none"`。没有声明时两个字段都省略。过滤只控制模型能看到的声明，执行工具时仍要独立校验权限。
+空名单表示保留全部声明。禁止调用时仍保留声明，由 [toToolChoice](../internal/model/tool_choice.go) 发送 `"none"`。没有声明时两个字段都省略。[批量转换测试](../internal/model/tool_test.go) 中，`read_file` 的 Schema 无效时，只选 `list_tree` 可以成功，两个都选则整批失败。过滤只控制模型能看到的声明，执行工具时仍要独立校验权限。
 
 #### 为什么有正文的消息也可能不能走普通文本转换？
 
-模型可以一边回复“我先查看目录”，一边发起 `list_tree` 调用。只保留正文会丢失调用 ID，后续工具结果就无法与请求对应。[toTextMessage](../internal/model/message.go) 只接受不带调用信息的 system、user 和 assistant 消息。工具调用和结果需要专门转换。按 [ADR-004](DECISIONS.md)，响应元数据只供本地使用，因而直接按角色和正文构造 SDK 请求消息，无需清空原消息上的 `ResponseMeta`。
+模型可以一边回复“我先查看目录”，一边发起 `list_tree` 调用。只保留正文会丢失调用 ID，后续工具结果就无法与请求对应。[toTextMessage](../internal/model/message.go) 只接受不带调用信息的 system、user 和 assistant 消息。工具调用和结果需要专门转换。按 [ADR-004](DECISIONS.md#adr-004)，响应元数据只供本地使用，因而直接按角色和正文构造 SDK 请求消息，无需清空原消息上的 `ResponseMeta`。[历史消息测试](../internal/model/message_test.go) 中，调用前说明与 `call_1` 同时出现在请求里，结束原因留在本地。
 
 #### Eino 在哪里把历史消息转成 OpenAI 请求？
 
@@ -133,13 +157,13 @@ D01 只验证调用协议。D02 执行工具，D03 编写原生循环。D10 再�
 
 已核对本地 Eino `2a53e467`、eino-ext `03db0f5c` 和 WeKnora `3d8a8142`。Eino 的 [FunctionCall.Arguments](https://github.com/cloudwego/eino/blob/2a53e467b071335fc9010f829f7a9aae76743668/schema/message.go#L124-L129) 已是字符串。eino-ext 的 [toOpenAIToolCalls](https://github.com/cloudwego/eino-ext/blob/03db0f5c5bdf69f798db7ca6418fa499cf86a228/libs/acl/openai/chat_model.go#L370-L390) 按序映射调用，再交给 `genRequest` 组装消息。WeKnora 的 [OllamaChat.toolCallFrom](https://github.com/Tencent/WeKnora/blob/3d8a814284a4622f48c9353df37044d3c8265142/internal/models/chat/ollama.go#L383-L409) 则把参数解成 Ollama 的参数对象。协议差异应留在适配器中。
 
-RepoPilot 沿用调用列表与消息分开转换的做法。[toToolCalls](../internal/model/message.go) 检查实参是合法 JSON 对象后，直接把 `json.RawMessage` 的原始字节转为字符串，交给 SDK 编码外层请求。先对字符串做 `json.Marshal` 会多包一层引号。解成通用 map 再编码则可能改变数字精度和格式。检查参数是否符合具体工具的 Schema 留到执行前，整轮 ID 配对留到循环层。
+RepoPilot 沿用调用列表与消息分开转换的做法。[toToolCalls](../internal/model/message.go) 检查实参是合法 JSON 对象后，直接把 `json.RawMessage` 的原始字节转为字符串，交给 SDK 编码外层请求。先对字符串做 `json.Marshal` 会多包一层引号。解成通用 map 再编码则可能改变数字精度和格式。[调用往返测试](../internal/model/response_test.go) 保留了大整数、引号和原始空格。具体工具的 Schema 校验留到执行前，整轮 ID 配对留到循环层。
 
 #### `toToolCalls` 处理哪个方向？为什么助手可以省略正文？
 
 发送下一轮请求时，[toToolCalls](../internal/model/message.go) 把已保存在历史里的调用转成 SDK 请求参数。接收模型响应时才从 SDK 提取调用，可对照 eino-ext 的 [toMessageToolCalls 与 toOpenAIToolCalls](https://github.com/cloudwego/eino-ext/blob/03db0f5c5bdf69f798db7ca6418fa499cf86a228/libs/acl/openai/chat_model.go#L348-L390)。两种转换都不执行工具。
 
-Chat Completions 的 [assistant 消息契约](https://github.com/openai/openai-go/blob/c372dfc40fc461905317483dd4786ae069ff77c2/chatcompletion.go#L718-L731) 允许用 `tool_calls` 完整表达本轮动作。RepoPilot 有正文就保留，空正文则省略。tool 结果需要 `content` 和 `tool_call_id`。参考 Eino [ToolMessage](https://github.com/cloudwego/eino/blob/2a53e467b071335fc9010f829f7a9aae76743668/schema/message.go#L1158-L1169)，调用 SDK 时先传正文再传 ID。两个参数都是字符串，传反仍能编译，测试要核对最终 JSON 的值。
+Chat Completions 的 [assistant 消息契约](https://github.com/openai/openai-go/blob/c372dfc40fc461905317483dd4786ae069ff77c2/chatcompletion.go#L718-L731) 允许用 `tool_calls` 完整表达本轮动作。RepoPilot 有正文就保留，空正文则省略。tool 结果需要 `content` 和 `tool_call_id`。参考 Eino [ToolMessage](https://github.com/cloudwego/eino/blob/2a53e467b071335fc9010f829f7a9aae76743668/schema/message.go#L1158-L1169)，调用 SDK 时先传正文再传 ID。两个参数都是字符串，传反仍能编译。[请求测试](../internal/model/message_test.go) 核对了只有调用时省略正文，而结果正文为空时仍发送 `content`，并将 `"007"` 原样写入 `tool_call_id`。
 
 #### 为什么 `OfFunction` 分支可以不写 `Type`？
 
@@ -147,21 +171,21 @@ eino-ext 显式设置 `ToolTypeFunction`。RepoPilot 的 SDK v3.111.0 在 [函�
 
 #### 为什么用消息角色和调用列表一起分派？
 
-[toMessages](../internal/model/message.go) 参考 eino-ext 的 `Client.genRequest` 按序逐条转换。assistant 可能只有正文，也可能同时带有正文和调用。只按角色或正文分派会混淆两种情况。tool 角色始终走结果转换，即使缺少 ID 也能给出明确的结果错误。每条输入恰好对应一条输出，因此按输入长度分配切片并按下标写入。RepoPilot 选择在本地拒绝空历史，任一条失败都丢弃整批，并用 `%w` 保留错误类别。跨消息的调用 ID 配对仍由 D03 循环层保证。
+[toMessages](../internal/model/message.go) 参考 eino-ext 的 `Client.genRequest` 按序逐条转换。assistant 可能只有正文，也可能同时带有正文和调用。只按角色或正文分派会混淆两种情况。tool 角色始终走结果转换，即使缺少 ID 也能给出明确的结果错误。每条输入恰好对应一条输出，因此按输入长度分配切片并按下标写入。RepoPilot 选择在本地拒绝空历史，任一条失败都丢弃整批，并用 `%w` 保留错误类别。[历史转换测试](../internal/model/message_test.go) 中六条消息保持原序，第二条消息的首个调用非法时错误同时指出 `messages[1]` 和 `tool_calls[0]`。跨消息的调用 ID 配对仍由 D03 循环层保证。
 
 #### 为什么响应不能直接取 `Choices[0]`，也不能用数值判断是否返回了用量？
 
-`Model.Generate` 只返回一条回复，参考 eino-ext 的 [buildGenerateResponse](https://github.com/cloudwego/eino-ext/blob/03db0f5c5bdf69f798db7ca6418fa499cf86a228/libs/acl/openai/chat_model.go#L795-L818)，约定选取服务端编号为 0 的候选。切片可能乱序，缺失的编号也会得到 Go 零值。[fromResponse](../internal/model/response.go) 先检查 `choice.JSON.Index.Valid()`，找不到零号候选时返回错误，不改选其他候选。
+`Model.Generate` 只返回一条回复，参考 eino-ext 的 [buildGenerateResponse](https://github.com/cloudwego/eino-ext/blob/03db0f5c5bdf69f798db7ca6418fa499cf86a228/libs/acl/openai/chat_model.go#L795-L818)，约定选取服务端编号为 0 的候选。切片可能乱序，缺失的编号也会得到 Go 零值。[fromResponse](../internal/model/response.go) 先检查 `choice.JSON.Index.Valid()`，找不到零号候选时返回错误，不改选其他候选。[乱序响应测试](../internal/model/response_test.go) 中第一项是编号 1 的正常回复，第二项才是编号 0 的截断回复，最终取到后者并保留 `length`。
 
 排查回复不完整时，检查零号候选的 `finish_reason`。缺少结束原因会报错。有正文时仍可能因 `length` 或 `content_filter` 中断，转换成功只说明拿到了文本，需结合 `ResponseMeta.FinishReason` 判断能否使用。相关判断旁已补充中文注释，后续按[协作指南](../AGENTS.md)记录关键分支的依据和后果。
 
-官方 SDK 的 `Usage` 是值类型，字段缺失与显式零值可能得到相同的计数。按 [ADR-004](DECISIONS.md)，用 [Field.Valid](https://github.com/openai/openai-go/blob/c372dfc40fc461905317483dd4786ae069ff77c2/packages/respjson/respjson.go#L63-L66) 检查用量对象和三个计数字段。缺失、null、计数不完整或超出非负 int 范围时，保留文本并将用量记为未知。明确返回三个零时保留非空的 `*core.TokenUsage`。测试从 JSON 解码，直接手填 SDK 结构体无法模拟字段是否出现。
+官方 SDK 的 `Usage` 是值类型，字段缺失与显式零值可能得到相同的计数。按 [ADR-004](DECISIONS.md#adr-004)，用 [Field.Valid](https://github.com/openai/openai-go/blob/c372dfc40fc461905317483dd4786ae069ff77c2/packages/respjson/respjson.go#L63-L66) 检查用量对象和三个计数字段。缺失、null、计数不完整或超出非负 int 范围时，保留文本并将用量记为未知。明确返回三个零时保留非空的 `*core.TokenUsage`。测试从 JSON 解码，直接手填 SDK 结构体无法模拟字段是否出现。
 
 #### 为什么 SDK 已经解码了响应，还要检查函数参数？
 
 参考 eino-ext [toMessageToolCalls](https://github.com/cloudwego/eino-ext/blob/03db0f5c5bdf69f798db7ca6418fa499cf86a228/libs/acl/openai/chat_model.go#L348-L368) 按原顺序转换调用。OpenAI 的 `arguments` 是字符串，SDK 解开外层转义后，字符串内仍可能是截断的 JSON、数组或重复编码的对象。[fromToolCalls](../internal/model/response.go) 先核对原始字段类型，再用收发共用的 [validToolArguments](../internal/model/message.go) 检查内层 JSON 对象。直接转成 `json.RawMessage` 保留参数原文，具体工具的字段校验留给 D02。
 
-WeKnora 的 [OllamaChat.toolCallTo](https://github.com/Tencent/WeKnora/blob/3d8a814284a4622f48c9353df37044d3c8265142/internal/models/chat/ollama.go#L413-L437) 收到参数对象，需要先编码，还允许用下标补 ID。D01 要验证服务端确实返回了调用 ID，缺失时整批失败，错误只标明下标和原因。
+WeKnora 的 [OllamaChat.toolCallTo](https://github.com/Tencent/WeKnora/blob/3d8a814284a4622f48c9353df37044d3c8265142/internal/models/chat/ollama.go#L413-L437) 收到参数对象，需要先编码，还允许用下标补 ID。D01 要验证服务端确实返回了调用 ID，缺失时整批失败，错误只标明下标和原因。[HTTP 模拟测试](../internal/model/generate_test.go) 确认缺 ID 和参数截断两种 200 响应都返回消息零值与 `errInvalidResponse`。
 
 #### 结束原因与工具调用列表冲突时怎么办？
 
@@ -173,7 +197,7 @@ WeKnora 的 [OllamaChat.toolCallTo](https://github.com/Tencent/WeKnora/blob/3d8a
 
 #### 为什么 `stop` 加空调用列表可以通过？
 
-`stop` 表示本次生成自然结束或命中了指定的停止序列。若有非空正文且没有新调用，[validateChoice](../internal/model/response.go) 可将其视为文本回复。典型例子是上一轮已拿到工具结果，本轮直接回答用户。空调用列表只描述本轮。
+`stop` 表示本次生成自然结束或命中了指定的停止序列。若有非空正文且没有新调用，[validateChoice](../internal/model/response.go) 可将其视为文本回复。典型例子是上一轮已拿到工具结果，本轮直接回答用户。空调用列表只描述本轮。[文本响应测试](../internal/model/response_test.go) 已验证 `stop`、非空正文与 `tool_calls: []` 的组合可通过。
 
 响应字段自洽与满足[请求策略](../internal/core/model.go)要分开判断。普通文本、自动选择和禁止调用都允许直接回复。`ToolChoiceForced` 至少要求一次调用，按名强制还要核对函数名。当前转换函数没有请求选项，后续 [D01 doctor](feishu/TECHNICAL_PLAN.md#d01) 的按名探测收到纯文本时必须判失败。
 
@@ -195,43 +219,153 @@ WeKnora `3d8a8142` 的 [TestOllamaToolCallIDsSurviveAgentRounds](https://github.
 
 WeKnora `3d8a8142` 的 [OllamaChat.Chat](https://github.com/Tencent/WeKnora/blob/3d8a814284a4622f48c9353df37044d3c8265142/internal/models/chat/ollama.go#L159-L218) 关闭流式后，通过 Ollama 的回调读取正文、调用和用量，最终返回一份 `ChatResponse`。即使有正文也保留 `DoneReason`，上层才能区分正常结束与长度截断。这里的回调用来接收响应，和 eino-ext 的调用过程通知用途不同。
 
-RepoPilot 的 [Generate](../internal/model/generate.go) 沿用三段分工。官方 SDK 的 `ChatCompletionService.New` 直接返回整个响应，`fromResponse` 校验候选并保留结束原因和服务端实际返回的模型 ID。本地测试请求别名 `chat-alias`，收到 `chat-v1`，确认上层看到后者。暂不引入框架回调或流式接口。
+RepoPilot 的 [Generate](../internal/model/generate.go) 沿用三段分工。官方 SDK 的 `ChatCompletionService.New` 直接返回整个响应，`fromResponse` 校验候选并保留结束原因和服务端实际返回的模型 ID。本地测试请求别名 `chat-alias`，收到 `chat-v1`，确认上层看到后者。D01 只验收完整回复，提前引入流式接口还需约定分片合并和中途失败的处理。等出现逐段消费回复或观察调用过程的实际需求时，再分别评估流式接口和框架回调。
 
 #### 为什么要关闭 SDK 自动重试？
 
-openai-go v3.111.0 的 [WithMaxRetries](https://github.com/openai/openai-go/blob/c372dfc40fc461905317483dd4786ae069ff77c2/option/requestoption.go#L109-L122) 默认最多重试两次。一次 `Generate` 遇到 429 时，上层若只记一次调用，实际网络尝试可能达到三次。D01 选择关闭自动重试，将重试决策留给后续共享预算。单次 HTTP 调用先设 30 秒上限，调用方更早的期限或取消仍然生效。这个值尚未经真实模型验证。`requestError` 用 `Unwrap` 保留错误原因，对外显示取消、超时或 HTTP 状态码等摘要。
+openai-go v3.111.0 的 [WithMaxRetries](https://github.com/openai/openai-go/blob/c372dfc40fc461905317483dd4786ae069ff77c2/option/requestoption.go#L109-L122) 默认最多重试两次。一次 `Generate` 遇到 429 时，上层若只记一次调用，实际网络尝试可能达到三次。D01 选择关闭自动重试，将重试决策留给后续共享预算。单次 HTTP 调用先设 30 秒上限，调用方更早的期限或取消仍然生效。这个值尚未经真实模型验证。`requestError` 用 `Unwrap` 保留错误原因，对外显示取消、超时或 HTTP 状态码等摘要。[本地服务测试](../internal/model/generate_test.go) 验证 429 只收到一次请求，已过期上下文不发请求，在途取消可返回。代价是一次短暂限流也会直接报给上层。
+
+#### 为什么单独定义 ChatConfig，不直接在 Generate 里读取环境变量？
+
+以同一进程同时使用两个兼容服务为例。Eino 的 [BaseModel](https://github.com/cloudwego/eino/blob/2a53e467b071335fc9010f829f7a9aae76743668/components/model/interface.go#L31-L39) 约定调用方式。eino-ext `03db0f5c` 的 [NewChatModel](https://github.com/cloudwego/eino-ext/blob/03db0f5c5bdf69f798db7ca6418fa499cf86a228/components/model/openai/chatmodel.go#L198-L248) 选择 HTTP 客户端并转换配置，再交给 [NewClient](https://github.com/cloudwego/eino-ext/blob/03db0f5c5bdf69f798db7ca6418fa499cf86a228/libs/acl/openai/chat_model.go#L227-L259) 适配普通 OpenAI 或 Azure。后续生成复用这个客户端。WeKnora 的 [ConfigFromModel 和 NewChat](https://github.com/Tencent/WeKnora/blob/3d8a814284a4622f48c9353df37044d3c8265142/internal/models/chat/chat.go#L116-L158) 先统一数据库与表单的字段映射，再按来源选择本地或远程实现，让配置测试与运行时共用一条路径。
+
+RepoPilot 目前只接一种协议。装配层决定配置来源，[NewChatModel](../internal/model/client.go) 只接收三个具名字段，避免三个字符串传反。构造时按值接收配置，直接创建 [ChatCompletionService](https://github.com/openai/openai-go/blob/c372dfc40fc461905317483dd4786ae069ff77c2/chatcompletion.go#L28-L49)，不受 `OPENAI_CUSTOM_HEADERS` 等进程配置影响。每次 `Generate` 只接收本轮的上下文、消息与选项。两个实例能并发使用各自的模型和凭据，切换配置只需重新构造实例。CLI 读取环境变量仍待实现。
+
+**反例**　同一网关的 `/v1` 和 `/another-service` 可能属于不同服务。HTTP 307 可以把原 POST 正文带到新路径。客户端拒绝重定向，错误提示检查基地址，不回显目标。调用方仍需保证最初传入的地址可信。
+
+#### RepoPilot 采用了 Eino 的双层设计吗？
+
+要区分核心契约与适配器内部的分工。RepoPilot 用 [core.Model](../internal/core/model.go) 约定调用方式，由 [chatModel](../internal/model/generate.go) 实现，这与 Eino 的接口和实现分离一致。接口本身不执行请求。适配器内部，RepoPilot 的 `chatModel` 直接持有官方 SDK 的 `ChatCompletionService`，没有额外包装一个自研协议客户端。
+
+eino-ext `03db0f5c` 的 [OpenAI 组件](https://github.com/cloudwego/eino-ext/blob/03db0f5c5bdf69f798db7ca6418fa499cf86a228/components/model/openai/chatmodel.go#L240-L257) 和 [Qwen 组件](https://github.com/cloudwego/eino-ext/blob/03db0f5c5bdf69f798db7ca6418fa499cf86a228/components/model/qwen/chatmodel.go#L221-L230) 各自处理模型差异，再委托给同一个 [协议客户端的实现](https://github.com/cloudwego/eino-ext/blob/03db0f5c5bdf69f798db7ca6418fa499cf86a228/libs/acl/openai/chat_model.go#L754-L777)。例如 Qwen 先[转换思考模式参数](https://github.com/cloudwego/eino-ext/blob/03db0f5c5bdf69f798db7ca6418fa499cf86a228/components/model/qwen/chatmodel.go#L285-L307)，两个组件都能复用消息转换和 SDK 调用。D01 的两组配置只有地址、模型和凭据不同，同一实现可直接复用。若以后多个组件都需处理专属选项，又共享协议逻辑，再评估拆分。仅增加一个构造函数不会产生这种职责边界。
+
+<a name="d01-provider-design"></a>
+
+#### 将来接入多个厂商，现在应该预留什么？
+
+**当前问题**　D01 的 doctor 要用一个配置完成普通文本和按名调用 `list_tree`，换配置后还要能复测。将来会接入更多厂商，但目前只实现了一种非流式 Chat Completions 协议。两组本地配置已经覆盖基地址、模型 ID 和凭据的变化。尚不知道下一家服务会在哪些协议细节上不同。
+
+**现在做什么，为什么不能都等到以后**　[core.Model](../internal/core/model.go) 用通用消息和选项约定一次生成，[NewChatModel](../internal/model/client.go) 接收具名的 `ChatConfig`，把 SDK 类型和配置留在适配器里。若直接把 SDK 消息交给调用方，后续历史回填和模型循环都可能依赖它，换协议时改动会向外扩散。若每次生成都从同一组进程环境变量取配置，两个实例难以同时指向不同服务。前者影响未来改动范围，后者现在就能用并发测试检验。代价是今天就要维护双向消息转换和配置校验。
+
+**已经验证的范围**　[双实例测试](../internal/model/client_test.go) 在同一进程并发访问两个本地服务，各自只收到预期的路径、模型和凭据，调用方也拿到了对应的返回模型 ID。这个结果证明实例可以隔离。CLI 尚未装配，真实厂商能否接受指定函数对象仍未知。当前构造方式见 [ADR-008](DECISIONS.md#adr-008)。
+
+**为何暂缓进一步抽象（设计分析，待真实接入验证）**　提前设计需要先猜对差异发生在哪里。猜错会让每个新实现都兼容一套错误的假设。推迟同样有成本，首个例外出现时可能要调整装配、迁移转换逻辑并补回归测试。下面按实际变化判断这笔改造是否值得。
+
+| 拟增加的设计 | 现在缺少的依据与提前做的代价 | 何时重评，怎样验证 |
+| --- | --- | --- |
+| 按厂商枚举分派的工厂 | 两个厂商可能共用一个协议，同一厂商也可能提供 Chat Completions 和 Responses。按品牌分支会重复配置映射，还要定义默认值与未知厂商的处理 | 只换地址、模型和凭据时，先换 `ChatConfig` 复测。消息、调用或结果回填的协议确有差异时，再由装配层按协议选择独立的 `core.Model` 实现 |
+| 厂商组件与共享协议客户端两层 | 当前只有一个适配器。再拆一层只能预先决定哪些字段要转交，尚无第二个组件证明这个分工能复用 | 两个组件各有专属选项，又重复同一段消息转换和 HTTP 调用时，先用各自的请求样例固定差异，再抽取相同部分，比较抽取前后的请求与响应 |
+| 通用 `Extra map[string]any` | 调用方必须知道厂商字段名、类型和嵌套位置。把布尔值 `true` 写成字符串 `"true"` 仍能编译，出错可能拖到服务端 | 首次遇到专属参数时，先在相应适配器定义有类型的字段，测试最终 JSON 的类型和位置。只有多个实现的业务语义一致时才考虑提升到公共选项 |
+| 动态注册表 | 目前没有外部组件自行注册的需求。加入注册表就要规定重名、注册时机和未知名称的行为 | 当实现需要独立接入、装配处无法集中选择时再评估，补测重复注册、未知名称和配置隔离 |
+
+**参考实现为什么会分层**　eino-ext `03db0f5c` 的 [Qwen 组件](https://github.com/cloudwego/eino-ext/blob/03db0f5c5bdf69f798db7ca6418fa499cf86a228/components/model/qwen/chatmodel.go#L285-L307) 处理 `enable_thinking` 在顶层和 `chat_template_kwargs` 中的写法，随后复用 [OpenAI 协议客户端](https://github.com/cloudwego/eino-ext/blob/03db0f5c5bdf69f798db7ca6418fa499cf86a228/libs/acl/openai/chat_model.go#L754-L777)。WeKnora `3d8a8142` 的 [NewRemoteChat](https://github.com/Tencent/WeKnora/blob/3d8a814284a4622f48c9353df37044d3c8265142/internal/models/chat/chat.go#L197-L251) 依据解析出的 API 选择 Chat Completions、Responses 等客户端。前者解决同一协议下的参数差异，后者解决协议本身的差异。
+
+**下次接入先找反例**　用普通文本、指定函数、错误与取消这组用例比较两个服务，工具闭环具备后再验证结果回填。若某服务只接受 `"required"`，即使恰好返回 `list_tree`，也不能通过按名验收。应报告能力缺口，不能用降级掩盖差异。判断抽象时机的关键是能否给出一条会失败的用例，以及晚做时还能否把修改限制在适配器和装配层。
+
+<a name="d01-principles"></a>
+
+### 设计思想与原则
+
+<a name="d01-p01"></a>
+
+#### D01-P01 · 一个好的架构，应该让未来的重构成本足够低。
+
+讨论多厂商接入时，真正需要估算的是换一次协议会迫使多少调用方一起改。若模型循环直接保存 SDK 消息，以后更换 SDK 就可能连历史回填一起改。RepoPilot 让调用方使用 `core.Model` 和 `core.Message`，由适配器承担双向转换。今天多维护一份映射，换取将来局部修改的可能。
+
+**怎样检验**　接入第二种协议时，记录实际改动的包，并用同一组文本和工具调用样例验证原有行为。如果差异仅在传输格式，预期只需改适配器和装配代码。若业务本身需要新的消息语义，核心契约也应重新评估。[双实例测试](../internal/model/client_test.go) 只证明配置隔离，尚未测量跨协议重构成本。见[多厂商取舍](#d01-provider-design)。
+
+<a name="d01-p02"></a>
+
+#### D01-P02 · 用真实差异决定抽象时机
+
+过早抽象容易让我们按照假设设计接口，后续遇到真实协议差异时还需要重新调整。一个判断方法是先给出当前接口表达不了的输入，再估算推迟修改会影响多少调用方。
+
+单名选项会把两个允许的工具缩成一个，改变模型可选范围，因此立即改为候选名单，[多候选测试](../internal/model/tool_test.go) 已验证请求保留两项。多厂商目前只有两组配置，尚无两个组件重复实现同一段协议逻辑。暂缓共享客户端意味着首次出现例外时可能要迁移代码。等专属参数各异、消息转换却重复时，再对照请求样例提取共性。见 [ADR-006](DECISIONS.md#adr-006) 与[暂缓理由](#d01-provider-design)。
+
+<a name="d01-p03"></a>
+
+#### D01-P03 · 把变化周期不同的状态分开
+
+地址、模型和凭据随实例确定，工具与策略每次请求都可能改变。把策略写进共享客户端会让并发调用互相覆盖。构造时显式传入配置，每次生成单独解析并复制选项切片，多付出一些分配成本。[配置隔离](../internal/model/client_test.go)和[并发复用](../internal/core/model_test.go)测试通过。嵌套 Schema 仍只读共享，不能据此推断并发修改也安全。
+
+<a name="d01-p04"></a>
+
+#### D01-P04 · 用类型保留业务含义，在协议边界验证真实数据
+
+工具定义直接使用通用 map 时，拼错字段或把长度写成字符串也能编译。核心层用类型描述参数，适配层再转换成 SDK 所需格式。类型检查仍挡不住整数设置字符串长度、SDK 改写数值或模型返回非法实参。[参数测试](../internal/core/tool_test.go) 验证简写会拒绝错配的约束，[编码测试](../internal/model/tool_test.go) 核对最终 JSON 的数字类型。D02 执行前仍要校验实际参数。
+
+<a name="d01-p05"></a>
+
+#### D01-P05 · 业务会区别对待的状态，数据结构就要能区分
+
+模型没有上报用量与明确上报零消耗，对统计的含义不同。用 `Usage == nil` 表示未知，用非空指针保留三个零，[响应测试](../internal/model/response_test.go) 已验证两者可区分。反过来，字符串的最小长度省略或设为零都不限制长度，普通整数就够用。只有出现新的业务含义时才值得增加可选状态。见 [ADR-004](DECISIONS.md#adr-004)。
+
+<a name="d01-p06"></a>
+
+#### D01-P06 · 区分一次操作的身份与操作内容
+
+同一轮两次调用 `list_tree`，名称甚至参数都可以相同。函数名说明做什么，调用 ID 才能说明结果属于哪一次。助手消息保存调用列表，每条工具结果只引用一个 ID。[同名调用测试](../internal/core/message_test.go) 验证按 ID 能读回各自的路径。D03 还需在循环中验证重复 ID 和跨消息配对。
+
+<a name="d01-p07"></a>
+
+#### D01-P07 · 在能区分正确实现与错误实现的位置做断言
+
+只有一个工具时，点名对象和 `"required"` 都可能得到 `list_tree`。仅检查回复无法识别发错策略。让本地服务核对最终请求体，客户端再检查响应。临时去掉点名参数且保持模拟回复不变时，[测试确实失败](#d01-fixes)。这证明测试能识别请求退化，真实服务是否遵守点名策略仍需独立验证。
+
+<a name="d01-p08"></a>
+
+#### D01-P08 · 按后果决定能否接受部分结果
+
+用量缺失不妨碍读取正文，可以保留回复并标记用量未知。第二个工具调用的参数截断时，若只交出第一个调用，上层可能执行一组不完整的动作。适配器因此拒绝整批并保留错误下标。[响应测试](../internal/model/response_test.go) 已覆盖两种情况。后续若允许部分执行，需要先定义失败后怎样恢复、哪些动作可以安全重试。
+
+<a name="d01-p09"></a>
+
+#### D01-P09 · 让掌握总预算的一层决定重试
+
+SDK 默认重试可能让一次生成产生三次 HTTP 尝试，上层若只按一次扣减就会低估成本。D01 关闭自动重试并传播取消，[本地服务测试](../internal/model/generate_test.go) 验证 429 只请求一次。代价是短暂限流也会直接失败。上层共享预算尚未实现，未来增加重试时要同时验证实际尝试次数、剩余时间与取消。
+
+<a name="d01-changes"></a>
 
 ### 实现与变更
 
-| 提交 | 实现内容 | 入口 |
+下表按提交回看每次变更解决的问题。对风险和改造成本的分析依据现有代码补写。测试结果来自当时记录或后续回归，协作规则的效果需要后续实践检验。
+
+| 提交与入口 | 当时的场景与问题 | 采取的做法、结果与影响 |
 | --- | --- | --- |
-| `00b550c`、`3803254` | 从干净分支开工复测，按知识点逐步结对，保留开发者独立练习 | [协作指南](../AGENTS.md) |
-| `1153cef` | 定义角色、消息、调用 ID 和函数实参 | [message.go](../internal/core/message.go) |
-| `496ec08` | 将技术方案和手册纳入 Git，建立 Markdown 与飞书的同步规则 | [原文与本地路径](../README.md) |
-| `ce18446` | 补齐响应元数据、工具声明、函数式选项及测试。锁定 `github.com/eino-contrib/jsonschema v1.0.3`，更新 WeKnora 版本 | [tool.go](../internal/core/tool.go) · [model.go](../internal/core/model.go) · [repos.lock](../repos.lock) |
-| `9e173a1` | 引入 `github.com/openai/openai-go/v3 v3.111.0`，`namedToolChoice` 处理显式指定一个函数的强制调用 | [依赖](../go.mod) · [校验和](../go.sum) |
-| `6823fee` | `toToolChoice` 复用按名分支，无工具时省略字段，通过 `OfAuto` 编码 auto、required 和 none | [tool_choice.go](../internal/model/tool_choice.go) |
-| `e7a5005` | 按开发日组织记录，默认由 AI 实现、验证并讲解当前小步 | [协作指南](../AGENTS.md) |
-| `bb8e1d9` | 将参数契约转为 SDK 参数对象，保留大整数精度与数值类型 | [tool.go](../internal/model/tool.go) |
-| `8d62dc4` | `toTool` 复用参数转换，按需设置描述，由 SDK 构造函数工具。`toTools` 先过滤候选，再逐一转换，失败时保留工具名和错误链 | [tool.go](../internal/model/tool.go) |
-| `5bb859b` | 约定先查本地参考实现，讲解时给出源码和设计取舍 | [协作指南](../AGENTS.md) |
-| `a7e3346` | `toTextMessage`、`toToolCallMessage` 和 `toToolResultMessage` 分别转换文本、调用和结果。保留可选正文、调用 ID 和参数字符串，拒绝非法字段组合 | [message.go](../internal/model/message.go) |
-| `15bafa2` | `toMessages` 分派历史消息并保留顺序，失败时附加消息下标 | [message.go](../internal/model/message.go) |
-| `de48fca` | 约定在关键判断旁说明设计依据与处理后果 | [协作指南](../AGENTS.md) |
-| `aee769b` | 将 `fromTextResponse` 扩展为 `fromResponse`，选取零号候选，经 `validateChoice` 校验后组装正文、调用、实际模型 ID、结束原因及可选用量 | [response.go](../internal/model/response.go) |
-| `aee769b` | `fromToolCalls` 只接受函数调用，检查 ID、函数名和参数，保留顺序。单项失败时保留下标和错误类别，整条消息返回零值 | [response.go](../internal/model/response.go) |
-| `386366e` | `buildRequest` 校验模型 ID，复用选项解析、历史消息和工具转换，组装完整的 `openai.ChatCompletionNewParams` | [request.go](../internal/model/request.go) |
-| `38972f1` | 引用其他仓库时先讲清其设计和调用链，再说明 RepoPilot 的取舍 | [协作指南](../AGENTS.md) |
-| `95c2012` | `chatModel.Generate` 串起请求组装、SDK 调用和响应校验。测试直接装配本地服务，实际配置入口待实现 | [generate.go](../internal/model/generate.go) · [当前能力](../README.md) |
-| 本轮 | 组装测试和本地 HTTP 测试共用 `list_tree` 请求预期。验证按名调用的成功与失败路径，测试报错只标明有差异的请求字段 | [generate_test.go](../internal/model/generate_test.go) · [request_test.go](../internal/model/request_test.go) |
+| `00b550c`、`3803254` · [协作指南](../AGENTS.md) | D01 要边实现边讨论。一次给出全部协议练习，开发者难以在某一步停下来核对理解 | 从干净分支复查工程和配置。确认无 Go 包、缺模型配置，先按知识点推进离线练习，保留独立讲解环节 |
+| `1153cef` · [message.go](../internal/core/message.go) | 一次回复可多次请求同名函数，按函数名回填会混淆调用 | 定义角色常量、`ToolCalls` 和单条结果的 `ToolCallID`。两个 `list_tree` 调用按 ID 回读出不同路径，实参未被重复编码 |
+| `496ec08` · [原文与本地路径](../README.md) | 只保留飞书链接时，Git 无法显示某次实现依据的文档变化 | 固定两份 Markdown 路径并纳入 Git，技术方案双向核对，手册只从飞书同步。无下载权限的白板保留原链接 |
+| `ce18446` · [repos.lock](../repos.lock) | 本地 WeKnora HEAD 与原锁定版本不同，按旧版引用代码会与开发者看到的版本错位 | 将 `291ca9f5` 更新为 `3d8a8142`，核对公开提交和 D02 要读的两个文件。两文件内容未变，权限范围未扩大 |
+| `ce18446` · [message.go](../internal/core/message.go) | 一条助手消息还需记录实际模型和结束原因，缺失用量不能算零 | 新增 `ResponseMeta` 与可选的 `TokenUsage`。本地序列化回读可区分未上报和显式零值 |
+| `ce18446` · [tool.go](../internal/core/tool.go) | 常用参数希望简写，组合约束又超出简写能力 | 锁定 `github.com/eino-contrib/jsonschema v1.0.3`，两种入口生成相同的 `list_tree` 定义。模型实参仍需另验 |
+| `ce18446` · [model.go](../internal/core/model.go) | 文本请求和强制调用共用客户端，单名选项丢失其余候选 | 用函数式选项逐次解析策略和名单，校验最终组合。多候选、切换和并发复用测试通过 |
+| `9e173a1` · [依赖](../go.mod) · [校验和](../go.sum) | `"required"` 只要求调用工具，无法明确点名 `list_tree` | 引入 `github.com/openai/openai-go/v3 v3.111.0`，`namedToolChoice` 仅为显式指定一个名称的强制请求生成函数对象，编码测试核对名称 |
+| `6823fee` · [tool_choice.go](../internal/model/tool_choice.go) | 无工具、禁止调用和强制多候选的请求含义不同 | `toToolChoice` 在无工具时省略字段，其余情况复用点名分支或用 `OfAuto` 编码 `auto`、`required`、`none`。测试确认冲突分支编码失败 |
+| `e7a5005` · [协作指南](../AGENTS.md) | D01 跨会话推进，设计讨论与验证结果分散，开发者希望说“继续”即可推进一小步 | 按开发日归档设计问答与验证证据，默认由 AI 实现、验证并讲解当前小步，开发者可随时接手 |
+| `bb8e1d9` · [tool.go](../internal/model/tool.go) | 工具声明经过 SDK 编码后，数值约束可能变成字符串 | 转换时保留每个顶层值的原始 JSON。最终请求中的 `9007199254740993` 仍是精确数字 |
+| `8d62dc4` · [tool.go](../internal/model/tool.go) | 只允许部分工具时，先转换全部声明可能被未入选工具的错误 Schema 阻断 | `toTools` 按声明顺序先过滤，`toTool` 再按需设置描述与参数。未入选的错误定义被跳过，入选项失败则整批返回带工具名的错误 |
+| `5bb859b` · [协作指南](../AGENTS.md) | 参考仓库拆分了通用契约与适配实现，只看核心接口容易漏掉真正的协议转换 | 约定先核对本地版本与函数，再说明借鉴点和差异。eino-ext 只作开发参考，产品权限不变 |
+| `a7e3346` · [message.go](../internal/model/message.go) | 助手可能同时发出正文和调用，只发正文会丢掉关联 ID | 文本、调用、结果分别走 `toTextMessage`、`toToolCallMessage` 和 `toToolResultMessage`。编码测试确认正文可选、同名调用顺序和结果 ID 保留，拒绝非法字段组合 |
+| `15bafa2` · [message.go](../internal/model/message.go) | 历史中间一条无效时，跳过它可能留下孤立的工具结果 | `toMessages` 按序转换。六条混合历史保持原顺序，失败时丢弃整批并报告消息和调用位置，便于定位且无需输出正文 |
+| `de48fca` · [协作指南](../AGENTS.md) | 排查缺失候选时，单看 `Index == 0` 无法知道为何不能改选第一条 | 约定在关键判断旁说明依据和失败后果。[响应代码](../internal/model/response.go) 已注明单条回复为何选零号及缺失时如何处理 |
+| `aee769b` · [response.go](../internal/model/response.go) | 候选可能乱序，有正文也可能是调用前说明或截断文本 | 将 `fromTextResponse` 扩展为 `fromResponse`，查找显式零号候选并由 `validateChoice` 核对结束原因。保留实际模型、正文、调用与可选用量，拒绝冲突的调用列表 |
+| `aee769b` · [response.go](../internal/model/response.go) | 外层 HTTP 200 仍可能包含缺 ID 或内层参数截断的调用，部分返回会让上层误执行 | `fromToolCalls` 按序核对函数类型、ID、名称与参数。第二项无效时整条消息返回零值，错误链保留调用下标与类别 |
+| `386366e` · [request.go](../internal/model/request.go) | 分别计算 `tools` 与 `tool_choice` 容易让点名对象和候选集合不一致 | `buildRequest` 校验模型 ID，使用同一份已解析选项组装完整请求。多工具筛选后与只声明并点名一个工具的请求等价，组装失败返回零值 |
+| `38972f1` · [协作指南](../AGENTS.md) | 仅有参考路径，开发者仍需自行还原代码调用链 | 约定先用实例解释参考实现的分工、收益和代价，再说明 RepoPilot 的选择。保留固定版本和函数入口供核对 |
+| `95c2012` · [generate.go](../internal/model/generate.go) · [当前能力](../README.md) | 离线编码无法覆盖 HTTP 状态、取消和 SDK 自动重试 | `chatModel.Generate` 串起组装、发送、响应校验，关闭自动重试并限制时长。本地服务验证实际模型 ID、429 只请求一次和在途取消，当时由测试装配客户端 |
+| `a463fbf` · [generate_test.go](../internal/model/generate_test.go) · [request_test.go](../internal/model/request_test.go) | 模拟服务可对错误策略返回同一调用，仅核对响应会漏检 | 组装和 HTTP 测试共用 `list_tree` 请求预期。请求退化能定位到字段，缺调用 ID 或参数截断会被拒绝，未执行工具 |
+| `f4aec69` · [client.go](../internal/model/client.go) · [generate.go](../internal/model/generate.go) · [README](../README.md) | 直接装配测试客户端无法验证两个实例的地址与凭据是否隔离，重定向还可能转发请求 | 加入 `ChatConfig`、`NewChatModel` 和 `ErrInvalidChatConfig`。两组模拟服务并发隔离、非法配置脱敏和同主机 307 拦截通过。CLI 与真实联调待做 |
+| 本次记录 · [协作指南](../AGENTS.md) · [工程决策](DECISIONS.md) | 旧记录常把原因、改动和验证分散在不同章节，读者无法从单条记录判断为何当时做或暂缓 | 补查 D00、D01 和 8 条 ADR，将关键原因、结果与边界放回原条目。今后记录暂缓项时写明提前做的代价、延后风险和重评条件 |
+| 本次记录 · [协作指南](../AGENTS.md) | 设计思想分散在具体问答和复盘中，按提交汇总容易漏掉只讨论过的原则 | 在 [D00](#d00-principles)、[D01](#d01-principles) 按天提炼原则并编号。统一报告可按主题合并，再按编号回查应用场景、反例与未测边界 |
 
 <details>
 <summary>版本核对与文档同步证据</summary>
 
-- 开工用 lark-cli 核对方案修订 144 的开篇、第 01–03、04（D01）、11 章及手册修订 29 的第 02 章。当时第 02 章清单与本地 `repos.lock` 逐字节一致。
-- 按开发者要求，WeKnora 从 `291ca9f5` 更新为本地 HEAD [`3d8a8142`](https://github.com/Tencent/WeKnora/commit/3d8a814284a4622f48c9353df37044d3c8265142)。Eino 版本、读取和索引范围不变。GitHub 提交页与本地 SHA 一致，公开 README 的 Git blob ID 也一致。D02 参考的 `registry.go` 和 `param_validate.go` 两版无差异。
-- [修订 145](https://my.feishu.cn/wiki/JHgRwiXceiCvmRkUUA9c4pmBn9c#doxcnwTZsdguxrgQ6wD7GmJVp6b) 同步锁清单、命令和引用，回读 38 个更新块的文字和链接，第 03 章消息类型与实现一致。已同步 AGENTS.md、README 和接手 Skill。修订 147 的 5 个变更块、修订 150 的 3 个变更块均已回读，本地方案第 02–04 章已同步。
-- 用 `lark-cli docs +fetch --scope full --doc-format markdown` 复取两份文档，核对 106 个标题、24 个代码块、52 张表格和 36 处文内跳转。手册第 1.4 节白板缺少下载权限，保留飞书直达链接。手册只从飞书同步。
+- D01 开工需要先确认锁定版本与验收依据。用 lark-cli 核对方案修订 144 的开篇、第 01–03、04（D01）、11 章及手册修订 29 的第 02 章。当时方案第 02 章清单与本地 `repos.lock` 逐字节一致。
+- 开发者希望直接阅读本地 WeKnora，原锁定版本与本地 HEAD 不同。将 `291ca9f5` 更新为 [`3d8a8142`](https://github.com/Tencent/WeKnora/commit/3d8a814284a4622f48c9353df37044d3c8265142)。GitHub 提交页与本地 SHA 一致，公开 README 的 Git blob ID 也一致。D02 参考的 `registry.go` 和 `param_validate.go` 两版无差异。Eino 版本、读取和索引范围不变。
+- WeKnora 更新和消息结构拆分后，方案中的旧 SHA 与扁平 `Call` 已无法对照实现。[修订 145](https://my.feishu.cn/wiki/JHgRwiXceiCvmRkUUA9c4pmBn9c#doxcnwTZsdguxrgQ6wD7GmJVp6b) 同步锁清单、命令、引用及第 03 章消息类型，回读 38 个更新块的文字和链接。同步 AGENTS.md、README 和接手 Skill，后续接手可从本地文件核对原文。
+- 工具参数新增完整 Schema 入口后，修订 147 更新工具声明，回读 5 个变更块。请求选项支持多候选和禁止模式后，修订 150 更新模型接口，回读 3 个变更块。两次均同步本地方案第 02–04 章，避免示例继续沿用旧类型。
+- 为确认 Markdown 下载后仍然可以导航和查看示例，用 `lark-cli docs +fetch --scope full --doc-format markdown` 复取两份文档，核对 106 个标题、24 个代码块、52 张表格和 36 处文内跳转。手册第 1.4 节白板缺少下载权限，保留飞书直达链接。手册只从飞书同步。
 
 </details>
 
@@ -255,23 +389,27 @@ openai-go v3.111.0 的 [WithMaxRetries](https://github.com/openai/openai-go/blob
 | 通过 | `GOPROXY=off go test -count=1 -v -run '^TestFromToolCalls' ./internal/model` · `GOPROXY=off go test -count=1 -cover ./internal/...` | [工具调用列表测试](../internal/model/response_test.go)覆盖同名调用往返、空列表和 13 个失败用例，含参数截断、错误类型及错误脱敏。core 语句覆盖率 100%，model 99.3% |
 | 通过 | `GOPROXY=off go test -count=1 -v -run '^TestBuildRequest' ./internal/model` · `GOPROXY=off go test -count=1 -cover ./internal/...` | [完整请求测试](../internal/model/request_test.go)核对普通文本、按名强制和多工具筛选。空白模型 ID、强制调用但未声明工具、空历史、非法 Schema 均返回请求零值和可识别的错误。core 语句覆盖率 100%，model 99.4% |
 | 通过 · 本地模拟 | `GOPROXY=off go test -count=1 -run '^TestGenerate' -v ./internal/model` · `GOPROXY=off go test -race -count=3 -run '^TestGenerate' ./internal/model` | [HTTP 测试](../internal/model/generate_test.go)验证 POST 路径、完整文本请求、响应元数据、无效选项和已过期上下文不发请求、429 只请求一次、错误脱敏、200 缺少候选、在途取消。竞态检查通过。全包离线复测 `go test -count=1 -cover ./internal/...`，core 语句覆盖率 100%，model 99.5% |
-| 通过 · 本地模拟 | `GOPROXY=off go test -count=1 -run '^TestGenerateNamedTool$' -v ./internal/model` | [按名调用测试](../internal/model/generate_test.go)验证完整请求与助手消息。HTTP 200 但缺少调用 ID 或内层 JSON 截断时返回消息零值和 `errInvalidResponse`。上述 Generate 竞态检查和全包覆盖率复测通过，覆盖率不变 |
-| 预期失败 | `make doctor` | 离线检查缺少文首三项配置，仅输出缺失变量名并非零退出 |
-| 未测 | 第二份配置回放 | CLI 和客户端装配尚未完成 |
+| 通过 · 本地模拟 | `GOPROXY=off go test -count=1 -run '^TestGenerateNamedTool$' -v ./internal/model` | [按名调用测试](../internal/model/generate_test.go)验证完整请求与助手消息。HTTP 200 但缺少调用 ID 或内层 JSON 截断时返回消息零值和 `errInvalidResponse`。`TestGenerate` 系列竞态检查通过，全包复测 core 100%，model 99.5% |
+| 预期失败 | `make doctor` | 离线检查发现缺少 `RP_CHAT_BASE_URL`、`RP_CHAT_MODEL`、`RP_CHAT_KEY`，仅列缺失变量名并非零退出。未发起模型请求 |
+| 通过 · 本地模拟 | `GOPROXY=off go test -count=1 -v -run '^TestNewChatModel' ./internal/model` · `GOPROXY=off go test -race -count=3 -run '^Test(NewChatModel\|Generate)' ./internal/model` | [客户端测试](../internal/model/client_test.go)覆盖双实例并发、不同路径前缀、环境默认值隔离、12 个无效配置和同主机 307。各服务仅收到一次请求，返回的模型 ID 与预期一致。全包覆盖率复测 core 100%，model 99.5% |
+| 通过 · 记录复核 | 对照 `git log --oneline`、历史差异和本地测试，检查相对链接、锚点、表格与引用行号 | 开发记录涵盖截至 `a463fbf` 的 25 个提交，ADR-001 至 ADR-008 均保留。核对三个参考仓库的提交与引用行范围。只核对历史材料，未重演 D00 的 DNS、远端查询或临时故障 |
+| 通过 · 原则索引 | 从文首按开发日提取原则，与全文编号逐条比对，检查编号唯一、锚点和证据链接 | 本次补录的 D00 三条、D01 九条均可从索引定位，保留了原有设计问答和决策。检查只覆盖已写入的条目，报告汇总前仍需对照原始记录查漏 |
+| 通过 · 当前工作区 | `GOPROXY=off make verify` · `GOPROXY=off go test -count=1 -cover ./internal/...` · `GOPROXY=off go test -race -count=1 ./internal/...` | 配合记录复核重跑两个包，core 语句覆盖率 100%，model 99.5%。竞态检查、`go vet ./internal/...`、`go mod verify` 和 Git 差异检查通过。模型请求只访问本地模拟服务 |
+| 未测 | CLI 切换第二份配置 | 已在构造函数层验证两组本地配置。CLI 装配和真实模型切换尚未验证 |
 | 阻塞 | 真实模型联调 | CLI 未实现，配置未齐。离线序列化与本地模拟均无法证明真实服务支持按名调用 |
 
 <a name="d01-fixes"></a>
 
 ### 问题与改进
 
-| 环节 | 现象与原因 | 改进 | 如何确认 |
+| 场景与现象 | 原因与风险 | 改进 | 复测结果与影响 |
 | --- | --- | --- | --- |
-| 接口设计 | 单个 `ToolName` 无法表达“允许多个工具，但只选其中一部分” | 将策略和 `AllowedToolNames` 分开，合并选项后校验最终名单 | 多候选、名单替换和并发复用测试通过。SDK 请求 JSON 已验证只含候选工具且保持声明顺序，真实联调未测 |
-| 实现 | 新增 `ToolChoiceForbidden` 后，解析器仍报未知策略 | 补齐禁止模式的校验，替换策略时一并替换名单 | 从强制切到禁止不残留旧名称，有工具时序列化为 `"none"` |
-| 验收设计 | 只声明一个工具时，`"required"` 和点名调用可能得到同一结果 | 在本地 HTTP 服务端检查 SDK 发出的 `tool_choice` | 用 `go test -overlay` 临时去掉点名参数，保持模拟响应不变，测试按预期报 `tool_choice` 不符。原用例复测通过，真实 doctor 仍待验证 |
-| SDK 编码 | `maximum` 被编码为字符串 `"9007199254740993"` | 用 `json.RawMessage` 保留每个顶层值 | 回归测试检查 SDK 函数定义 JSON 中的 `maximum` 是精确数字 `9007199254740993` |
-| SDK 解码 | 数字 ID 和数字函数名被转成字符串，`Field.Valid()` 仍为真，两个反例首次测试失败 | `isJSONString` 同时核对字段的原始 JSON 类型 | 数字 `7` 和 `42` 被拒绝，字符串 ID `"007"` 往返不变 |
-| 版本核对 | GitHub 匿名提交 API 返回 403，额度为 0 | 等待重置后重试 `GET /repos/Tencent/WeKnora/commits/{sha}` | 返回 200，完整提交 SHA 和根目录树 SHA 均与本地一致 |
+| 一轮声明三个工具，只允许任选其中两个，原接口只保留第一个名称 | `ToolName` 只能保存一个值，强制模式会把合法候选子集缩成单个目标 | 把策略和 `AllowedToolNames` 分开，合并选项后校验最终名单 | 多候选、名单替换和并发复用通过。请求 JSON 只含候选工具且按声明顺序排列，真实服务未测 |
+| 新增 `ToolChoiceForbidden` 后，离线解析仍报未知策略 | 常量不会自动改变 `ResolveOptions` 的分支。若切换时沿用旧名单，还会出现“禁止但指定了名称”的冲突 | 补齐禁止模式校验，让每次设置策略同时替换名单 | 从按名强制切到禁止不残留旧名称。有工具时保留声明并发送 `"none"`，禁止时另传候选会在本地报错 |
+| 按名验收中，单看返回的 `list_tree` 无法确认请求是否正确 | 只有一个工具时，`"required"` 和点名对象都可能得到相同调用，错误实现也可能通过测试 | 本地 HTTP 服务核对最终 `tool_choice`，用 `go test -overlay` 临时去掉点名参数并保持模拟响应不变 | 反例按预期报 `tool_choice` 不符，恢复原用例后通过。证明测试能检出请求退化，真实 doctor 仍待验证 |
+| 工具 Schema 的 `maximum` 在 SDK 编码后变成字符串 `"9007199254740993"` | `UseNumber()` 保护解码精度，但该版本 SDK 把 `json.Number` 编成字符串，数值约束随之改变类型 | 参数转换用 `json.RawMessage` 保留每个顶层值，把断言放到 SDK 编码后 | 最终 JSON 的嵌套 `maximum` 是精确数字 `9007199254740993`，同时避免了 `float64` 舍入和额外引号 |
+| 响应含数字 ID 或数字函数名，本应拒绝的两个用例首次测试失败 | SDK 将数字转成字符串后 `Field.Valid()` 仍为真，仅看解码后的值会接受协议类型错误 | `isJSONString` 额外核对字段的原始 JSON 是否为字符串 | 数字 `7` 和 `42` 被拒绝，合法字符串 ID `"007"` 往返不变，未把前导零丢掉 |
+| D01 更新 WeKnora 时，GitHub 匿名提交 API 首次返回 403 | 响应头显示剩余额度为 0，无法据此判定新 SHA 无效 | 等额度重置后重试 `GET /repos/Tencent/WeKnora/commits/{sha}` | 返回 200，完整提交 SHA 和根目录树 SHA 均与本地一致，确认可继续使用新锁定版本 |
 
 ### 学习与自测
 
@@ -284,7 +422,9 @@ openai-go v3.111.0 的 [WithMaxRetries](https://github.com/openai/openai-go/blob
 
 ### 经验与复盘
 
-**阶段经验**　新增禁止模式时，常量已经定义，选项解析仍报错。以后增加策略，要沿着“常量定义 → 选项解析 → 请求 JSON”逐层检查，同时准备一个合法请求和一个策略切换反例。
+**从失败用例检查变更是否完整**　增加禁止调用策略时，Go 常量已定义，解析器仍把它当作未知值。补上解析分支和名单替换后，强制切到禁止不再保留旧名称，SDK 也能在保留声明时发送 `"none"`。以后增加策略，沿“常量定义 → 选项解析 → 请求 JSON”逐层检查，至少准备一个合法请求和一个策略切换反例。
+
+**怎样判断现在要不要加抽象（回看）**　多候选有能复现的信息丢失，单名选项会改变请求含义，值得立刻改。多厂商目前只有两组配置，隔离测试通过，尚无证据说明共享客户端该拆在哪里。下一次遇到“以后可能需要”时，先写出当前接口表达不了的输入，再估算晚做会改动哪些调用方。若差异仍可限制在适配器内，就保留回归样例，等真实差异出现再选方案。
 
 **协作观察**　开发者选择角色常量、消息结构和函数式选项，新增禁止模式并指出多候选需求。AI 按委托实现类型、策略映射和测试。总耗时、人工核对与返工耗时、完整口述和独立复现情况未知，未评分。
 
@@ -304,11 +444,35 @@ openai-go v3.111.0 的 [WithMaxRetries](https://github.com/openai/openai-go/blob
 
 ### 设计与选型
 
-| 环节 | 决策与理由 | 分支与提交 |
+| 场景与问题 | 选择、原因与影响 | 分支与提交 |
 | --- | --- | --- |
-| 工程基线 | [ADR-001](DECISIONS.md) 先保证离线复现，按任务引入 SDK，分开环境检查与真实模型探测 | `chore/d00-bootstrap` 从 `main` 的 `fb499ff` 开始，`28a5f51` 建立基线，`1c0ec86` 修复检查，`502c484` 记录复测 |
-| 协作方式 | [ADR-002](DECISIONS.md) 由 AI 维护记忆，以 Git 差异核对遗漏。将 AGENTS.md 命名为《RepoPilot 开发与 AI 协作指南》，同步 README 与 task-bootstrap | `docs/d00-ai-handoff` 从 `502c484` 到 `99030c8` |
-| 模块路径 | [ADR-003](DECISIONS.md) 采用个人域名 `xunznux.top/repopilot`，让内部导入路径独立于代码托管平台 | `chore/d00-module-path` 从 `99030c8` 到 `3a83d71` |
+| 空仓库没有 Go 业务包，也没有模型配置，仍要能从新目录判断工程是否可用 | [ADR-001](DECISIONS.md#adr-001) 先建立离线检查，按任务引入 SDK。`go.mod` 从初始化的 `1.27.4` 调整为最低 `1.27.0`，实际复测用 1.27.4。干净检出通过，无产品测试时明确显示跳过 | `chore/d00-bootstrap` 从 `main` 的 `fb499ff` 开始，`28a5f51` 建立基线，`1c0ec86` 修复检查，`502c484` 记录复测 |
+| 结对过程可能中断，仅看 Git 提交无法还原未提交工作、测试结果或本人讲解 | [ADR-002](DECISIONS.md#adr-002) 约定 AI 维护记忆，按差异与复测补记。将 AGENTS.md 命名为《RepoPilot 开发与 AI 协作指南》，同步 README 与 task-bootstrap。格式校验通过，新会话自动触发仍待实测 | `docs/d00-ai-handoff` 从 `502c484` 到 `99030c8` |
+| 托管地址尚未确定，若沿用临时路径，后续内部包可能大量引用占位名称 | [ADR-003](DECISIONS.md#adr-003) 采用个人域名 `xunznux.top/repopilot`，托管平台可单独选择。隔离副本导入成功，公开安装需要另外维护域名和 HTTPS 映射 | `chore/d00-module-path` 从 `99030c8` 到 `3a83d71` |
+
+<a name="d00-principles"></a>
+
+### 设计思想与原则
+
+以下从 D00 留存的验收与故障记录回看归纳。
+
+<a name="d00-p01"></a>
+
+#### D00-P01 · 判断是否为同一对象，先选对比较依据
+
+从 `/tmp` 下运行检查时，符号链接让同一个 `go.mod` 出现两种路径写法，字符串比较误拒了合法目录。改用 `test -ef` 比较文件身份后，[干净检出复测通过](#d00-fixes)。这种判断适合确认两个路径是否指向同一文件，无法替代读取权限与路径范围检查。
+
+<a name="d00-p02"></a>
+
+#### D00-P02 · 验收入口也要经得起反例
+
+空工程的 `make verify` 成功时，业务测试实际被跳过。为了验证错误能否传到总入口，在隔离副本分别放入错误 SHA 和故意失败的测试，两次都阻止了验收。[这些反例](#d00-fixes) 证明检查会拦截对应错误，不能算作产品功能通过。D01 在[按名调用验收](#d01-p07)中沿用了这一思路。
+
+<a name="d00-p03"></a>
+
+#### D00-P03 · 结论只覆盖实际走过的路径
+
+个人域名作为模块路径时，本地包导入成功，D00 的 DNS 查询却返回 NXDOMAIN。本地导入无需访问远端，因此可以继续开发，同时把公开安装列为未验证。发布前要在干净环境重新检查域名、HTTPS 映射与安装结果。见 [ADR-003](DECISIONS.md#adr-003)。
 
 <a name="d00-tests"></a>
 
@@ -317,8 +481,8 @@ openai-go v3.111.0 的 [WithMaxRetries](https://github.com/openai/openai-go/blob
 | 状态 | 操作 | 观察结果 |
 | --- | --- | --- |
 | 通过 | `git clone --no-local . <新目录>`，检出 `1c0ec86`，执行 `make setup`、`make verify` | 新目录检查通过，复查工作区干净 |
-| 通过 | 关闭代理执行 `go list -m`，在隔离副本测试内部包导入 | 返回新模块路径，内部导入成功。当时仓库尚无 Go 业务代码 |
-| 通过 | `cmp` 比对资料包、当时的飞书方案第 02 章和 `repos.lock`，执行 `git check-ignore` | 清单逐字节一致。Eino 继承读取范围，WeKnora 仅索引 README、agent 目录和 service 下的 `knowledgebase_search*.go`，均在 allow 内。环境文件、本地运行记录和 bin 被排除，`.env.example` 可提交 |
+| 通过 | 关闭代理执行 `go list -m`，在隔离副本测试内部包导入 | 返回 `xunznux.top/repopilot`，内部导入成功。当时仓库尚无 Go 业务代码 |
+| 通过 | `cmp` 比对资料包、当时的飞书方案第 02 章和 `repos.lock`，执行 `git check-ignore` | 清单逐字节一致。Eino 省略 `index_include`，索引范围继承 `allow`，WeKnora 仅索引 README、agent 目录和 service 下的 `knowledgebase_search*.go`，均在 allow 内。环境文件、本地运行记录和 bin 被排除，`.env.example` 可提交 |
 | 通过 | Skill 的 `quick_validate.py`、文档链接、README 两条 lark-cli 查询及本地检查 | 格式和查询可用。未验证独立 Codex 新会话的自动触发和中断补记 |
 | 跳过 | `make test` | 无 Go 包，显示 SKIP。隔离副本的临时测试用于验证失败传播，不计入产品测试 |
 | 预期失败 | `make doctor` | 缺 `RP_CHAT_BASE_URL`、`RP_CHAT_MODEL`、`RP_CHAT_KEY` 时仅报变量名并非零退出。虚拟值重跑成功且未回显值。未安装 SDK、调用模型或访问数据库 |
@@ -327,11 +491,13 @@ openai-go v3.111.0 的 [WithMaxRetries](https://github.com/openai/openai-go/blob
 
 ### 问题与改进
 
-| 环节 | 现象与原因 | 改进与结果 |
+| 当时的场景与问题 | 原因与判断依据 | 做法、结果与影响 |
 | --- | --- | --- |
-| 工程路径 | 首次在 `/tmp` 下复测时，路径别名导致目录误判 | 改用文件身份比较，重新从干净目录验证通过 |
-| 检查可靠性 | 正常清单和空工程不足以证明检查能拦截错误 | 在隔离副本将 SHA 改为 `bad` 并另放失败测试，两种情况都能阻止 verify。修正后通过，临时测试未入库 |
-| 公开安装 | D00 时没有 Git 远端，本机和 Google 公共 DNS 查询 `xunznux.top` 返回 NXDOMAIN，HTTPS 请求失败 | 本地开发不受影响。公开安装前仍需核对真实仓库地址、DNS 和 HTTPS 静态映射 |
+| 从 `/tmp` 下的新检出目录执行 `make setup`，明明在模块根目录却被拒绝 | `go env GOMOD` 与 `pwd -P` 可能用不同路径表示同一个 `go.mod`。原检查直接比较两个路径字符串，符号链接别名导致误判 | `1c0ec86` 将检查改为用 `test go.mod -ef "$(go env GOMOD)"` 比较文件身份，并为失败提供根目录提示。重新干净检出后 `make setup` 和 `make verify` 都通过 |
+| 正常的 `repos.lock` 能通过，但无法据此判断格式错误能否被拦截 | 只看成功路径无法确认 jq 失败会传递给 Make，旧检查也没有指出具体失败类别 | `1c0ec86` 为 JSON 与版本、仓库名、SHA 与 allow 分别增加提示。在隔离副本把 SHA 改成 `bad`，`verify` 如期失败。该检查仅覆盖清单结构，尚未验证运行时越权拦截 |
+| 正式仓库没有 Go 包，`make verify` 成功时实际跳过了业务测试 | 空工程无法证明 `go test` 失败时总入口会一起失败 | 在隔离副本放入故意失败的测试，确认 `verify` 被阻止。改成通过后复测成功。临时测试未入库，D00 产品测试仍记跳过 |
+| D00 核对两个锁定提交时，GitHub 匿名查询返回 403 | 响应头显示剩余额度为 0，暂时无法从远端确认 SHA | 额度重置后重试两仓 `GET /repos/{repo}/commits/{sha}`，均返回 200，完整 SHA 与 D00 当时清单一致。此结果只覆盖当时的两个版本 |
+| D00 选择个人域名作模块路径时，本地包能导入，HTTPS 请求却失败 | 当时尚无 Git 远端，本机和 Google 公共 DNS 查询 `xunznux.top` 均返回 NXDOMAIN。本地模块内导入无需解析域名，外部安装仍需发现仓库 | 保留当前模块路径继续本地开发。公开安装未验证，发布前需重新核对实际远端、DNS、HTTPS 静态映射和干净环境安装结果 |
 
 ### 学习与自测
 
@@ -344,6 +510,8 @@ openai-go v3.111.0 的 [WithMaxRetries](https://github.com/openai/openai-go/blob
 
 ### 经验与复盘
 
-**日终复盘 · 依据 D00 留存证据补记**　干净检出暴露了原工作目录里看不出的路径问题。保留“换目录复现”和“故意让检查失败”两种验收方式。前者验证可迁移性，后者确认错误能传递到命令退出码。
+**日终复盘 · 依据 D00 留存证据补记**　目标是让新检出目录在没有服务凭据时也能验收。首次在 `/tmp` 下运行暴露了路径字符串比较的误判，改为比较 `go.mod` 的文件身份后，干净检出的检查通过。原目录里测试不出这个差异，今后涉及路径的检查要保留换目录复现。
 
-**带到 D01 的教训**　当时 `make verify` 成功但业务测试跳过，虚拟配置也能通过离线 doctor。后续要分别报告工程检查、实际执行的测试、回放和真实服务结果。模块远程安装及新会话接手仍待独立验证。实际投入和人工返工耗时未知。
+**怎样判断检查本身有效**　D00 仓库没有 Go 包，`make verify` 成功只能说明已执行的工程检查通过。隔离副本中的错误 SHA 和失败测试都使命令非零退出，证明两类错误能传到总入口。虚拟配置同样能通过离线 doctor，因此 D01 应分别报告工程检查、实际执行的测试、本地模拟和真实服务结果。
+
+**协作回顾**　D00 约定由 AI 维护进度和接手流程，已通过格式与链接检查。模块公开安装、新会话自动接手及中断补记仍需单独验证。实际耗时、人工核对与返工耗时、本人独立复现情况未知。下次交接分别核对提交、工作区和复测，防止把已记录的计划当成已具备的能力。
