@@ -2,11 +2,11 @@
 
 **当前进度**　[D01 · 锁定仓库与模型协议](#d01) · `IN_PROGRESS` · FR01 · 路线 A · 尚无产品版本
 
-**已验证**　`feat/d01-model-protocol` 从 `5a97434` 继续。CLI 的 [doctor](../cmd/repopilot/main.go) 已能从环境构造 Chat 客户端。实测缺项或非法配置退出 `2`，构造成功暂时退出 `4`，未发送请求。普通文本、按名调用和双实例隔离已在适配器用本地服务验证，CLI 尚未探测模型或执行工具。
+**已验证**　`feat/d01-model-protocol` 在 `427e50c` 的配置检查基础上接入文本探测。[doctor](../cmd/repopilot/main.go) 已能读取配置并发出一次普通文本请求。编译后的程序在两组本地配置下分别返回服务端模型 ID 和 `partial`，截断与 HTTP 400 均未通过。按名调用目前仅在适配器用本地服务验证。未联调真实模型或执行工具。
 
 **记录复核**　已补查 [D00 工程准备](#d00)、[D01 实现与变更](#d01-changes) 和 8 条[工程决策](DECISIONS.md)，补写场景、原因和影响。对未来厂商的拆分建议见[多厂商设计时机](#d01-provider-design)，尚未引入新的抽象。
 
-**下一步**　在 `cmd/repopilot` 给 doctor 接入第一条普通文本探测。用本地 HTTP 服务核对不发送 `tools` 或 `tool_choice`，验证真实返回的模型 ID、非空正文与正常结束。此步仍需保留整体验收未完成的状态。
+**下一步**　给 doctor 接入第二次独立请求，显式点名 `list_tree`。本地 HTTP 服务核对指定函数对象，CLI 验证返回名称、调用 ID 和可解码的参数，拒绝以纯文本或错误函数名冒充成功。不执行工具。
 
 **阻塞**　真实联调缺 `RP_CHAT_BASE_URL`、`RP_CHAT_MODEL`、`RP_CHAT_KEY`。可继续离线开发。
 
@@ -44,7 +44,8 @@ FR01 起点 · 2026-12-25 开工，12-26、12-27 有后续提交 · [D01 计划]
 - [x] 在本地 HTTP 服务验证按名强制调用 `list_tree` 的请求与响应。
 - [x] 按显式配置构造 Chat 模型，验证双实例隔离、配置错误脱敏和重定向保护。
 - [x] 在 CLI 读取配置并装配客户端。`doctor` 缺配置时仅显示缺失变量名，非零退出。
-- [ ] 在 doctor 中接入普通文本、指定工具两次探测，读取两份锁定仓库信息并输出脱敏结果。
+- [x] 在 doctor 中接入普通文本探测，验证一次请求不带工具、正常结束，输出实际模型 ID 与脱敏结果（本地模拟）。
+- [ ] 在 doctor 中接入指定工具探测，读取两份锁定仓库信息并输出完整的脱敏结果。
 - [ ] 执行 `go run ./cmd/repopilot doctor`。显示两份锁定仓库、实际模型 ID 和脱敏结果。真实文本及按名强制调用 `list_tree` 均通过，检查函数名、非空调用 ID 和可解码的参数。
 - [ ] 切换第二份配置验证装配。没有第二个真实模型时可用回放，单独标注未联调。
 - [ ] 本人独立讲解普通文本与按名调用的协议流程、关键取舍和失败路径。
@@ -269,7 +270,19 @@ eino-ext `03db0f5c` 的 [OpenAI 组件](https://github.com/cloudwego/eino-ext/bl
 
 Eino `2a53e467` 的 [BaseModel](https://github.com/cloudwego/eino/blob/2a53e467b071335fc9010f829f7a9aae76743668/components/model/interface.go#L31-L39) 规定如何调用模型。eino-ext `03db0f5c` 的 [main](https://github.com/cloudwego/eino-ext/blob/03db0f5c5bdf69f798db7ca6418fa499cf86a228/components/model/openai/examples/generate/generate.go#L30-L53) 从环境读取值填入具名配置，交给 [NewChatModel](https://github.com/cloudwego/eino-ext/blob/03db0f5c5bdf69f798db7ca6418fa499cf86a228/components/model/openai/chatmodel.go#L198-L248) 转换并创建客户端。WeKnora `3d8a8142` 的 [ConfigFromModel](https://github.com/Tencent/WeKnora/blob/3d8a814284a4622f48c9353df37044d3c8265142/internal/models/chat/chat.go#L116-L158) 让表单测试和数据库加载走同一套字段映射，随后由 `NewChat` 选择实现。RepoPilot 借鉴入口集中映射、构造与调用分开的分工。一次列出缺项和退出码是本项目 CLI 的要求。
 
-[命令测试](../cmd/repopilot/main_test.go) 覆盖缺项优先、错误脱敏和构造时零请求。CLI 缺项或格式错误返回 `2`。即使配置齐全，构造也无法验证凭据能否通过认证，当前按部分完成返回 `4`。见 [D00-P03](#d00-p03)。
+[命令测试](../cmd/repopilot/main_test.go) 覆盖缺项优先和错误脱敏。CLI 缺项或格式错误返回 `2`，构造成功后才通过 `Generate` 发出文本请求。仅构造客户端无法验证服务是否接受凭据。见 [D00-P03](#d00-p03)。
+
+<a name="d01-doctor-text"></a>
+
+#### 为什么 Generate 已返回消息，doctor 还要判断结束原因？
+
+给模型发“请简短问好。”时，可能收到 HTTP 200、非空正文和 `finish_reason=length`。通用适配器保留了这段可读取的文本和结束原因。若 doctor 只查 `err == nil`，就会把截断的回答算作正常完成。反过来，若适配器对所有截断文本都直接报错，其他需要展示部分结果的调用方会丢掉正文。
+
+Eino `2a53e467` 的 [BaseModel.Generate](https://github.com/cloudwego/eino/blob/2a53e467b071335fc9010f829f7a9aae76743668/components/model/interface.go#L31-L39) 接收历史和可选参数。eino-ext `03db0f5c` 的 [main](https://github.com/cloudwego/eino-ext/blob/03db0f5c5bdf69f798db7ca6418fa499cf86a228/components/model/openai/examples/generate/generate.go#L53-L62) 用一条用户消息直接调用 `Generate`，[buildGenerateResponse](https://github.com/cloudwego/eino-ext/blob/03db0f5c5bdf69f798db7ca6418fa499cf86a228/libs/acl/openai/chat_model.go#L795-L818) 将结束原因放入响应元数据。WeKnora `3d8a8142` 的 [checkChatModelConnection](https://github.com/Tencent/WeKnora/blob/3d8a814284a4622f48c9353df37044d3c8265142/internal/handler/initialization.go#L2294-L2335) 复用正式客户端，以一个 token 的预算检查连通性和鉴权。它允许部分非鉴权类 HTTP 400 通过，避免因参数不兼容就判断连接失败。这种探测不能证明生成了完整文本。
+
+RepoPilot 的 [probeText](../cmd/repopilot/doctor.go) 同样复用正式调用路径，不传工具选项。FR01 要验证完整的普通回复，因此要求助手正文非空、没有调用、实际模型 ID 非空且结束原因为 `stop`。不依赖具体问候语或用量。代价是可能拒绝采用其他结束标识的兼容服务。若实际接入时确认语义等价，先补服务样例，再评估适配层映射。
+
+[本地测试](../cmd/repopilot/doctor_test.go) 验证请求别名 `chat-alias` 对应的输出 ID 为 `chat-v1`，没有发出 `tools` 或 `tool_choice`。含正文的截断回复、意外调用与 HTTP 400 均退出 `3`。文本成功只输出模型 ID、文本可用性和 `partial`。按名调用和仓库检查尚未完成，故退出 `4`。
 
 <a name="d01-principles"></a>
 
@@ -339,6 +352,12 @@ SDK 默认重试可能让一次生成产生三次 HTTP 尝试，上层若只按�
 
 环境变量缺失时，只有 CLI 知道该提示哪个变量名。基地址不合法时，任何创建模型的入口都应拒绝它。分开这两项检查，既能一次列出所有缺项，又让模型构造函数独立保护直调路径。代价是两处都要识别空值，[入口测试](../cmd/repopilot/main_test.go)与[构造测试](../internal/model/client_test.go)分别验证了提示和拒绝行为。只有在接入其他配置来源时才需要增加新的映射。
 
+<a name="d01-p11"></a>
+
+#### D01-P11 · 保留协议事实，让使用结果的一层判断是否达标
+
+同一条带正文的 `length` 回复可以给用户展示部分内容，却不能证明模型完整答复。把结束原因随消息向上传递，让 doctor 按探测目标决定是否接受。代价是调用方需要明确自己的验收条件。[适配器测试](../internal/model/response_test.go)保留截断文本，[CLI 测试](../cmd/repopilot/doctor_test.go)拒绝将其记为通过。协议本身矛盾或调用不完整时仍应在适配器拦截。见[文本探测取舍](#d01-doctor-text)。
+
 <a name="d01-changes"></a>
 
 ### 实现与变更
@@ -372,7 +391,8 @@ SDK 默认重试可能让一次生成产生三次 HTTP 尝试，上层若只按�
 | `f4aec69` · [client.go](../internal/model/client.go) · [generate.go](../internal/model/generate.go) · [README](../README.md) | 直接装配测试客户端无法验证两个实例的地址与凭据是否隔离，重定向还可能转发请求 | 加入 `ChatConfig`、`NewChatModel` 和 `ErrInvalidChatConfig`。两组模拟服务并发隔离、非法配置脱敏和同主机 307 拦截通过。该提交尚未接入 CLI 或真实模型 |
 | `5a97434` · [协作指南](../AGENTS.md) · [工程决策](DECISIONS.md) | 旧记录常把原因、改动和验证分散在不同章节，读者无法从单条记录判断为何当时做或暂缓 | 补查 D00、D01 和 8 条 ADR，将关键原因、结果与边界放回原条目。今后记录暂缓项时写明提前做的代价、延后风险和重评条件 |
 | `5a97434` · [协作指南](../AGENTS.md) | 设计思想分散在具体问答和复盘中，按提交汇总容易漏掉只讨论过的原则 | 在 [D00](#d00-principles)、[D01](#d01-principles) 按天提炼原则并编号。统一报告可按主题合并，再按编号回查应用场景、反例与未测边界 |
-| 工作区 · [config.go](../cmd/repopilot/config.go) · [main.go](../cmd/repopilot/main.go) · [README](../README.md) | 构造函数只接收具名配置，无法指出缺了哪些环境变量。此前只有 Makefile 检查变量是否非空 | CLI 汇总缺项并调用 `NewChatModel` 校验完整配置。缺项只报变量名，非法格式返回脱敏错误。构造通过后标记部分完成，等待接入模型探测 |
+| `427e50c` · [config.go](../cmd/repopilot/config.go) · [main.go](../cmd/repopilot/main.go) · [README](../README.md) | 构造函数只接收具名配置，无法指出缺了哪些环境变量。此前只有 Makefile 检查变量是否非空 | CLI 汇总缺项并调用 `NewChatModel` 校验完整配置。缺项只报变量名，非法格式返回脱敏错误。配置检查阶段只构造客户端，随后再接入文本探测 |
+| 本次提交 · [doctor.go](../cmd/repopilot/doctor.go) · [测试](../cmd/repopilot/doctor_test.go) | 构造客户端无法证明能收到完整文本，直接打印回复还会暴露对话 | 通过 `core.Model.Generate` 发出无工具请求。检查正文、调用、结束原因和实际模型 ID，仅编码报告字段。模拟服务下文本通过仍标记部分完成，按名调用尚未接入 |
 
 <details>
 <summary>版本核对与文档同步证据</summary>
@@ -411,10 +431,11 @@ SDK 默认重试可能让一次生成产生三次 HTTP 尝试，上层若只按�
 | 通过 · 记录复核 | 对照 `git log --oneline`、历史差异和本地测试，检查相对链接、锚点、表格与引用行号 | 开发记录涵盖截至 `a463fbf` 的 25 个提交，ADR-001 至 ADR-008 均保留。核对三个参考仓库的提交与引用行范围。只核对历史材料，未重演 D00 的 DNS、远端查询或临时故障 |
 | 通过 · 原则索引 | 从文首按开发日提取原则，与全文编号逐条比对，检查编号唯一、锚点和证据链接 | 本次补录的 D00 三条、D01 九条均可从索引定位，保留了原有设计问答和决策。检查只覆盖已写入的条目，报告汇总前仍需对照原始记录查漏 |
 | 通过 · 当前工作区 | `GOPROXY=off make verify` · `GOPROXY=off go test -count=1 -cover ./internal/...` · `GOPROXY=off go test -race -count=1 ./internal/...` | 配合记录复核重跑两个包，core 语句覆盖率 100%，model 99.5%。竞态检查、`go vet ./internal/...`、`go mod verify` 和 Git 差异检查通过。模型请求只访问本地模拟服务 |
-| 通过 · 配置检查 | `GOPROXY=off go test -count=1 -cover -v ./cmd/repopilot` · `go build -o <临时路径>/repopilot ./cmd/repopilot` 后运行 `doctor` | [配置映射](../cmd/repopilot/config_test.go) 与 [命令测试](../cmd/repopilot/main_test.go) 通过。二进制在隔离环境中分别测试未设置、纯空白、非法地址和完整虚拟配置，退出码依次为 2、2、2、4。标准输出为空，标准错误只含预期提示。清空三项后执行 `go run ./cmd/repopilot doctor` 显示 `exit status 2`，Go 命令自身退出 1 |
-| 通过 · CLI 回归 | `GOPROXY=off make verify` · `go build ./...` · `go test -count=1 -cover ./...` · `go test -race -count=1 ./...` · `go vet ./...` | CLI 语句覆盖率 95.7%，core 100%，model 99.5%。本地服务验证构造成功也没有发出 HTTP 请求，尚未验证模型能力 |
-| 未测 | CLI 切换第二份配置 | 已在构造函数层验证两组本地配置。CLI 尚未用两份配置分别发起探测，真实模型切换未测 |
-| 阻塞 | 真实模型联调 | CLI 尚未接入探测，配置未齐。离线序列化与本地模拟均无法证明真实服务支持按名调用 |
+| 通过 · 接入探测前的配置检查 | `GOPROXY=off go test -count=1 -cover -v ./cmd/repopilot` · `go build -o <临时路径>/repopilot ./cmd/repopilot` 后运行 `doctor` | [配置映射](../cmd/repopilot/config_test.go) 与 [命令测试](../cmd/repopilot/main_test.go) 通过。二进制在隔离环境中分别测试未设置、纯空白、非法地址和完整虚拟配置，退出码依次为 2、2、2、4。标准输出为空，标准错误只含预期提示。清空三项后执行 `go run ./cmd/repopilot doctor` 显示 `exit status 2`，Go 命令自身退出 1 |
+| 通过 · 接入探测前的 CLI 回归 | `GOPROXY=off make verify` · `go build ./...` · `go test -count=1 -cover ./...` · `go test -race -count=1 ./...` · `go vet ./...` | CLI 语句覆盖率 95.7%，core 100%，model 99.5%。本地服务验证构造成功也没有发出 HTTP 请求，尚未验证模型能力 |
+| 通过 · 文本探测（本地模拟） | `GOPROXY=off go test -count=1 -run '^TestDoctor' -v ./cmd/repopilot` · `go test -count=1 -cover ./...` · `go test -race -count=1 ./...` · `go vet ./...` · `go build ./...` | 完整请求、实际模型 ID、缺失用量、截断、过滤、未知原因、空白正文、缺模型 ID、意外工具调用、HTTP 400、取消与报告写入失败均已覆盖。CLI 语句覆盖率 92.3%，core 100%，model 99.5% |
+| 通过 · 二进制复测（本地模拟） | 构建临时二进制，在隔离环境运行 `doctor`，本地 HTTP 服务核对路径、认证和请求体 | 缺配置退出 2 且无请求。两组不同路径、模型和测试凭据分别得到匹配的实际 ID，文本通过退出 4。HTTP 400 和截断退出 3，在途 SIGINT 退出 4。失败或中断未输出成功报告，未回显测试凭据或正文。尚未验证两份配置下的按名调用 |
+| 阻塞 | 真实模型联调 | CLI 已接入文本探测，按名探测待接入，真实配置未齐。离线序列化与本地模拟均无法证明真实服务支持按名调用 |
 
 <a name="d01-fixes"></a>
 

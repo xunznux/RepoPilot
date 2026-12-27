@@ -1,0 +1,145 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"reflect"
+	"strings"
+	"sync/atomic"
+	"testing"
+
+	"xunznux.top/repopilot/internal/core"
+)
+
+func setupDoctorServer(t *testing.T, handler http.HandlerFunc) {
+	t.Helper()
+	server := httptest.NewServer(handler)
+	t.Cleanup(server.Close)
+	t.Setenv("RP_CHAT_BASE_URL", server.URL+"/compatible/v1")
+	t.Setenv("RP_CHAT_MODEL", "chat-alias")
+	t.Setenv("RP_CHAT_KEY", "private-test-key")
+}
+
+func TestDoctorText(t *testing.T) {
+	var requests atomic.Int32
+	setupDoctorServer(t, func(w http.ResponseWriter, r *http.Request) {
+		requests.Add(1)
+		if r.Method != http.MethodPost || r.URL.Path != "/compatible/v1/chat/completions" ||
+			r.Header.Get("Authorization") != "Bearer private-test-key" {
+			t.Error("请求路径、方法或认证未使用预期配置")
+		}
+		// 比较完整对象，防止 tools 或 tool_choice 被误发成空数组或 null。
+		want := map[string]any{
+			"model":    "chat-alias",
+			"messages": []any{map[string]any{"role": "user", "content": "请简短问好。"}},
+		}
+		var body map[string]any
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil || !reflect.DeepEqual(body, want) {
+			t.Error("普通文本请求应只包含模型别名和一条用户消息")
+		}
+		w.Header().Set("Content-Type", "application/json")
+		io.WriteString(w, `{"model":"chat-v1","choices":[{"index":0,"finish_reason":"stop",
+			"message":{"role":"assistant","content":"private-reply"}}]}`)
+	})
+	var stdout, stderr bytes.Buffer
+	code := run(t.Context(), []string{"doctor"}, &stdout, &stderr)
+	if requests.Load() != 1 || code != 4 || !strings.Contains(stderr.String(), "尚未验证") {
+		t.Fatal("普通文本通过后应报告部分完成，且只发送一次请求")
+	}
+	// 响应中的实际 ID 与请求别名不同。用量缺失不影响文本探测。
+	want := map[string]any{"status": "partial", "model_id": "chat-v1", "text_available": true}
+	var got map[string]any
+	if err := json.Unmarshal(stdout.Bytes(), &got); err != nil || !reflect.DeepEqual(got, want) ||
+		strings.Contains(stderr.String(), "private") {
+		t.Fatal("输出应仅含脱敏的探测结果和进度提示")
+	}
+}
+
+func TestDoctorTextFailures(t *testing.T) {
+	const prefix = `{"model":"chat-v1","choices":[{"index":0,"message":{"role":"assistant","content":"private-reply"},"finish_reason":`
+	for _, tc := range []struct {
+		name   string
+		status int
+		body   string
+		hint   string
+	}{
+		{"长度截断", 200, prefix + `"length"}]}`, "长度限制"},
+		{"内容过滤", 200, prefix + `"content_filter"}]}`, "内容过滤"},
+		{"未知原因", 200, prefix + `"private-reason"}]}`, "未正常结束"},
+		{"空白正文", 200, `{"model":"chat-v1","choices":[{"index":0,"finish_reason":"stop",
+			"message":{"role":"assistant","content":"  "}}]}`, "正文"},
+		{"缺少实际模型", 200, `{"choices":[{"index":0,"finish_reason":"stop",
+			"message":{"role":"assistant","content":"private-reply"}}]}`, "模型 ID"},
+		{"同时返回调用和正文", 200, `{"model":"chat-v1","choices":[{"index":0,"finish_reason":"tool_calls",
+			"message":{"role":"assistant","content":"private-reply","tool_calls":[
+			{"id":"private-id","type":"function","function":{"name":"list_tree","arguments":"{}"}}]}}]}`, "工具调用"},
+		{"服务拒绝请求", 400, `{"error":{"message":"private-detail","type":"invalid_request_error"}}`, "HTTP 400"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			setupDoctorServer(t, func(w http.ResponseWriter, r *http.Request) {
+				w.Header().Set("Content-Type", "application/json")
+				w.WriteHeader(tc.status)
+				io.WriteString(w, tc.body)
+			})
+			var stdout, stderr bytes.Buffer
+			code := run(t.Context(), []string{"doctor"}, &stdout, &stderr)
+			if code != 3 || stdout.Len() != 0 || !strings.Contains(stderr.String(), tc.hint) ||
+				strings.Contains(stderr.String(), "private") {
+				t.Fatal("探测失败应退出 3，只在标准错误流展示脱敏原因")
+			}
+		})
+	}
+}
+
+func TestDoctorTextCanceled(t *testing.T) {
+	setupDoctorServer(t, func(http.ResponseWriter, *http.Request) {
+		t.Error("已取消的探测不应发出 HTTP 请求")
+	})
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	var stdout, stderr bytes.Buffer
+	code := run(ctx, []string{"doctor"}, &stdout, &stderr)
+	if code != 4 || stdout.Len() != 0 || !strings.Contains(stderr.String(), "取消") {
+		t.Fatal("调用方取消后应退出 4，不应输出成功结果")
+	}
+}
+
+// 不经过 HTTP 适配器，直接验证探测对 core.Model 返回值的要求。
+type fixedReply struct{ msg core.Message }
+
+func (f fixedReply) Generate(context.Context, []core.Message, ...core.Option) (core.Message, error) {
+	return f.msg, nil
+}
+
+func TestProbeTextIncompleteMessage(t *testing.T) {
+	validMeta := &core.ResponseMeta{ModelID: "chat-v1", FinishReason: "stop"}
+	for _, msg := range []core.Message{
+		{Role: core.RoleUser, Content: "你好", ResponseMeta: validMeta},
+		{Role: core.RoleAssistant, Content: "  ", ResponseMeta: validMeta},
+		{Role: core.RoleAssistant, Content: "你好"},
+		{Role: core.RoleAssistant, Content: "你好", ResponseMeta: &core.ResponseMeta{ModelID: " ", FinishReason: "stop"}},
+	} {
+		if id, err := probeText(t.Context(), fixedReply{msg}); err == nil || id != "" {
+			t.Fatal("角色错误、正文或实际模型信息缺失时不能报告探测通过")
+		}
+	}
+}
+
+func TestDoctorTextOutputError(t *testing.T) {
+	setupDoctorServer(t, func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		io.WriteString(w, `{"model":"chat-v1","choices":[{"index":0,"finish_reason":"stop",
+			"message":{"role":"assistant","content":"private-reply"}}]}`)
+	})
+	reader, writer := io.Pipe()
+	reader.Close()
+	defer writer.Close()
+	var stderr bytes.Buffer
+	if code := run(t.Context(), []string{"doctor"}, writer, &stderr); code != 3 || stderr.String() != "无法写入探测结果\n" {
+		t.Fatal("报告写入失败时不能给出正常完成的提示")
+	}
+}
