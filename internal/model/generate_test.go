@@ -35,19 +35,38 @@ func testChatModel(t *testing.T, handler http.HandlerFunc) *chatModel {
 	}
 }
 
+func checkChatRequest(t *testing.T, r *http.Request, want map[string]any) {
+	t.Helper()
+	if r.Method != http.MethodPost || r.URL.Path != "/v1/chat/completions" {
+		t.Error("未按预期请求 POST /v1/chat/completions")
+	}
+	var body map[string]any
+	decoder := json.NewDecoder(r.Body)
+	// 保留 Schema 约束的数字类型，与离线序列化测试使用同一份预期。
+	decoder.UseNumber()
+	if err := decoder.Decode(&body); err != nil {
+		t.Errorf("解码请求失败：%v", err)
+		return
+	}
+	// 只报告有差异的字段，避免把对话正文写进测试日志。
+	for key, expected := range want {
+		if actual, ok := body[key]; !ok || !reflect.DeepEqual(actual, expected) {
+			t.Errorf("HTTP 请求字段 %s 缺失或与预期不符", key)
+		}
+	}
+	for key := range body {
+		if _, ok := want[key]; !ok {
+			t.Errorf("HTTP 请求多发了字段 %s", key)
+		}
+	}
+}
+
 func TestGenerateText(t *testing.T) {
 	m := testChatModel(t, func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodPost || r.URL.Path != "/v1/chat/completions" {
-			t.Error("未按预期请求 POST /v1/chat/completions")
-		}
-		want := map[string]any{
+		checkChatRequest(t, r, map[string]any{
 			"model":    "chat-alias",
 			"messages": []any{map[string]any{"role": "user", "content": "请简短问好。"}},
-		}
-		var body map[string]any
-		if err := json.NewDecoder(r.Body).Decode(&body); err != nil || !reflect.DeepEqual(body, want) {
-			t.Error("普通文本请求应只包含指定的模型和历史消息")
-		}
+		})
 		w.Header().Set("Content-Type", "application/json")
 		io.WriteString(w, `{
 			"model":"chat-v1",
@@ -70,6 +89,66 @@ func TestGenerateText(t *testing.T) {
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("助手消息或响应信息不匹配，得到 %+v，元数据 %+v", got, got.ResponseMeta)
+	}
+}
+
+func TestGenerateNamedTool(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		call    string
+		wantErr bool
+	}{
+		{
+			name: "按名请求并保留服务端调用 ID 和实参",
+			call: `{"id":"call_007","type":"function","function":{"name":"list_tree","arguments":"{\"path\":\".\"}"}}`,
+		},
+		{
+			name:    "缺少调用 ID",
+			call:    `{"type":"function","function":{"name":"list_tree","arguments":"{\"path\":\".\"}"}}`,
+			wantErr: true,
+		},
+		{
+			name:    "外层响应完整但实参被截断",
+			call:    `{"id":"call_007","type":"function","function":{"name":"list_tree","arguments":"{\"path\":"}}`,
+			wantErr: true,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			m := testChatModel(t, func(w http.ResponseWriter, r *http.Request) {
+				// 只看返回的函数名无法区分按名强制与 required，必须核对实际收到的请求。
+				checkChatRequest(t, r, wantListTreeRequest("chat-alias"))
+				w.Header().Set("Content-Type", "application/json")
+				io.WriteString(w, `{"model":"chat-v1","choices":[{
+					"index":0,"finish_reason":"tool_calls",
+					"message":{"role":"assistant","content":null,"tool_calls":[`+tc.call+`]}
+				}]}`)
+			})
+			got, err := m.Generate(t.Context(),
+				[]core.Message{{Role: core.RoleUser, Content: "请查询仓库根目录。"}},
+				core.WithTools([]core.ToolSpec{testListTreeSpec()}),
+				core.WithToolChoice(core.ToolChoiceForced, "list_tree"),
+			)
+			if tc.wantErr {
+				if !errors.Is(err, errInvalidResponse) || !reflect.DeepEqual(got, core.Message{}) {
+					t.Fatalf("应拒绝整条消息并返回响应校验错误，得到 %v", err)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			want := core.Message{
+				Role: core.RoleAssistant,
+				ToolCalls: []core.ToolCall{{
+					ID:       "call_007",
+					Function: core.FunctionCall{Name: "list_tree", Arguments: json.RawMessage(`{"path":"."}`)},
+				}},
+				ResponseMeta: &core.ResponseMeta{ModelID: "chat-v1", FinishReason: "tool_calls"},
+			}
+			if !reflect.DeepEqual(got, want) {
+				t.Error("返回的助手角色、工具调用或响应元数据与预期不符")
+			}
+		})
 	}
 }
 

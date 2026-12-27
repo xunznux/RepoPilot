@@ -11,24 +11,28 @@ import (
 	"xunznux.top/repopilot/internal/core"
 )
 
-func TestBuildRequest(t *testing.T) {
-	const desc = "列出当前授权仓库中指定目录的直接子项，根目录使用点号。"
-	listTree := core.ToolSpec{
+const listTreeDescription = "列出当前授权仓库中指定目录的直接子项，根目录使用点号。"
+
+func testListTreeSpec() core.ToolSpec {
+	return core.ToolSpec{
 		Name:        "list_tree",
-		Description: desc,
+		Description: listTreeDescription,
 		Params: core.NewParamsOneOfByParams(map[string]*core.ParameterInfo{
 			"path": {Type: core.TypeString, MinLength: 1, Required: true},
 		}),
 	}
-	// 只点名 list_tree 时，额外声明 read_file 不应改变发给模型的任何字段。
-	wantListTree := map[string]any{
-		"model":    "example-model",
+}
+
+// 组装测试和 HTTP 测试共用协议预期，独立于 SDK 的请求转换逻辑。
+func wantListTreeRequest(modelID string) map[string]any {
+	return map[string]any{
+		"model":    modelID,
 		"messages": []any{map[string]any{"role": "user", "content": "请查询仓库根目录。"}},
 		"tools": []any{map[string]any{
 			"type": "function",
 			"function": map[string]any{
 				"name":        "list_tree",
-				"description": desc,
+				"description": listTreeDescription,
 				"parameters":  wantListTreeParameters(),
 			},
 		}},
@@ -36,6 +40,12 @@ func TestBuildRequest(t *testing.T) {
 			"type": "function", "function": map[string]any{"name": "list_tree"},
 		},
 	}
+}
+
+func TestBuildRequest(t *testing.T) {
+	listTree := testListTreeSpec()
+	// 只点名 list_tree 时，额外声明 read_file 不应改变发给模型的任何字段。
+	wantListTree := wantListTreeRequest("example-model")
 	for _, tc := range []struct {
 		name   string
 		prompt string
