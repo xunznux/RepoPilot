@@ -24,38 +24,105 @@ func setupDoctorServer(t *testing.T, handler http.HandlerFunc) {
 	t.Setenv("RP_CHAT_KEY", "private-test-key")
 }
 
-func TestDoctorText(t *testing.T) {
+const doctorTextReply = `{"model":"chat-v1","choices":[{"index":0,"finish_reason":"stop",
+	"message":{"role":"assistant","content":"private-reply"}}]}`
+
+const doctorToolCall = `{"id":"private-id","type":"function",
+	"function":{"name":"list_tree","arguments":"{\"path\":\".\"}"}}`
+
+func doctorToolReply(calls string) string {
+	return `{"model":"tool-v1","choices":[{"index":0,"finish_reason":"tool_calls",
+		"message":{"role":"assistant","content":null,"tool_calls":[` + calls + `]}}]}`
+}
+
+// 用独立的请求预期检查两次探测，防止客户端把第一次的消息或回复带入第二次。
+func setupDoctorProbes(t *testing.T, toolStatus int, toolReply string) {
+	t.Helper()
+	const textRequest = `{"model":"chat-alias","messages":[{"role":"user","content":"请简短问好。"}]}`
+	const toolRequest = `{
+		"model":"chat-alias",
+		"messages":[{"role":"user","content":"请查询仓库根目录。"}],
+		"tools":[{"type":"function","function":{
+			"name":"list_tree","description":"列出当前授权仓库中指定目录的直接子项，根目录使用点号。",
+			"parameters":{"type":"object","properties":{"path":{"type":"string","minLength":1}},
+				"required":["path"],"additionalProperties":false}
+		}}],
+		"tool_choice":{"type":"function","function":{"name":"list_tree"}}
+	}`
 	var requests atomic.Int32
+	t.Cleanup(func() {
+		if n := requests.Load(); n != 2 {
+			t.Errorf("应分别探测文本和按名调用各一次，实际收到 %d 次请求", n)
+		}
+	})
 	setupDoctorServer(t, func(w http.ResponseWriter, r *http.Request) {
-		requests.Add(1)
+		n := requests.Add(1)
 		if r.Method != http.MethodPost || r.URL.Path != "/compatible/v1/chat/completions" ||
 			r.Header.Get("Authorization") != "Bearer private-test-key" {
 			t.Error("请求路径、方法或认证未使用预期配置")
 		}
-		// 比较完整对象，防止 tools 或 tool_choice 被误发成空数组或 null。
-		want := map[string]any{
-			"model":    "chat-alias",
-			"messages": []any{map[string]any{"role": "user", "content": "请简短问好。"}},
+		expected, status, reply := textRequest, http.StatusOK, doctorTextReply
+		if n == 2 {
+			expected, status, reply = toolRequest, toolStatus, toolReply
 		}
-		var body map[string]any
+		// 只看回复无法发现指定函数对象退化成 "required"，须核对整个请求。
+		var body, want map[string]any
+		if err := json.Unmarshal([]byte(expected), &want); err != nil {
+			t.Error(err)
+		}
 		if err := json.NewDecoder(r.Body).Decode(&body); err != nil || !reflect.DeepEqual(body, want) {
-			t.Error("普通文本请求应只包含模型别名和一条用户消息")
+			t.Errorf("第 %d 次探测的请求字段不符", n)
 		}
 		w.Header().Set("Content-Type", "application/json")
-		io.WriteString(w, `{"model":"chat-v1","choices":[{"index":0,"finish_reason":"stop",
-			"message":{"role":"assistant","content":"private-reply"}}]}`)
+		w.WriteHeader(status)
+		io.WriteString(w, reply)
 	})
+}
+
+func TestDoctorTextAndNamedTool(t *testing.T) {
+	setupDoctorProbes(t, http.StatusOK, doctorToolReply(doctorToolCall))
 	var stdout, stderr bytes.Buffer
 	code := run(t.Context(), []string{"doctor"}, &stdout, &stderr)
-	if requests.Load() != 1 || code != 4 || !strings.Contains(stderr.String(), "尚未验证") {
-		t.Fatal("普通文本通过后应报告部分完成，且只发送一次请求")
+	if code != 4 || !strings.Contains(stderr.String(), "尚未验证仓库清单") {
+		t.Fatal("两项探测通过后应明确仓库清单仍未验证")
 	}
-	// 响应中的实际 ID 与请求别名不同。用量缺失不影响文本探测。
-	want := map[string]any{"status": "partial", "model_id": "chat-v1", "text_available": true}
+	// 同一别名的两次响应可以有不同 ID，报告不能把两项能力都归给第一次返回的模型。
+	want := map[string]any{
+		"status": "partial", "model_id": "chat-v1", "text_available": true,
+		"tool_model_id": "tool-v1", "named_tool_available": true,
+	}
 	var got map[string]any
 	if err := json.Unmarshal(stdout.Bytes(), &got); err != nil || !reflect.DeepEqual(got, want) ||
 		strings.Contains(stderr.String(), "private") {
 		t.Fatal("输出应仅含脱敏的探测结果和进度提示")
+	}
+}
+
+func TestDoctorNamedToolFailures(t *testing.T) {
+	const wrongName = `{"id":"private-other","type":"function","function":{"name":"private-name","arguments":"{}"}}`
+	for _, tc := range []struct {
+		name   string
+		status int
+		body   string
+		hint   string
+	}{
+		{"只回普通文本", 200, doctorTextReply, "未收到助手的工具调用"},
+		{"调用错误函数", 200, doctorToolReply(wrongName), "未调用指定函数"},
+		{"第一项正确但第二项错误", 200, doctorToolReply(doctorToolCall + "," + wrongName), "tool_calls[1]"},
+		{"缺少调用 ID", 200, doctorToolReply(`{"type":"function","function":{"name":"list_tree","arguments":"{}"}}`), "ID"},
+		{"参数截断", 200, doctorToolReply(`{"id":"private-id","type":"function",
+			"function":{"name":"list_tree","arguments":"{\"private\":"}}`), "arguments"},
+		{"服务拒绝指定函数", 400, `{"error":{"message":"private-detail","type":"invalid_request_error"}}`, "HTTP 400"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			setupDoctorProbes(t, tc.status, tc.body)
+			var stdout, stderr bytes.Buffer
+			code := run(t.Context(), []string{"doctor"}, &stdout, &stderr)
+			if code != 3 || stdout.Len() != 0 || !strings.Contains(stderr.String(), "按名调用 list_tree 探测失败") ||
+				!strings.Contains(stderr.String(), tc.hint) || strings.Contains(stderr.String(), "private") {
+				t.Fatal("按名探测失败应退出 3，只提示失败阶段和脱敏原因")
+			}
+		})
 	}
 }
 
@@ -80,13 +147,18 @@ func TestDoctorTextFailures(t *testing.T) {
 		{"服务拒绝请求", 400, `{"error":{"message":"private-detail","type":"invalid_request_error"}}`, "HTTP 400"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
+			var requests atomic.Int32
 			setupDoctorServer(t, func(w http.ResponseWriter, r *http.Request) {
+				requests.Add(1)
 				w.Header().Set("Content-Type", "application/json")
 				w.WriteHeader(tc.status)
 				io.WriteString(w, tc.body)
 			})
 			var stdout, stderr bytes.Buffer
 			code := run(t.Context(), []string{"doctor"}, &stdout, &stderr)
+			if requests.Load() != 1 {
+				t.Fatal("文本失败后不应继续按名探测")
+			}
 			if code != 3 || stdout.Len() != 0 || !strings.Contains(stderr.String(), tc.hint) ||
 				strings.Contains(stderr.String(), "private") {
 				t.Fatal("探测失败应退出 3，只在标准错误流展示脱敏原因")
@@ -129,12 +201,44 @@ func TestProbeTextIncompleteMessage(t *testing.T) {
 	}
 }
 
-func TestDoctorTextOutputError(t *testing.T) {
-	setupDoctorServer(t, func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		io.WriteString(w, `{"model":"chat-v1","choices":[{"index":0,"finish_reason":"stop",
-			"message":{"role":"assistant","content":"private-reply"}}]}`)
-	})
+func TestProbeNamedToolReply(t *testing.T) {
+	valid := core.ToolCall{
+		ID: "call_1", Function: core.FunctionCall{Name: "list_tree", Arguments: json.RawMessage(`{"path":"."}`)},
+	}
+	validMeta := &core.ResponseMeta{ModelID: "actual-model", FinishReason: "tool_calls"}
+	reply := core.Message{
+		Role: core.RoleAssistant, Content: "我先查看目录。", ResponseMeta: validMeta,
+		ToolCalls: []core.ToolCall{valid, {ID: "call_2", Function: valid.Function}},
+	}
+	if id, err := probeNamedTool(t.Context(), fixedReply{reply}); err != nil || id != validMeta.ModelID {
+		t.Fatal("应允许说明正文和多次同名调用")
+	}
+	for _, tc := range []struct {
+		name string
+		edit func(*core.Message)
+	}{
+		{"角色错误", func(m *core.Message) { m.Role = core.RoleUser }},
+		{"无响应信息", func(m *core.Message) { m.ResponseMeta = nil }},
+		{"缺少模型 ID", func(m *core.Message) { m.ResponseMeta = &core.ResponseMeta{FinishReason: "tool_calls"} }},
+		{"结束原因冲突", func(m *core.Message) { m.ResponseMeta = &core.ResponseMeta{ModelID: "m", FinishReason: "stop"} }},
+		{"空白调用 ID", func(m *core.Message) { m.ToolCalls[0].ID = " \t" }},
+		{"参数为 null", func(m *core.Message) { m.ToolCalls[0].Function.Arguments = json.RawMessage("null") }},
+		{"参数为数组", func(m *core.Message) { m.ToolCalls[0].Function.Arguments = json.RawMessage("[]") }},
+		{"参数截断", func(m *core.Message) { m.ToolCalls[0].Function.Arguments = json.RawMessage("{") }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			msg := reply
+			msg.ToolCalls = []core.ToolCall{valid}
+			tc.edit(&msg)
+			if id, err := probeNamedTool(t.Context(), fixedReply{msg}); err == nil || id != "" {
+				t.Fatal("不完整的调用回复不能通过探测")
+			}
+		})
+	}
+}
+
+func TestDoctorOutputError(t *testing.T) {
+	setupDoctorProbes(t, http.StatusOK, doctorToolReply(doctorToolCall))
 	reader, writer := io.Pipe()
 	reader.Close()
 	defer writer.Close()

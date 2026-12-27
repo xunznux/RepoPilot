@@ -43,9 +43,9 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		return exitInvalidInput
 	}
 
-	modelID, err := probeText(ctx, chat)
+	report, err := probeChat(ctx, chat)
 	if err != nil {
-		fmt.Fprintf(stderr, "普通文本探测失败：%v\n", err)
+		fmt.Fprintln(stderr, err)
 		// 区分调用方中断与服务端失败，便于脚本判断是否需要排查模型。
 		if cause := ctx.Err(); cause != nil && errors.Is(err, cause) {
 			return exitPartial
@@ -53,12 +53,10 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		return exitFailure
 	}
 
-	// 当前只验证了普通文本，不能据此宣称已支持按名工具调用。
-	report := doctorReport{Status: "partial", ModelID: modelID, TextAvailable: true}
 	if err := json.NewEncoder(stdout).Encode(report); err != nil {
 		fmt.Fprintln(stderr, "无法写入探测结果")
 		return exitFailure
 	}
-	fmt.Fprintln(stderr, "普通文本探测通过，尚未验证按名工具调用和仓库清单")
+	fmt.Fprintln(stderr, "普通文本和按名调用 list_tree 探测通过，尚未验证仓库清单")
 	return exitPartial
 }

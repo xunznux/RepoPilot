@@ -8,7 +8,7 @@
 
 - **场景与风险**　D01 要切换配置复测同一套对话能力。同一进程下，[SDK 顶层客户端](https://github.com/openai/openai-go/blob/c372dfc40fc461905317483dd4786ae069ff77c2/client.go#L70-L118) 默认合并环境中的地址、凭据和附加请求头。即使模型名正确，请求也可能带上另一项服务的配置。同主机的两个路径也可能属于不同服务，307 重定向可转发原请求正文。
 - **选择与时机**　让 [NewChatModel](../internal/model/client.go) 按值接收具名的 `ChatConfig`，校验后用基地址、模型 ID 和凭据创建独立的 `ChatCompletionService`，返回 `core.Model`。构造不发请求，HTTP 客户端拒绝重定向，调用方须直接提供可信的最终基地址。工具和策略按 [ADR-006](#adr-006) 逐次传入。配置隔离今天就能检验，新增厂商会带来哪些协议差异仍未知，暂缓拆分共享客户端，详见[多厂商取舍](PROGRESS.md#d01-provider-design)。
-- **结果与影响**　[本地测试](../internal/model/client_test.go) 中两个服务并发时各自只收到预期请求，12 个无效配置在构造时被拒绝，307 的目标未收到请求。需要配置正确的最终路径，无法依赖网关自动跳转。[CLI 配置检查](../cmd/repopilot/main_test.go) 覆盖环境变量缺项和格式错误。[文本探测](../cmd/repopilot/doctor_test.go) 在本地服务验证了字段映射，二进制切换两组本地配置后分别得到对应的实际模型 ID。按名探测和真实兼容性仍待 CLI 验证。
+- **结果与影响**　[本地测试](../internal/model/client_test.go) 中两个服务并发时各自只收到预期请求，12 个无效配置在构造时被拒绝，307 的目标未收到请求。需要配置正确的最终路径，无法依赖网关自动跳转。[CLI 配置检查](../cmd/repopilot/main_test.go) 覆盖环境变量缺项和格式错误。二进制切换两组本地配置后，均通过[文本与按名探测](../cmd/repopilot/doctor_test.go)。两次请求各自记录服务端返回的模型 ID，避免按别名合并不同响应。开发者[实测](PROGRESS.md#d01-live-probes)两项均通过，两次响应的模型 ID 均为 `MiniMax-M3.1-Flash`。第二个真实模型未联调。
 - **重评与回退**　若需要 SDK 的其他服务，可在适配层换用关闭环境默认值的客户端，保留显式配置与重定向保护。复跑双实例及重定向测试，再用真实 doctor 验证文本和按名调用。
 
 <a name="adr-007"></a>
@@ -17,7 +17,7 @@
 
 - **场景与问题**　Chat Completions 的 `tool_choice` 可以省略、传字符串或传指定函数对象。当只声明 `list_tree` 时，`"required"` 也可能返回它。只核对回复会把“至少调用一个”误当成“能指定函数”。
 - **选择与代价**　按技术方案第 02 章锁定 `github.com/openai/openai-go/v3 v3.111.0`。在 `internal/model` 将逐请求策略映射为 [ChatCompletionToolChoiceOptionUnionParam](https://github.com/openai/openai-go/blob/c372dfc40fc461905317483dd4786ae069ff77c2/chatcompletion.go#L3659-L3691)，仅强制且显式指定一个名称时构造函数对象。`any` 允许错误类型通过编译，自建联合类型要重复维护编码。复用 SDK 增加版本依赖，[MarshalUnion](https://github.com/openai/openai-go/blob/c372dfc40fc461905317483dd4786ae069ff77c2/packages/param/encoder.go#L151-L176) 只在编码时检查分支互斥，策略取值、候选与响应仍由应用检查。见 [D01 选型对比](PROGRESS.md#d01-tool-choice)。
-- **结果与影响**　[序列化测试](../internal/model/tool_choice_test.go) 覆盖省略、字符串、对象和分支冲突。[HTTP 测试](../internal/model/generate_test.go) 同时核对请求与响应。曾用 `go test -overlay` 去掉点名参数，模拟回复不变，测试仍检出 `tool_choice` 错误。此结果只证明本地能发现请求退化，真实服务尚未验收。
+- **结果与影响**　[序列化测试](../internal/model/tool_choice_test.go) 覆盖省略、字符串、对象和分支冲突。[HTTP 测试](../internal/model/generate_test.go) 同时核对请求与响应。曾用 `go test -overlay` 去掉点名参数，模拟回复不变，测试仍检出 `tool_choice` 错误。本地测试证明请求按预期编码。开发者用 `MiniMax-M3.1-Flash` [实测点名请求](PROGRESS.md#d01-live-probes)，收到符合要求的 `list_tree` 调用。该次只声明一个工具，未验证多工具场景。
 - **重评与回退**　若服务协议无法用 SDK 表达，可在适配层改用 `net/http` 和私有请求结构，保留 `core.Model`。复测请求 JSON、错误处理和超时取消，再用真实 doctor 验证按名调用。
 
 <a name="adr-006"></a>
