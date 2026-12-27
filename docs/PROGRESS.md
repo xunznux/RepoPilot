@@ -2,9 +2,9 @@
 
 **当前进度**　[D01 · 锁定仓库与模型协议](#d01) · `IN_PROGRESS` · FR01 · 路线 A · 尚无产品版本
 
-**已验证**　`feat/d01-model-protocol` 在 `15bafa2` 基础上完成非流式响应转换。文本和调用回复共用零号候选及元数据处理。离线验证了可选正文、同名调用往返和结束原因冲突时的整批拒绝。未向模型服务发送请求。
+**已验证**　`feat/d01-model-protocol` 在 `aee769b` 的非流式响应转换基础上完成请求组装。离线核对了普通文本和按名强制调用 `list_tree` 两种请求的完整 JSON，也验证了额外声明的工具会被候选名单过滤。未向模型服务发送请求。
 
-**下一步**　在 `internal/model` 复用 `toMessages`、`toTools` 和 `toToolChoice` 组装 `openai.ChatCompletionNewParams`，离线核对普通文本请求和按名强制调用 list_tree 的完整请求 JSON。
+**下一步**　在 `internal/model` 实现非流式 `Model.Generate`，用 SDK 的 `Chat.Completions.New` 串起 `buildRequest` 和 `fromResponse`，通过本地 `httptest` 服务验证一次文本请求与响应。
 
 **阻塞**　真实联调缺 `RP_CHAT_BASE_URL`、`RP_CHAT_MODEL`、`RP_CHAT_KEY`。可继续离线开发。
 
@@ -37,7 +37,7 @@ FR01 起点 · 2026-12-25 开工，2026-12-26 续做 · [D01 计划](feishu/TECH
 - [x] 将非流式普通文本回复转换为 `core.Message`，区分未知用量与明确零用量。
 - [x] 将 SDK 返回的函数调用列表转成 `[]core.ToolCall`，验证参数编码和整批失败行为。
 - [x] 将调用列表与可选正文、响应元数据组装成一条助手消息，检查结束原因与列表是否一致。
-- [ ] 组装并离线验证两种完整的 Chat Completions 请求。
+- [x] 组装并离线验证两种完整的 Chat Completions 请求。
 - [ ] 按配置装配客户端，实现 `Model.Generate` 和 `cmd/repopilot doctor`。缺配置时仅显示变量名，非零退出。
 - [ ] 执行 `go run ./cmd/repopilot doctor`。显示两份锁定仓库、实际模型 ID 和脱敏结果。真实文本及按名强制调用 `list_tree` 均通过，检查函数名、非空调用 ID 和可解码的参数。
 - [ ] 切换第二份配置验证装配。没有第二个真实模型时可用回放，单独标注未联调。
@@ -175,6 +175,12 @@ WeKnora 的 [OllamaChat.toolCallTo](https://github.com/Tencent/WeKnora/blob/3d8a
 
 响应字段自洽与满足[请求策略](../internal/core/model.go)要分开判断。普通文本、自动选择和禁止调用都允许直接回复。`ToolChoiceForced` 至少要求一次调用，按名强制还要核对函数名。当前转换函数没有请求选项，后续 [D01 doctor](feishu/TECHNICAL_PLAN.md#d01) 的按名探测收到纯文本时必须判失败。
 
+#### 为什么把组装请求和发送 HTTP 分开？
+
+参考 eino-ext `03db0f5c` 的 [Client.genRequest](https://github.com/cloudwego/eino-ext/blob/03db0f5c5bdf69f798db7ca6418fa499cf86a228/libs/acl/openai/chat_model.go#L565-L576) 与 [Generate](https://github.com/cloudwego/eino-ext/blob/03db0f5c5bdf69f798db7ca6418fa499cf86a228/libs/acl/openai/chat_model.go#L754-L760)，以及 WeKnora 的 [OllamaChat.buildChatRequest](https://github.com/Tencent/WeKnora/blob/3d8a814284a4622f48c9353df37044d3c8265142/internal/models/chat/ollama.go#L117-L127)。RepoPilot 的 [buildRequest](../internal/model/request.go) 每次只解析一次选项，`tools` 和 `tool_choice` 共用同一份已校验的候选名单。消息或工具转换失败时返回请求零值并保留错误原因，后续 `Generate` 应直接返回错误，避免发送不完整的请求。
+
+例如先声明 `read_file` 和 `list_tree`，再按名强制调用 `list_tree`，发出的请求应与一开始只声明并点名 `list_tree` 完全相同。[完整请求测试](../internal/model/request_test.go) 离线比较 SDK 编码后的 JSON，可以发现多发的声明、遗漏的约束或错误的策略。服务端是否遵守策略仍需真实联调。
+
 ### 实现与变更
 
 | 提交 | 实现内容 | 入口 |
@@ -191,8 +197,10 @@ WeKnora 的 [OllamaChat.toolCallTo](https://github.com/Tencent/WeKnora/blob/3d8a
 | `5bb859b` | 约定先查本地参考实现，讲解时给出源码和设计取舍 | [协作指南](../AGENTS.md) |
 | `a7e3346` | `toTextMessage`、`toToolCallMessage` 和 `toToolResultMessage` 分别转换文本、调用和结果。保留可选正文、调用 ID 和参数字符串，拒绝非法字段组合 | [message.go](../internal/model/message.go) |
 | `15bafa2` | `toMessages` 分派历史消息并保留顺序，失败时附加消息下标 | [message.go](../internal/model/message.go) |
-| 本轮 | 将 `fromTextResponse` 扩展为 `fromResponse`，选取零号候选，经 `validateChoice` 校验后组装正文、调用、实际模型 ID、结束原因及可选用量 | [response.go](../internal/model/response.go) |
-| 本轮 | `fromToolCalls` 只接受函数调用，检查 ID、函数名和参数，保留顺序。单项失败时保留下标和错误类别，整条消息返回零值 | [response.go](../internal/model/response.go) |
+| `de48fca` | 约定在关键判断旁说明设计依据与处理后果 | [协作指南](../AGENTS.md) |
+| `aee769b` | 将 `fromTextResponse` 扩展为 `fromResponse`，选取零号候选，经 `validateChoice` 校验后组装正文、调用、实际模型 ID、结束原因及可选用量 | [response.go](../internal/model/response.go) |
+| `aee769b` | `fromToolCalls` 只接受函数调用，检查 ID、函数名和参数，保留顺序。单项失败时保留下标和错误类别，整条消息返回零值 | [response.go](../internal/model/response.go) |
+| 本轮 | `buildRequest` 校验模型 ID，复用选项解析、历史消息和工具转换，组装完整的 `openai.ChatCompletionNewParams` | [request.go](../internal/model/request.go) |
 
 <details>
 <summary>版本核对与文档同步证据</summary>
@@ -222,6 +230,7 @@ WeKnora 的 [OllamaChat.toolCallTo](https://github.com/Tencent/WeKnora/blob/3d8a
 | 通过 | `GOPROXY=off go test -count=1 -v -run '^TestToMessages' ./internal/model` · `GOPROXY=off go test -count=1 -cover ./internal/...` | [列表测试](../internal/model/message_test.go)核对混合历史的完整请求字段、空历史和三类中途失败。错误保留消息及调用下标，未泄露正文或参数。core 语句覆盖率 100%，model 98.9% |
 | 通过 | `GOPROXY=off go test -count=1 -run '^TestFromResponse' -v ./internal/model` · `GOPROXY=off go test -count=1 -cover ./internal/...` | [统一响应测试](../internal/model/response_test.go)覆盖乱序候选、6 种用量情况、4 种调用正文形式、结束原因冲突和第二项失败。core 语句覆盖率 100%，model 99.4% |
 | 通过 | `GOPROXY=off go test -count=1 -v -run '^TestFromToolCalls' ./internal/model` · `GOPROXY=off go test -count=1 -cover ./internal/...` | [工具调用列表测试](../internal/model/response_test.go)覆盖同名调用往返、空列表和 13 个失败用例，含参数截断、错误类型及错误脱敏。core 语句覆盖率 100%，model 99.3% |
+| 通过 | `GOPROXY=off go test -count=1 -v -run '^TestBuildRequest' ./internal/model` · `GOPROXY=off go test -count=1 -cover ./internal/...` | [完整请求测试](../internal/model/request_test.go)核对普通文本、按名强制和多工具筛选。空白模型 ID、强制调用但未声明工具、空历史、非法 Schema 均返回请求零值和可识别的错误。core 语句覆盖率 100%，model 99.4% |
 | 预期失败 | `make doctor` | 离线检查缺少文首三项配置，仅输出缺失变量名并非零退出 |
 | 未测 | 第二份配置回放 | CLI 和客户端装配尚未完成 |
 | 阻塞 | 真实模型联调 | CLI 未实现，配置未齐。离线序列化无法证明服务端支持按名调用 |
