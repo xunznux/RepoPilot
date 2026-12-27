@@ -13,10 +13,36 @@ import (
 )
 
 var (
+	errEmptyMessages            = errors.New("请求消息列表不能为空")
 	errNotTextMessage           = errors.New("无法转换为普通文本消息")
 	errInvalidToolCallMessage   = errors.New("工具调用消息无效")
 	errInvalidToolResultMessage = errors.New("工具结果消息无效")
 )
+
+// toMessages 按对话顺序转换历史消息。调用与结果的完整配对由上层保证。
+func toMessages(messages []core.Message) ([]openai.ChatCompletionMessageParamUnion, error) {
+	if len(messages) == 0 {
+		return nil, errEmptyMessages
+	}
+
+	out := make([]openai.ChatCompletionMessageParamUnion, len(messages))
+	for i, msg := range messages {
+		var err error
+		switch {
+		case msg.Role == core.RoleTool:
+			out[i], err = toToolResultMessage(msg)
+		case msg.Role == core.RoleAssistant && len(msg.ToolCalls) > 0:
+			// 助手可以同时返回正文和调用，不能仅凭正文判断消息类型。
+			out[i], err = toToolCallMessage(msg)
+		default:
+			out[i], err = toTextMessage(msg)
+		}
+		if err != nil {
+			return nil, fmt.Errorf("转换 messages[%d]：%w", i, err)
+		}
+	}
+	return out, nil
+}
 
 // toTextMessage 只将角色和正文写入请求，历史消息的 ResponseMeta 留在本地。
 func toTextMessage(msg core.Message) (openai.ChatCompletionMessageParamUnion, error) {

@@ -12,6 +12,88 @@ import (
 	"xunznux.top/repopilot/internal/core"
 )
 
+func TestToMessages(t *testing.T) {
+	const args = `{"path":"."}`
+	const result = `{"code":"OK","summary":"找到目录 compose"}`
+	history := []core.Message{
+		{Role: core.RoleSystem, Content: "依据工具结果回答。"},
+		{Role: core.RoleUser, Content: "根目录有 compose 吗？"},
+		{
+			Role: core.RoleAssistant, Content: "我先查看目录。",
+			ToolCalls: []core.ToolCall{{
+				ID: "call_1", Function: core.FunctionCall{Name: "list_tree", Arguments: json.RawMessage(args)},
+			}},
+			ResponseMeta: &core.ResponseMeta{FinishReason: "tool_calls"},
+		},
+		{Role: core.RoleTool, ToolCallID: "call_1", Content: result},
+		{Role: core.RoleAssistant, Content: "有 compose 目录。", ResponseMeta: &core.ResponseMeta{FinishReason: "stop"}},
+		{Role: core.RoleUser, Content: "里面有什么？"},
+	}
+	got, err := toMessages(history)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body := sdkJSONBody(t, openai.ChatCompletionNewParams{Messages: got})
+	want := []any{
+		map[string]any{"role": "system", "content": "依据工具结果回答。"},
+		map[string]any{"role": "user", "content": "根目录有 compose 吗？"},
+		map[string]any{
+			"role": "assistant", "content": "我先查看目录。",
+			"tool_calls": []any{map[string]any{
+				"id": "call_1", "type": "function",
+				"function": map[string]any{"name": "list_tree", "arguments": args},
+			}},
+		},
+		map[string]any{"role": "tool", "tool_call_id": "call_1", "content": result},
+		map[string]any{"role": "assistant", "content": "有 compose 目录。"},
+		map[string]any{"role": "user", "content": "里面有什么？"},
+	}
+	if !reflect.DeepEqual(body["messages"], want) {
+		t.Fatalf("messages = %#v，期望 %#v", body["messages"], want)
+	}
+}
+
+func TestToMessagesEmpty(t *testing.T) {
+	for _, history := range [][]core.Message{nil, {}} {
+		if got, err := toMessages(history); got != nil || !errors.Is(err, errEmptyMessages) {
+			t.Fatalf("空历史应返回 nil 和 errEmptyMessages，得到 %v, %v", got, err)
+		}
+	}
+}
+
+func TestToMessagesInvalid(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		msg  core.Message
+		want error
+	}{
+		{"未知角色", core.Message{Role: "unknown"}, errNotTextMessage},
+		{"工具结果缺少 ID", core.Message{Role: core.RoleTool}, errInvalidToolResultMessage},
+		{"助手调用参数错误", core.Message{
+			Role: core.RoleAssistant,
+			ToolCalls: []core.ToolCall{{
+				ID: "call_1", Function: core.FunctionCall{Name: "list_tree", Arguments: json.RawMessage("private-args")},
+			}},
+		}, errInvalidToolCallMessage},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			tc.msg.Content = "private-content"
+			got, err := toMessages([]core.Message{
+				{Role: core.RoleUser, Content: "查看目录"}, tc.msg, {Role: core.RoleUser, Content: "继续"},
+			})
+			if got != nil || !errors.Is(err, tc.want) {
+				t.Fatalf("期望整批失败并保留 %v，得到 %v, %v", tc.want, got, err)
+			}
+			if !strings.Contains(err.Error(), "messages[1]") || strings.Contains(err.Error(), "private-") {
+				t.Fatalf("错误应包含消息下标且不含原文：%v", err)
+			}
+			if tc.want == errInvalidToolCallMessage && !strings.Contains(err.Error(), "tool_calls[0]") {
+				t.Fatalf("错误缺少工具调用下标：%v", err)
+			}
+		})
+	}
+}
+
 func TestToTextMessage(t *testing.T) {
 	meta := core.ResponseMeta{
 		ModelID: "example-v1", FinishReason: "stop",
