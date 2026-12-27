@@ -2,9 +2,9 @@
 
 **当前进度**　[D01 · 锁定仓库与模型协议](#d01) · `IN_PROGRESS` · FR01 · 路线 A · 尚无产品版本
 
-**已验证**　`feat/d01-model-protocol` 在 `bb8e1d9` 基础上完成单个工具声明转换和批量候选过滤。离线测试已联合检查 SDK 请求 JSON 中的 `tools` 和 `tool_choice`，未向模型服务发送请求。
+**已验证**　`feat/d01-model-protocol` 在 `8d62dc4` 基础上完成普通文本、assistant 工具调用与 tool 结果三类单条消息的请求转换。离线检查 SDK 请求 JSON，确认调用 ID、参数与正文保留，`ResponseMeta` 不回传。未向模型服务发送请求。
 
-**下一步**　在 `internal/model` 将普通文本消息转换为 SDK 请求消息，验证角色和文本，确保历史消息的 `ResponseMeta` 不回传。
+**下一步**　在 `internal/model` 组装历史消息列表，按角色和调用信息分派到三个转换函数。验证顺序不变，单条失败时报告消息下标并丢弃部分结果。
 
 **阻塞**　真实联调缺 `RP_CHAT_BASE_URL`、`RP_CHAT_MODEL`、`RP_CHAT_KEY`。可继续离线开发。
 
@@ -30,7 +30,10 @@ FR01 起点 · 2026-12-25 开工，2026-12-26 续做 · [D01 计划](feishu/TECH
 - [x] 将两种参数定义转换为 SDK 的 `FunctionParameters`，验证无参、嵌套约束和大整数。
 - [x] 将单个 `ToolSpec` 组装为 SDK 函数工具，验证 `list_tree` 完整声明。
 - [x] 按 `AllowedToolNames` 过滤工具列表，验证声明顺序、策略组合和转换失败路径。
-- [ ] 完成消息双向转换，发送历史消息时排除 `ResponseMeta`。
+- [x] 转换单条普通文本请求消息，发送历史回复时排除 `ResponseMeta`。
+- [x] 将带 `ToolCalls` 的 assistant 历史消息转为 SDK 请求消息，验证同名调用和参数编码。
+- [x] 转换单条工具结果，验证结果正文和调用 ID 的映射。
+- [ ] 完成历史消息列表组装及模型响应转换。
 - [ ] 按配置装配客户端，实现 `Model.Generate` 和 `cmd/repopilot doctor`。缺配置时仅显示变量名，非零退出。
 - [ ] 执行 `go run ./cmd/repopilot doctor`。显示两份锁定仓库、实际模型 ID 和脱敏结果。真实文本及按名强制调用 `list_tree` 均通过，检查函数名、非空调用 ID 和可解码的参数。
 - [ ] 切换第二份配置验证装配。没有第二个真实模型时可用回放，单独标注未联调。
@@ -106,6 +109,30 @@ D01 只验证调用协议。D02 执行工具，D03 编写原生循环。D10 再�
 
 空名单表示保留全部声明。禁止调用时仍保留声明，由 [toToolChoice](../internal/model/tool_choice.go) 发送 `"none"`。没有声明时两个字段都省略。过滤只控制模型能看到的声明，执行工具时仍要独立校验权限。
 
+#### 为什么有正文的消息也可能不能走普通文本转换？
+
+模型可以一边回复“我先查看目录”，一边发起 `list_tree` 调用。只保留正文会丢失调用 ID，后续工具结果就无法与请求对应。[toTextMessage](../internal/model/message.go) 只接受不带调用信息的 system、user 和 assistant 消息。工具调用和结果需要专门转换。按 [ADR-004](DECISIONS.md)，响应元数据只供本地使用，因而直接按角色和正文构造 SDK 请求消息，无需清空原消息上的 `ResponseMeta`。
+
+#### Eino 在哪里把历史消息转成 OpenAI 请求？
+
+主仓库的 [AssistantMessage](https://github.com/cloudwego/eino/blob/2a53e467b071335fc9010f829f7a9aae76743668/schema/message.go#L1126-L1132) 构造通用消息。实际请求转换见独立扩展仓库 eino-ext（参考提交 `03db0f5c`）的 [toOpenAIRole](https://github.com/cloudwego/eino-ext/blob/03db0f5c5bdf69f798db7ca6418fa499cf86a228/libs/acl/openai/chat_model.go#L261-L274) 和 [Client.genRequest](https://github.com/cloudwego/eino-ext/blob/03db0f5c5bdf69f798db7ca6418fa499cf86a228/libs/acl/openai/chat_model.go#L689-L723)。该版本用同一个结构体填入正文和工具字段，未知角色透传。RepoPilot 使用官方 SDK 的角色联合类型，普通文本分支拒绝未知角色及工具信息。双方构造请求时都不复制 `ResponseMeta`，扩展在 [buildGenerateResponse](https://github.com/cloudwego/eino-ext/blob/03db0f5c5bdf69f798db7ca6418fa499cf86a228/libs/acl/openai/chat_model.go#L795-L818) 中填入响应元数据。
+
+#### 为什么调用参数可以直接用 `string(args)`？
+
+已核对本地 Eino `2a53e467`、eino-ext `03db0f5c` 和 WeKnora `3d8a8142`。Eino 的 [FunctionCall.Arguments](https://github.com/cloudwego/eino/blob/2a53e467b071335fc9010f829f7a9aae76743668/schema/message.go#L124-L129) 已是字符串。eino-ext 的 [toOpenAIToolCalls](https://github.com/cloudwego/eino-ext/blob/03db0f5c5bdf69f798db7ca6418fa499cf86a228/libs/acl/openai/chat_model.go#L370-L390) 按序映射调用，再交给 `genRequest` 组装消息。WeKnora 的 [OllamaChat.toolCallFrom](https://github.com/Tencent/WeKnora/blob/3d8a814284a4622f48c9353df37044d3c8265142/internal/models/chat/ollama.go#L383-L409) 则把参数解成 Ollama 的参数对象。协议差异应留在适配器中。
+
+RepoPilot 沿用调用列表与消息分开转换的做法。[toToolCalls](../internal/model/message.go) 检查实参是合法 JSON 对象后，直接把 `json.RawMessage` 的原始字节转为字符串，交给 SDK 编码外层请求。先对字符串做 `json.Marshal` 会多包一层引号。解成通用 map 再编码则可能改变数字精度和格式。检查参数是否符合具体工具的 Schema 留到执行前，整轮 ID 配对留到循环层。
+
+#### `toToolCalls` 处理哪个方向？为什么助手可以省略正文？
+
+发送下一轮请求时，[toToolCalls](../internal/model/message.go) 把已保存在历史里的调用转成 SDK 请求参数。接收模型响应时才从 SDK 提取调用，可对照 eino-ext 的 [toMessageToolCalls 与 toOpenAIToolCalls](https://github.com/cloudwego/eino-ext/blob/03db0f5c5bdf69f798db7ca6418fa499cf86a228/libs/acl/openai/chat_model.go#L348-L390)。两种转换都不执行工具。
+
+Chat Completions 的 [assistant 消息契约](https://github.com/openai/openai-go/blob/c372dfc40fc461905317483dd4786ae069ff77c2/chatcompletion.go#L718-L731) 允许用 `tool_calls` 完整表达本轮动作。RepoPilot 有正文就保留，空正文则省略。tool 结果需要 `content` 和 `tool_call_id`。参考 Eino [ToolMessage](https://github.com/cloudwego/eino/blob/2a53e467b071335fc9010f829f7a9aae76743668/schema/message.go#L1158-L1169)，调用 SDK 时先传正文再传 ID。两个参数都是字符串，传反仍能编译，测试要核对最终 JSON 的值。
+
+#### 为什么 `OfFunction` 分支可以不写 `Type`？
+
+eino-ext 显式设置 `ToolTypeFunction`。RepoPilot 的 SDK v3.111.0 在 [函数调用参数类型](https://github.com/openai/openai-go/blob/c372dfc40fc461905317483dd4786ae069ff77c2/chatcompletion.go#L2865-L2875) 中规定零值编码为 `"function"`。显式写 `Type: "function"` 便于直接查看 Go 字段，但重复了分支信息。当前沿用默认值，通过[请求序列化测试](../internal/model/message_test.go) 确认请求中始终带有 `type`。
+
 ### 实现与变更
 
 | 提交 | 实现内容 | 入口 |
@@ -118,7 +145,10 @@ D01 只验证调用协议。D02 执行工具，D03 编写原生循环。D10 再�
 | `6823fee` | `toToolChoice` 复用按名分支，无工具时省略字段，通过 `OfAuto` 编码 auto、required 和 none | [tool_choice.go](../internal/model/tool_choice.go) |
 | `e7a5005` | 按开发日组织记录，默认由 AI 实现、验证并讲解当前小步 | [协作指南](../AGENTS.md) |
 | `bb8e1d9` | 将参数契约转为 SDK 参数对象，保留大整数精度与数值类型 | [tool.go](../internal/model/tool.go) |
-| 本轮 | `toTool` 复用参数转换，按需设置描述，由 SDK 构造函数工具。`toTools` 先过滤候选，再逐一转换，失败时保留工具名和错误链 | [tool.go](../internal/model/tool.go) |
+| `8d62dc4` | `toTool` 复用参数转换，按需设置描述，由 SDK 构造函数工具。`toTools` 先过滤候选，再逐一转换，失败时保留工具名和错误链 | [tool.go](../internal/model/tool.go) |
+| 本轮 | `toTextMessage` 按角色选择 SDK 构造函数，遇到未知角色、工具结果或携带调用信息的消息时返回可分类错误 | [message.go](../internal/model/message.go) |
+| 本轮 | `toToolCallMessage` 组装 assistant 历史消息，`toToolCalls` 按序转换调用。遇到错误时只报告位置与原因，不返回部分消息或原始参数 | [message.go](../internal/model/message.go) |
+| 本轮 | `toToolResultMessage` 校验角色、调用 ID 和调用列表，保留原始结果正文及 ID。整轮配对交给上层 | [message.go](../internal/model/message.go) |
 
 <details>
 <summary>版本核对与文档同步证据</summary>
@@ -142,6 +172,9 @@ D01 只验证调用协议。D02 执行工具，D03 编写原生循环。D10 再�
 | 通过 | `GOPROXY=off go test -count=1 -cover ./internal/...` | [参数转换测试](../internal/model/tool_test.go)覆盖两种 list_tree 写法、无参与显式空对象、嵌套数组、扩展字段、大整数及错误链。加入转换后 model 语句覆盖率 96.3% |
 | 通过 | `go test -count=1 -run '^TestToTool' ./internal/model` | [单工具声明测试](../internal/model/tool_test.go)核对完整 list_tree、无描述无参数时的字段省略和非法 Schema 的错误链 |
 | 通过 | `GOPROXY=off go test -count=1 -v ./internal/model -run '^TestToTools'` · `GOPROXY=off go test -count=1 -cover ./internal/...` | [批量转换测试](../internal/model/tool_test.go)含 6 个请求字段组合和 2 个非法 Schema 用例。未入选时跳过，入选时整批返回错误。core 语句覆盖率 100%，model 97.9% |
+| 通过 | `GOPROXY=off go test -count=1 -run '^TestToTextMessage' -v ./internal/model` · `GOPROXY=off go test -count=1 -cover ./internal/...` | [文本消息测试](../internal/model/message_test.go)的 3 个角色与 5 个拒绝用例通过。核对完整消息字段、正文空白和引号。core 语句覆盖率 100%，model 98.2% |
+| 通过 | `GOPROXY=off go test -count=1 -run '^TestToToolCallMessage' -v ./internal/model` · `GOPROXY=off go test -count=1 -cover ./internal/...` | [工具调用消息测试](../internal/model/message_test.go)含 2 个编码用例和 9 个拒绝用例。覆盖可选正文、同名调用、引号、大整数、重复编码和错误脱敏。core 语句覆盖率 100%，model 98.6% |
+| 通过 | `GOPROXY=off go test -count=1 -v -run '^TestToTool(Call\|Result)Message' ./internal/model` · `GOPROXY=off go test -count=1 -cover ./internal/...` | [调用和结果转换](../internal/model/message_test.go)共 18 个用例。新增 7 个用例覆盖 JSON 正文、数字形式 ID、显式空正文和 4 种错误。core 语句覆盖率 100%，model 98.7% |
 | 预期失败 | `make doctor` | 离线检查缺少文首三项配置，仅输出缺失变量名并非零退出 |
 | 未测 | 第二份配置回放 | CLI 和客户端装配尚未完成 |
 | 阻塞 | 真实模型联调 | CLI 未实现，配置未齐。离线序列化无法证明服务端支持按名调用 |
