@@ -88,9 +88,8 @@ func toToolCalls(calls []core.ToolCall) ([]openai.ChatCompletionMessageToolCallU
 		if strings.TrimSpace(call.ID) == "" || strings.TrimSpace(call.Function.Name) == "" {
 			return nil, fmt.Errorf("%w：tool_calls[%d] 缺少调用 ID 或函数名", errInvalidToolCallMessage, i)
 		}
-		// 此处只检查 JSON 对象的格式，参数是否符合工具契约留到执行前校验。
 		args := call.Function.Arguments
-		if !json.Valid(args) || bytes.TrimSpace(args)[0] != '{' {
+		if !validToolArguments(args) {
 			return nil, fmt.Errorf("%w：tool_calls[%d] 的实参必须是 JSON 对象", errInvalidToolCallMessage, i)
 		}
 		// 选择函数分支后，SDK 在编码时将 Type 的零值写为 "function"。
@@ -104,6 +103,11 @@ func toToolCalls(calls []core.ToolCall) ([]openai.ChatCompletionMessageToolCallU
 		}
 	}
 	return out, nil
+}
+
+// validToolArguments 在收发两端只检查 JSON 对象格式，具体工具的字段约束留到执行前校验。
+func validToolArguments(args json.RawMessage) bool {
+	return json.Valid(args) && bytes.TrimSpace(args)[0] == '{'
 }
 
 // toToolResultMessage 把一条工具结果写回请求。与原始调用的配对由上层负责。

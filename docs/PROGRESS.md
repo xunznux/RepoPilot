@@ -2,9 +2,9 @@
 
 **当前进度**　[D01 · 锁定仓库与模型协议](#d01) · `IN_PROGRESS` · FR01 · 路线 A · 尚无产品版本
 
-**已验证**　`feat/d01-model-protocol` 在 `a7e3346` 基础上完成历史消息列表的请求转换。离线核对 6 条混合消息的顺序与字段，单条转换失败时返回下标和可分类错误，不返回部分历史。未向模型服务发送请求。
+**已验证**　`feat/d01-model-protocol` 在 `15bafa2` 基础上完成非流式响应转换。文本和调用回复共用零号候选及元数据处理。离线验证了可选正文、同名调用往返和结束原因冲突时的整批拒绝。未向模型服务发送请求。
 
-**下一步**　在 `internal/model` 开始响应方向的转换。先将非流式普通文本回复转为 `core.Message`，核对正文、实际模型 ID、结束原因和可选用量，覆盖空 `choices`。
+**下一步**　在 `internal/model` 复用 `toMessages`、`toTools` 和 `toToolChoice` 组装 `openai.ChatCompletionNewParams`，离线核对普通文本请求和按名强制调用 list_tree 的完整请求 JSON。
 
 **阻塞**　真实联调缺 `RP_CHAT_BASE_URL`、`RP_CHAT_MODEL`、`RP_CHAT_KEY`。可继续离线开发。
 
@@ -34,7 +34,10 @@ FR01 起点 · 2026-12-25 开工，2026-12-26 续做 · [D01 计划](feishu/TECH
 - [x] 将带 `ToolCalls` 的 assistant 历史消息转为 SDK 请求消息，验证同名调用和参数编码。
 - [x] 转换单条工具结果，验证结果正文和调用 ID 的映射。
 - [x] 按原顺序组装历史消息列表，验证错误链和消息下标。
-- [ ] 完成普通文本与工具调用的模型响应转换。
+- [x] 将非流式普通文本回复转换为 `core.Message`，区分未知用量与明确零用量。
+- [x] 将 SDK 返回的函数调用列表转成 `[]core.ToolCall`，验证参数编码和整批失败行为。
+- [x] 将调用列表与可选正文、响应元数据组装成一条助手消息，检查结束原因与列表是否一致。
+- [ ] 组装并离线验证两种完整的 Chat Completions 请求。
 - [ ] 按配置装配客户端，实现 `Model.Generate` 和 `cmd/repopilot doctor`。缺配置时仅显示变量名，非零退出。
 - [ ] 执行 `go run ./cmd/repopilot doctor`。显示两份锁定仓库、实际模型 ID 和脱敏结果。真实文本及按名强制调用 `list_tree` 均通过，检查函数名、非空调用 ID 和可解码的参数。
 - [ ] 切换第二份配置验证装配。没有第二个真实模型时可用回放，单独标注未联调。
@@ -144,6 +147,34 @@ eino-ext 显式设置 `ToolTypeFunction`。RepoPilot 的 SDK v3.111.0 在 [函�
 
 [toMessages](../internal/model/message.go) 参考 eino-ext 的 `Client.genRequest` 按序逐条转换。assistant 可能只有正文，也可能同时带有正文和调用。只按角色或正文分派会混淆两种情况。tool 角色始终走结果转换，即使缺少 ID 也能给出明确的结果错误。每条输入恰好对应一条输出，因此按输入长度分配切片并按下标写入。RepoPilot 选择在本地拒绝空历史，任一条失败都丢弃整批，并用 `%w` 保留错误类别。跨消息的调用 ID 配对仍由 D03 循环层保证。
 
+#### 为什么响应不能直接取 `Choices[0]`，也不能用数值判断是否返回了用量？
+
+`Model.Generate` 只返回一条回复，参考 eino-ext 的 [buildGenerateResponse](https://github.com/cloudwego/eino-ext/blob/03db0f5c5bdf69f798db7ca6418fa499cf86a228/libs/acl/openai/chat_model.go#L795-L818)，约定选取服务端编号为 0 的候选。切片可能乱序，缺失的编号也会得到 Go 零值。[fromResponse](../internal/model/response.go) 先检查 `choice.JSON.Index.Valid()`，找不到零号候选时返回错误，不改选其他候选。
+
+排查回复不完整时，检查零号候选的 `finish_reason`。缺少结束原因会报错。有正文时仍可能因 `length` 或 `content_filter` 中断，转换成功只说明拿到了文本，需结合 `ResponseMeta.FinishReason` 判断能否使用。相关判断旁已补充中文注释，后续按[协作指南](../AGENTS.md)记录关键分支的依据和后果。
+
+官方 SDK 的 `Usage` 是值类型，字段缺失与显式零值可能得到相同的计数。按 [ADR-004](DECISIONS.md)，用 [Field.Valid](https://github.com/openai/openai-go/blob/c372dfc40fc461905317483dd4786ae069ff77c2/packages/respjson/respjson.go#L63-L66) 检查用量对象和三个计数字段。缺失、null、计数不完整或超出非负 int 范围时，保留文本并将用量记为未知。明确返回三个零时保留非空的 `*core.TokenUsage`。测试从 JSON 解码，直接手填 SDK 结构体无法模拟字段是否出现。
+
+#### 为什么 SDK 已经解码了响应，还要检查函数参数？
+
+参考 eino-ext [toMessageToolCalls](https://github.com/cloudwego/eino-ext/blob/03db0f5c5bdf69f798db7ca6418fa499cf86a228/libs/acl/openai/chat_model.go#L348-L368) 按原顺序转换调用。OpenAI 的 `arguments` 是字符串，SDK 解开外层转义后，字符串内仍可能是截断的 JSON、数组或重复编码的对象。[fromToolCalls](../internal/model/response.go) 先核对原始字段类型，再用收发共用的 [validToolArguments](../internal/model/message.go) 检查内层 JSON 对象。直接转成 `json.RawMessage` 保留参数原文，具体工具的字段校验留给 D02。
+
+WeKnora 的 [OllamaChat.toolCallTo](https://github.com/Tencent/WeKnora/blob/3d8a814284a4622f48c9353df37044d3c8265142/internal/models/chat/ollama.go#L413-L437) 收到参数对象，需要先编码，还允许用下标补 ID。D01 要验证服务端确实返回了调用 ID，缺失时整批失败，错误只标明下标和原因。
+
+#### 结束原因与工具调用列表冲突时怎么办？
+
+参考 eino-ext 的 `buildGenerateResponse`，正文、工具调用和元数据可以同时保存在一条助手消息中。WeKnora 的 [executeToolCalls](https://github.com/Tencent/WeKnora/blob/3d8a814284a4622f48c9353df37044d3c8265142/internal/agent/act.go#L254-L263) 在执行前拦截被截断的调用。RepoPilot 目前在适配层的 [validateChoice](../internal/model/response.go) 提前检查一致性。
+
+- 仅当 `finish_reason=tool_calls` 且列表非空、各项转换成功时，返回调用。正文可以缺失、为 null 或为空串，有说明文字则保留。
+- `length` 或 `content_filter` 可能截掉后续调用，即使眼前的参数能解码，也拒绝整批。没有调用时仍保留非空文本及结束原因。
+- `stop` 与非空列表冲突时按协议错误处理。这个选择可能拒绝宽松实现的兼容服务，尚待真实联调。第二个调用转换失败时，也不能把第一个调用或“我先查看目录”这样的说明当作完整结果交给上层。
+
+#### 为什么 `stop` 加空调用列表可以通过？
+
+`stop` 表示本次生成自然结束或命中了指定的停止序列。若有非空正文且没有新调用，[validateChoice](../internal/model/response.go) 可将其视为文本回复。典型例子是上一轮已拿到工具结果，本轮直接回答用户。空调用列表只描述本轮。
+
+响应字段自洽与满足[请求策略](../internal/core/model.go)要分开判断。普通文本、自动选择和禁止调用都允许直接回复。`ToolChoiceForced` 至少要求一次调用，按名强制还要核对函数名。当前转换函数没有请求选项，后续 [D01 doctor](feishu/TECHNICAL_PLAN.md#d01) 的按名探测收到纯文本时必须判失败。
+
 ### 实现与变更
 
 | 提交 | 实现内容 | 入口 |
@@ -159,7 +190,9 @@ eino-ext 显式设置 `ToolTypeFunction`。RepoPilot 的 SDK v3.111.0 在 [函�
 | `8d62dc4` | `toTool` 复用参数转换，按需设置描述，由 SDK 构造函数工具。`toTools` 先过滤候选，再逐一转换，失败时保留工具名和错误链 | [tool.go](../internal/model/tool.go) |
 | `5bb859b` | 约定先查本地参考实现，讲解时给出源码和设计取舍 | [协作指南](../AGENTS.md) |
 | `a7e3346` | `toTextMessage`、`toToolCallMessage` 和 `toToolResultMessage` 分别转换文本、调用和结果。保留可选正文、调用 ID 和参数字符串，拒绝非法字段组合 | [message.go](../internal/model/message.go) |
-| 本轮 | `toMessages` 分派历史消息并保留顺序，失败时附加消息下标 | [message.go](../internal/model/message.go) |
+| `15bafa2` | `toMessages` 分派历史消息并保留顺序，失败时附加消息下标 | [message.go](../internal/model/message.go) |
+| 本轮 | 将 `fromTextResponse` 扩展为 `fromResponse`，选取零号候选，经 `validateChoice` 校验后组装正文、调用、实际模型 ID、结束原因及可选用量 | [response.go](../internal/model/response.go) |
+| 本轮 | `fromToolCalls` 只接受函数调用，检查 ID、函数名和参数，保留顺序。单项失败时保留下标和错误类别，整条消息返回零值 | [response.go](../internal/model/response.go) |
 
 <details>
 <summary>版本核对与文档同步证据</summary>
@@ -187,6 +220,8 @@ eino-ext 显式设置 `ToolTypeFunction`。RepoPilot 的 SDK v3.111.0 在 [函�
 | 通过 | `GOPROXY=off go test -count=1 -run '^TestToToolCallMessage' -v ./internal/model` · `GOPROXY=off go test -count=1 -cover ./internal/...` | [工具调用消息测试](../internal/model/message_test.go)含 2 个编码用例和 9 个拒绝用例。覆盖可选正文、同名调用、引号、大整数、重复编码和错误脱敏。core 语句覆盖率 100%，model 98.6% |
 | 通过 | `GOPROXY=off go test -count=1 -v -run '^TestToTool(Call\|Result)Message' ./internal/model` · `GOPROXY=off go test -count=1 -cover ./internal/...` | [调用和结果转换](../internal/model/message_test.go)共 18 个用例。新增 7 个用例覆盖 JSON 正文、数字形式 ID、显式空正文和 4 种错误。core 语句覆盖率 100%，model 98.7% |
 | 通过 | `GOPROXY=off go test -count=1 -v -run '^TestToMessages' ./internal/model` · `GOPROXY=off go test -count=1 -cover ./internal/...` | [列表测试](../internal/model/message_test.go)核对混合历史的完整请求字段、空历史和三类中途失败。错误保留消息及调用下标，未泄露正文或参数。core 语句覆盖率 100%，model 98.9% |
+| 通过 | `GOPROXY=off go test -count=1 -run '^TestFromResponse' -v ./internal/model` · `GOPROXY=off go test -count=1 -cover ./internal/...` | [统一响应测试](../internal/model/response_test.go)覆盖乱序候选、6 种用量情况、4 种调用正文形式、结束原因冲突和第二项失败。core 语句覆盖率 100%，model 99.4% |
+| 通过 | `GOPROXY=off go test -count=1 -v -run '^TestFromToolCalls' ./internal/model` · `GOPROXY=off go test -count=1 -cover ./internal/...` | [工具调用列表测试](../internal/model/response_test.go)覆盖同名调用往返、空列表和 13 个失败用例，含参数截断、错误类型及错误脱敏。core 语句覆盖率 100%，model 99.3% |
 | 预期失败 | `make doctor` | 离线检查缺少文首三项配置，仅输出缺失变量名并非零退出 |
 | 未测 | 第二份配置回放 | CLI 和客户端装配尚未完成 |
 | 阻塞 | 真实模型联调 | CLI 未实现，配置未齐。离线序列化无法证明服务端支持按名调用 |
@@ -201,6 +236,7 @@ eino-ext 显式设置 `ToolTypeFunction`。RepoPilot 的 SDK v3.111.0 在 [函�
 | 实现 | 新增 `ToolChoiceForbidden` 后，解析器仍报未知策略 | 补齐禁止模式的校验，替换策略时一并替换名单 | 从强制切到禁止不残留旧名称，有工具时序列化为 `"none"` |
 | 验收设计 | 只声明一个工具时，`"required"` 和点名调用可能得到同一结果 | 分别断言请求中的字符串和指定函数对象 | 离线用例通过，真实 doctor 仍待验证 |
 | SDK 编码 | `maximum` 被编码为字符串 `"9007199254740993"` | 用 `json.RawMessage` 保留每个顶层值 | 回归测试检查 SDK 函数定义 JSON 中的 `maximum` 是精确数字 `9007199254740993` |
+| SDK 解码 | 数字 ID 和数字函数名被转成字符串，`Field.Valid()` 仍为真，两个反例首次测试失败 | `isJSONString` 同时核对字段的原始 JSON 类型 | 数字 `7` 和 `42` 被拒绝，字符串 ID `"007"` 往返不变 |
 | 版本核对 | GitHub 匿名提交 API 返回 403，额度为 0 | 等待重置后重试 `GET /repos/Tencent/WeKnora/commits/{sha}` | 返回 200，完整提交 SHA 和根目录树 SHA 均与本地一致 |
 
 ### 学习与自测
