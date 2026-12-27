@@ -2,7 +2,7 @@
 
 开源工程实践助手，面向希望核实依赖行为的 Go 开发者。比如两个参数都是 string，即使传反也能编译。RepoPilot 的目标是从固定版本的定义、调用点和测试核对实参含义，给出可回读的依据，缺少上下文时指出未知项。
 
-**D01 开发中。** 已用本地 HTTP 测试服务验证普通文本、按名强制调用 `list_tree`，以及两个 Chat 实例的配置隔离。尚未执行工具、接入 CLI 或联调真实模型。[进度](docs/PROGRESS.md)记录实际能力和下一任务。
+**D01 开发中。** `doctor` 已能读取 Chat 配置并构造客户端。适配器已用本地 HTTP 服务验证普通文本、按名强制调用 `list_tree` 和双实例隔离。CLI 尚未发起模型探测，未执行工具或联调真实模型。[进度](docs/PROGRESS.md)记录实际能力和下一任务。
 
 ## 在仓库根目录复现
 
@@ -27,7 +27,13 @@ make verify
 
 [.env.example](.env.example) 列出各阶段变量。用本机安全方式向启动进程导出变量，项目不会自动加载 `.env`。不要把凭据粘贴到聊天、终端命令历史或版本库。
 
-D01 需要 `RP_CHAT_BASE_URL`、`RP_CHAT_MODEL`、`RP_CHAT_KEY`。所选服务须支持原生 tools 及按名称强制选择函数。真实模型验证命令将在 D01 实现。
+D01 需要 `RP_CHAT_BASE_URL`、`RP_CHAT_MODEL`、`RP_CHAT_KEY`。所选服务须支持原生 tools 及按名称强制选择函数。
+
+在仓库根目录运行 `go run ./cmd/repopilot doctor`。当前只做离线配置检查，提示写入标准错误流。
+
+- 缺失、空串和纯空白都视为未配置。一次列出所有缺失变量名，程序退出码为 `2`。配置齐全但格式无效时也返回 `2`，提示错误字段，隐藏输入值。
+- 客户端构造成功后暂时返回 `4`（部分完成）。尚未读取仓库清单或验证模型能力，不能据此判断服务可用。
+- `go run` 会显示子程序的 `exit status 2` 或 `exit status 4`。脚本如需直接读取程序退出码，请先执行 `go build -o ./bin/repopilot ./cmd/repopilot`，再运行 `./bin/repopilot doctor`。
 
 基地址填写可信服务的 HTTP(S) 地址，例如 `https://example.invalid/compatible-mode/v1`，远程服务建议使用 HTTPS。保留服务商的路径前缀，去掉末尾的 `/chat/completions`，不要包含用户名、密码、查询参数或片段。[模型构造函数](internal/model/client.go) 只使用显式传入的配置，不继承 `OPENAI_*`。请求不跟随重定向，请填写最终服务的基地址。
 
