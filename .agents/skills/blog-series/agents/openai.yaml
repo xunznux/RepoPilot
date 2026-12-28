@@ -1,0 +1,4 @@
+interface:
+  display_name: "RepoPilot 专题博客"
+  short_description: "用自然中文、项目全貌图和关键判断讲清一次真实任务，生成离线技术博客"
+  default_prompt: "用 $blog-series 把 D01 学习报告写成一篇独立 HTML 博客。假设我第一次听说这个项目，先说明怎么讲、画哪些图，再追一份数据讲清程序在哪里做决定。"
