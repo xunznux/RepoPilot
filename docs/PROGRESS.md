@@ -1,18 +1,20 @@
 # RepoPilot 开发记录
 
-**当前进度**　[D01 · 锁定仓库与模型协议](#d01) · `IN_PROGRESS` · FR01 · 路线 A · 尚无产品版本
+**当前进度**　[D01 · 锁定仓库与模型协议](#d01) · `DONE` · 25/25 · FR01 起点 · 路线 A · 尚无产品版本
 
-**已验证**　`feat/d01-model-protocol` · 基于 `adde540` 接入 [repos.lock](../repos.lock)。项目清单搭配本地模拟模型时，完整 doctor 返回两个仓库及完整 SHA、`status=ok`，退出 `0`。`make verify` 和竞态测试通过。[开发者此前实测](#d01-live-probes) `MiniMax-M3.1-Flash` 两项探测通过，当时未接入清单。
+**已验证**　`feat/d01-model-protocol` · `192b08d`。完整 [doctor 真实联调](#d01-live-probes)通过。两份仓库名与完整 SHA 均匹配 [repos.lock](../repos.lock)，两项模型探测均返回 `MiniMax-M3.1-Flash`，整体 `status=ok`，退出 `0`。本地回归和 `make verify` 通过。
 
-**记录复核**　已补查 [D00 工程准备](#d00)、[D01 实现与变更](#d01-changes) 和[工程决策](DECISIONS.md)，补写场景、原因和影响。对未来厂商的拆分建议见[多厂商设计时机](#d01-provider-design)，尚未引入新的抽象。
+**学习材料**　[D01 章导读](architecture/v0.1/D01/README.md) · [第二项参数截断的处理](architecture/v0.1/D01/05-response.md#batch) · [本章复盘与练习](architecture/v0.1/D01/review.md)。已对照 [D00 工程准备](#d00)、[D01 实现与变更](#d01-changes) 和[工程决策](DECISIONS.md)复核原因与影响。更多厂商的接入取舍见[多厂商设计时机](#d01-provider-design)。
 
-**下一步**　在已导出 Chat 配置的仓库根目录运行 `go run ./cmd/repopilot doctor` 做真实复测。核对两份版本、两项可用性、两次模型 ID、工具执行未启用和退出码。
+**图文报告**　按新版 Skill [重写 D01 报告和六个技术小节](#d01-report-revision)。从[项目架构图](architecture/v0.1/D01/README.md#architecture)定位各层职责，或在[单页报告](architecture/v0.1/D01/review.md)中对照同一正常输入的三种变化。保留[此前的审稿记录](#d01-skill-checks)，产品验收不变。
 
-**阻塞**　无已知代码阻塞。完整命令尚未用真实模型复测，本人独立讲解待完成。D01 不访问 GitHub 或执行工具。
+**下一步**　[D02 工具契约和注册表](feishu/TECHNICAL_PLAN.md#chapter-04) 尚未开始。先对照 Eino 的工具声明和 WeKnora 的注册、参数校验，用 `list_tree` 推演 `Tool` 的最小输入输出，区分模型提供的 `path` 和应用绑定的仓库、SHA 与授权范围。
+
+**阻塞**　D01 无阻塞。第二份配置按计划用本地 HTTP 模拟验证，未联调第二个真实模型。工具执行与结果回填留待 D02、D03。
 
 | 开发日 | 状态 | 设计思想与原则 | 快速定位 |
 | --- | --- | --- | --- |
-| [D01 · 锁定仓库与模型协议](#d01) | IN_PROGRESS | [架构演进、协议与验证](#d01-principles) | [设计与选型](#d01-design) · [设计问答](#d01-qa) · [多厂商取舍](#d01-provider-design) · [实现与变更](#d01-changes) · [验收证据](#d01-tests) · [问题与改进](#d01-fixes) · [阶段复盘](#d01-review) |
+| [D01 · 锁定仓库与模型协议](#d01) | DONE | [架构演进、协议与验证](#d01-principles) | [设计与选型](#d01-design) · [设计问答](#d01-qa) · [多厂商取舍](#d01-provider-design) · [实现与变更](#d01-changes) · [验收证据](#d01-tests) · [问题与改进](#d01-fixes) · [自测](#d01-learning) · [日终复盘](#d01-review) |
 | [D00 · 工程准备](#d00) | DONE | [可复现性与证据边界](#d00-principles) | [验收证据](#d00-tests) · [问题与改进](#d00-fixes) · [日终复盘](#d00-review) |
 
 D00 单列。D01–D30 计划 150 小时，实际投入未计时。依据 [技术方案](feishu/TECHNICAL_PLAN.md) 修订 150 和 [AI 手册](feishu/AI_GUIDE.md) 修订 29。长期取舍见[工程决策](DECISIONS.md)，更新与交接规则见[协作指南](../AGENTS.md)。用 `git status --short --branch` 和 `git log -1 --oneline` 核对现场。
@@ -49,9 +51,9 @@ FR01 起点 · 2026-12-25 开工，12-26、12-27 有后续提交 · [D01 计划]
 - [x] 在 doctor 中单独发起指定 `list_tree` 的请求，逐项核对调用并输出脱敏结果（本地模拟）。
 - [x] 用同一份真实配置依次通过文本与指定 `list_tree` 的探测，验证函数名、非空调用 ID 和可解码的参数对象（开发者实测）。
 - [x] 在 doctor 中读取两份锁定仓库信息并输出完整的脱敏结果（项目清单与本地模拟模型）。
-- [ ] 接入清单后用真实模型复测 `go run ./cmd/repopilot doctor`，确认同时显示两份锁定仓库、实际模型 ID 和脱敏结果，完整通过时退出 `0`。
+- [x] 接入清单后用真实模型复测 `go run ./cmd/repopilot doctor`，确认同时显示两份锁定仓库、实际模型 ID 和脱敏结果，完整通过时退出 `0`。
 - [x] 切换第二份配置验证装配（两组本地 HTTP 模拟，均验证了文本和按名调用，第二个真实模型未联调）。
-- [ ] 本人独立讲解普通文本与按名调用的协议流程、关键取舍和失败路径。
+- [x] 本人独立讲解普通文本与按名调用的协议流程、关键取舍和失败路径。
 
 D01 只验证调用协议。D02 执行工具，D03 编写原生循环。D10 再准备数据库与 Embedding，最近一次检查在 PATH 中未找到 Docker。P1 和 A+ 均未启动。
 
@@ -201,11 +203,13 @@ WeKnora 的 [OllamaChat.toolCallTo](https://github.com/Tencent/WeKnora/blob/3d8a
 - `length` 或 `content_filter` 可能截掉后续调用，即使眼前的参数能解码，也拒绝整批。没有调用时仍保留非空文本及结束原因。
 - `stop` 与非空列表冲突时按协议错误处理。这个选择可能拒绝宽松实现的兼容服务。本次真实探测没有遇到这种冲突。第二个调用转换失败时，也不能把第一个调用或“我先查看目录”这样的说明当作完整结果交给上层。
 
-#### 为什么 `stop` 加空调用列表可以通过？
+#### 为什么 `stop` 加空调用列表可以通过？由哪一层判断探测结果？
 
 `stop` 表示本次生成自然结束或命中了指定的停止序列。若有非空正文且没有新调用，[validateChoice](../internal/model/response.go) 可将其视为文本回复。典型例子是上一轮已拿到工具结果，本轮直接回答用户。空调用列表只描述本轮。[文本响应测试](../internal/model/response_test.go) 已验证 `stop`、非空正文与 `tool_calls: []` 的组合可通过。
 
-响应字段自洽与满足[请求策略](../internal/core/model.go)要分开判断。普通文本、自动选择和禁止调用都允许直接回复。`ToolChoiceForced` 至少要求一次调用，按名强制还要核对函数名。同一份 `stop` 文本回复在 [doctor 测试](../cmd/repopilot/doctor_test.go) 中能通过第一步，第二步收到它会提示“未收到助手的工具调用”并退出 `3`。
+[Generate](../internal/model/generate.go) 将服务端响应交给 `fromResponse(resp)`，这个转换函数只接收响应。若在这里一律拒绝空调用列表，普通问候和拿到工具结果后的最终答复都会被误拒。若一律接受为探测成功，又会漏掉指定工具却只返回文本的情况。因此 [doctor](../cmd/repopilot/doctor.go) 根据各自的探测目标作出判断，见[同一回复的两种验收结果](#d01-probe-boundary)。
+
+强制策略还有一条跨场景的约束。若将来多个调用方都要求 `Generate` 成功时保证满足候选名单和强制策略，可在同时持有请求选项与响应的位置统一校验，避免每个入口重复实现。当前 D01 只在 doctor 验收按名能力，尚未引入这项通用保证。
 
 #### 为什么把组装请求和发送 HTTP 分开？
 
@@ -253,7 +257,7 @@ eino-ext `03db0f5c` 的 [OpenAI 组件](https://github.com/cloudwego/eino-ext/bl
 
 **现在做什么，为什么不能都等到以后**　[core.Model](../internal/core/model.go) 用通用消息和选项约定一次生成，[NewChatModel](../internal/model/client.go) 接收具名的 `ChatConfig`，把 SDK 类型和配置留在适配器里。若直接把 SDK 消息交给调用方，后续历史回填和模型循环都可能依赖它，换协议时改动会向外扩散。若每次生成都从同一组进程环境变量取配置，两个实例难以同时指向不同服务。前者影响未来改动范围，后者现在就能用并发测试检验。代价是今天就要维护双向消息转换和配置校验。
 
-**已经验证的范围**　[双实例测试](../internal/model/client_test.go) 在同一进程并发访问两个本地服务，各自只收到预期的路径、模型和凭据，调用方也拿到了对应的返回模型 ID。这个结果证明实例可以隔离。CLI 已能从环境构造实例，真实厂商能否接受指定函数对象仍未知。当前构造方式见 [ADR-008](DECISIONS.md#adr-008)。
+**已经验证的范围**　[双实例测试](../internal/model/client_test.go) 在同一进程并发访问两个本地服务，各自只收到预期的路径、模型和凭据，调用方也拿到了对应的返回模型 ID。这个结果证明实例可以隔离。随后[真实联调](#d01-live-probes)确认一份配置接受指定函数对象并返回匹配调用，其他服务仍待验证。当前构造方式见 [ADR-008](DECISIONS.md#adr-008)。
 
 **为何暂缓进一步抽象（设计分析，待真实接入验证）**　提前设计需要先猜对差异发生在哪里。猜错会让每个新实现都兼容一套错误的假设。推迟同样有成本，首个例外出现时可能要调整装配、迁移转换逻辑并补回归测试。下面按实际变化判断这笔改造是否值得。
 
@@ -372,7 +376,7 @@ RepoPilot 的 [probeText](../cmd/repopilot/doctor.go) 同样复用正式调用�
 
 #### D01-P08 · 按后果决定能否接受部分结果
 
-用量缺失不妨碍读取正文，可以保留回复并标记用量未知。第二个工具调用的参数截断时，若只交出第一个调用，上层可能执行一组不完整的动作。适配器因此拒绝整批并保留错误下标。[响应测试](../internal/model/response_test.go) 已覆盖两种情况。后续若允许部分执行，需要先定义失败后怎样恢复、哪些动作可以安全重试。
+用量缺失不妨碍读取正文，可以保留回复并标记用量未知。第二个工具调用的参数截断时，若只交出第一个调用，上层可能执行一组不完整的动作。即使都是只读操作，漏查一个目录也会改变结论。适配器因此在执行前[拒绝整批并保留错误下标](#d01-batch)。[响应测试](../internal/model/response_test.go) 已覆盖两种情况。后续若允许部分执行，需要先定义如何逐项报告失败、恢复及安全重试。
 
 <a name="d01-p09"></a>
 
@@ -394,7 +398,9 @@ SDK 默认重试可能让一次生成产生三次 HTTP 尝试，上层若只按�
 
 同样，读取[仓库清单](#d01-lock)只能证明声明自洽。即使两个 SHA 格式都正确，仍需要 GitHub 的提交记录确认它们存在。报告把 `tool_execution` 列入未启用能力，防止把调用请求误解为已执行的操作。
 
-同一原则也适用于 `stop` 和完整正文。它能通过文本探测，却无法证明服务执行了指定函数的选择策略。分别保留[两次探测](#d01-doctor-tool)的模型 ID，避免把不同响应的证据归给同一个模型。
+判断规则归属时，固定响应，只改变调用目的。若结论随目的变化，验收条件应由知道目的的调用方持有。例如 `stop` 和完整正文能通过[文本探测](#d01-probe-boundary)，却无法证明服务返回了指定调用。若响应自身矛盾，如 `finish_reason=tool_calls` 却没有调用，适配器即可拒绝。分别保留[两次探测](#d01-doctor-tool)的模型 ID，避免把不同响应的证据归给同一个模型。
+
+判断工具调用时，依次检查响应格式、本轮工具选择约束和任务目标。每一步需要不同的证据。函数名能解码，仍可能不在本轮候选中。即使选中了允许的函数，也要看结果能否回答用户的问题。见[双工具示例](#d01-required)。
 
 <a name="d01-p12"></a>
 
@@ -407,6 +413,8 @@ SDK 默认重试可能让一次生成产生三次 HTTP 尝试，上层若只按�
 #### D01-P13 · 用同一个例子把技术判断讲回读者关心的结果
 
 单说“按名探测通过”，初学者容易以为目录已经查过了。先让读者找图中的返回箭头，再讲 [probeNamedTool](../cmd/repopilot/doctor.go) 检查了哪些字段，最后回到原问题。模型发来了查目录的请求，程序还没拿到文件清单。通俗总结要保留这个区别。能否学会还需读者换一个例子独立判断。见[图文示例](../.agents/skills/stage-review/references/teaching.md)和[真实联调的验收边界](#d01-live-probes)。
+
+**图文 Skill 的应用 · 已采用**　写作与验收都要追同一个值。两个片段分别成立，合起来仍可能让人误解。例如正文的第二项是 `call_008`，练习却直接从 `"007"` 开始。先交代换了一组输入，固定合法参数和测试入口。要验证前导零，检查字符串 `"007"` 是否原样往返。要检验类型，比较字符串 `"7"` 和数字 `7`。对照[审稿方法](../.agents/skills/stage-review/references/review.md)和[专项核对](#d01-skill-checks)。读者能否独立完成练习仍需另验。
 
 <a name="d01-changes"></a>
 
@@ -444,8 +452,8 @@ SDK 默认重试可能让一次生成产生三次 HTTP 尝试，上层若只按�
 | `427e50c` · [config.go](../cmd/repopilot/config.go) · [main.go](../cmd/repopilot/main.go) · [README](../README.md) | 构造函数只接收具名配置，无法指出缺了哪些环境变量。此前只有 Makefile 检查变量是否非空 | CLI 汇总缺项并调用 `NewChatModel` 校验完整配置。缺项只报变量名，非法格式返回脱敏错误。配置检查阶段只构造客户端，随后再接入文本探测 |
 | `ae0674a` · [doctor.go](../cmd/repopilot/doctor.go) · [测试](../cmd/repopilot/doctor_test.go) | 构造客户端无法证明能收到完整文本，直接打印回复还会暴露对话 | 通过 `core.Model.Generate` 发出无工具请求。检查正文、调用、结束原因和实际模型 ID，仅编码报告字段。模拟服务下文本通过仍标记部分完成，按名调用尚未接入 |
 | `adde540` · [probeNamedTool](../cmd/repopilot/doctor.go) · [命令入口](../cmd/repopilot/main.go) · [测试](../cmd/repopilot/doctor_test.go) | 真实文本成功仍无法判断服务能否按名调用。旧模拟服务只会回复问候 | 第二次独立请求显式点名 `list_tree`。检查每个调用，失败只报告阶段和脱敏原因。两项通过时分别报告实际模型 ID，保留 `partial` 直到接入清单。两组本地配置均已验证 |
-| 基于 `adde540` · [lock.go](../internal/source/github/lock.go) · [main.go](../cmd/repopilot/main.go) · [Makefile](../Makefile) | 按名调用成功后仍返回部分完成，尚未检查仓库版本与授权 | 配置校验后、模型调用前加载清单。两种仓库写法按同一名称核对。检查全部通过后输出两份版本、两次模型 ID 和未启用能力并退出 0 |
-| 基于 `ae0674a` · [学习报告](#d01-report) · [协作指南](../AGENTS.md) | 同一 Dxx 可跨多次会话，逐步出文会重复修改章节和配图 | 新增三个中文 Skill 和日章、小节、系统复盘模板。在 Dxx 完成并写完日终复盘后才归档，产品 FR01 验收条件不变 |
+| `192b08d` · [lock.go](../internal/source/github/lock.go) · [main.go](../cmd/repopilot/main.go) · [Makefile](../Makefile) | 按名调用成功后仍返回部分完成，尚未检查仓库版本与授权 | 配置校验后、模型调用前加载清单。两种仓库写法按同一名称核对。检查全部通过后输出两份版本、两次模型 ID 和未启用能力并退出 0 |
+| `dcde188` · [学习报告](#d01-report) · [协作指南](../AGENTS.md) | 同一 Dxx 可跨多次会话，逐步出文会重复修改章节和配图 | 新增三个中文 Skill 和日章、小节、系统复盘模板。在 Dxx 完成并写完日终复盘后才归档，产品 FR01 验收条件不变 |
 
 <details>
 <summary>版本核对与文档同步证据</summary>
@@ -494,15 +502,36 @@ SDK 默认重试可能让一次生成产生三次 HTTP 尝试，上层若只按�
 | 通过 · 真实文本与按名调用（开发者实测） | `go run ./cmd/repopilot doctor` | `text_available` 和 `named_tool_available` 均为 `true`，`model_id` 和 `tool_model_id` 均为 `MiniMax-M3.1-Flash`。当时仓库清单待接入，整体退出 `4` |
 | 通过 · 清单与 CLI 离线回归 | `GOPROXY=off make verify` · `go test -count=1 -cover ./...` · `go test -race -count=1 ./...` · `go vet ./...` · `go build ./...` | [清单测试](../internal/source/github/lock_test.go)覆盖重复键、额外 JSON、仓库名、SHA、范围继承、空数组和越权。语句覆盖率 source/github 100%，CLI 95.5%，core 100%，model 99.5%。单独检查 Makefile 的仓库名表达式接受 GitHub HTTPS 地址，拒绝其他主机和重复仓库 |
 | 通过 · 项目清单与本地模拟模型 | `go run ./cmd/repopilot doctor`，模型地址指向本机 HTTP 服务 | 退出 0，`status=ok`，两项能力为 true，工具执行未启用。报告中的两个 SHA 与本地 Eino 和 WeKnora 的 HEAD 一致。两次请求都未包含仓库名和 SHA。临时二进制另测四种错误清单，均退出 2、标准输出为空、未请求模型 |
-| 未测 · 接入清单后的真实联调 | [完整命令](../README.md) | 此次未请求真实模型。下次需同时看到两份锁定版本和真实模型的两项探测结果 |
+| 通过 · 接入清单后的真实联调（AI 复测） | `192b08d` · `go run ./cmd/repopilot doctor` | `status=ok`，退出 0。两份仓库名和完整 SHA 与清单逐项一致，两次模型 ID 均为 `MiniMax-M3.1-Flash`，`text_available` 和 `named_tool_available` 均为 true，`disabled_capabilities` 仅含 `tool_execution` |
+| 通过 · 收尾离线复测 | `GOPROXY=off make verify` · `GOPROXY=off go test -count=1 -run '^Test(FromResponseInvalidSecondCall\|FromToolCallsInvalid\|FromResponseConflictingFinishReason\|GenerateNamedTool)$' ./internal/model` | 第二项参数截断时，转换结果为消息零值，错误指向 `tool_calls[1]`。另验 13 种非法调用、结束原因冲突和本地 HTTP 请求往返。未重复请求真实服务 |
 
 <a name="d01-live-probes"></a>
 
-**真实联调的验收边界**　开发者在接入第二次请求后运行 `doctor` 并提供脱敏输出。按 [probeNamedTool](../cmd/repopilot/doctor.go) 的成功条件，第二次回复以 `tool_calls` 结束，至少包含一次调用，每项函数名均为 `list_tree`、ID 非空、参数能解码成 JSON 对象。报告未展示实参，无法据此确认 `path` 的值。程序没有执行工具或访问 GitHub。当时的 `adde540` 在两项通过后仍返回 `partial`，因为尚未接入清单。
+**两次真实联调的区别**　开发者在 `adde540` 实测两项模型探测通过，因清单尚未接入，整体仍为 `partial`，退出 4。AI 在 `192b08d` 复测时，当前终端未继承 Chat 变量，首次 `make doctor` 离线检查提示缺项。在隔离进程中加载本机配置，仅将三项 Chat 配置传给命令，离线检查通过后运行了一次完整 doctor。两份仓库版本与 [repos.lock](../repos.lock) 匹配，三项检查全部通过，退出 0。CLI 本身仍只读环境变量。
 
-**学习报告专项验证**　三项 `quick_validate.py`、`GOPROXY=off make verify` 和 `GOPROXY=off go test -count=1 ./...` 通过。隔离样例中，已完成日生成全书、篇、章目录及小节和独立复盘，两个原则均可追到正文，未完成日未建目录。已明确同一请求按日分别判断。样例使用表格，未实测生图和真实里程碑归档。本仓库 D01 仍在进行中，未生成正式报告。
+**验收边界**　按 [probeNamedTool](../cmd/repopilot/doctor.go) 的成功条件，第二次回复以 `tool_calls` 结束，至少包含一次调用，每项函数名均为 `list_tree`、ID 非空、参数能解码成 JSON 对象。报告未展示实参，无法据此确认 `path` 的值。程序没有执行工具或访问 GitHub，清单检查仅验证本地声明。
 
-**初学者图文规则 · 起点 `adde540`**　开发者希望先了解要讲什么，再开始写和画。三个入口与模板已共用[写作约定](../.agents/skills/stage-review/references/teaching.md)。复核了整章、独立文章和单图的说明顺序，以及版本有歧义时等答复的规则。三项 Skill 校验、相对链接、`GOPROXY=off make verify` 和示例相关的 `TestProbeNamedToolReply`、`TestDoctorTextAndNamedTool`、`TestDoctorNamedToolFailures` 本地测试通过。未在新会话实际出图或验证读者理解。
+**学习报告专项验证**　三项 `quick_validate.py`、`GOPROXY=off make verify` 和 `GOPROXY=off go test -count=1 ./...` 通过。隔离样例中，已完成日生成全书、篇、章目录及小节和独立复盘，两个原则均可追到正文，未完成日未建目录。已明确同一请求按日分别判断。样例使用表格，当时未实测生图和真实里程碑归档，D01 尚未收尾。
+
+**初学者图文规则 · 起点 `adde540`**　开发者希望先了解要讲什么，再开始写和画。三个入口与模板已共用[写作约定](../.agents/skills/stage-review/references/teaching.md)。复核了整章、独立文章和单图的说明顺序，以及版本有歧义时等答复的规则。三项 Skill 校验、相对链接、`GOPROXY=off make verify` 和示例相关的 `TestProbeNamedToolReply`、`TestDoctorTextAndNamedTool`、`TestDoctorNamedToolFailures` 本地测试通过。当时未在新会话实际出图或验证读者理解。
+
+**D01 正式归档 · 代码快照 `192b08d`**　[六节学习材料](architecture/v0.1/D01/README.md)和[独立复盘](architecture/v0.1/D01/review.md)已串起目录查询，核对 13 条原则、ADR-004 至 ADR-009、源码定位及导航。两张图均保留 SVG 和 PNG，已检查原尺寸和 760 像素宽的可读性。以临时 `go test -overlay` 让本地 HTTP 服务返回文中的双调用样例。两项均完整、第二项为 `{}` 时各退出 0，第二项截断与错名时各退出 3，错误分别指向参数格式和指定函数。样例测试未写入产品代码。四个包的非缓存测试、竞态检查、`go vet ./...`、`go build ./...` 与 `go mod verify` 通过。读者能否独立复现尚未验证。
+
+<a name="d01-skill-checks"></a>
+
+用旧稿走查时，[第五节](architecture/v0.1/D01/05-response.md)从开头的第二项编号切换到文末练习时缺少换例说明。当时的两幅图能解释探测停止点和整批拒绝，按[D01 校准](../.agents/skills/tech-figure/references/d01.md)还缺类型包含、编号往返和错名与截断的不同拒绝位置。该轮只审稿，未改文章或网页。换例和补图见[后续整章修订](#d01-report-revision)。
+
+用临时 `go test -overlay` 复核[列表转换](../internal/model/response_test.go#L207)。原样例保留 `"007"`，传给 [fromResponse](../internal/model/response.go#L19) 则先因缺模型标识失败。补齐标识后，字符串 `"007"` 和 `"7"` 均原样保留，数字 `7` 被拒，内层返回 nil 切片，外层返回消息零值。另用本地 HTTP 服务等待取消，[Generate](../internal/model/generate.go#L24) 在上游 2 秒期限到达后返回超时，服务端观察到取消。临时测试和样图均未写入仓库。
+
+<a name="d01-report-revision"></a>
+
+**D01 图文报告修订 · 写作规则 `5a91591`，产品代码 `192b08d`**　旧稿只画出了两次探测和整批校验，读者需要翻源码才能串起请求的组装、响应的转换与两处拒绝。按新版 stage-review、tech-article 和 tech-figure 原位修订[导读和六节](architecture/v0.1/D01/README.md#sections)，[单页报告](architecture/v0.1/D01/review.md)内嵌七张图。复用两张，新增项目架构、请求组装、消息结构、编号往返和两种拒绝位置，均保留 SVG 与 PNG。小节在相关判断旁给出折叠答案，不在末尾要求读者结合代码验证。
+
+用临时 Go 测试和本地 HTTP 服务复测[双调用对照](architecture/v0.1/D01/review.md#failures)。问候与点名请求各一次。第二项 `call_008` 的正常值为 `list_tree` 与 `{"path":"schema"}`，整次退出 0。各自从正常输入出发，单独截断参数、改名为 `read_file`、换成空对象，依次退出 3、3、0。前两组都没有成功输出，分别止于列表转换与按名检查。[短编号往返](architecture/v0.1/D01/01-messages.md#roundtrip)单独列明缺少模型标识的局部输入，补齐标识后再区分字符串 `"7"` 和数字 `7`。没有把局部转换当作完整请求。
+
+核对了 10 份 Markdown 的导航、锚点、固定版本源码位置、9 个 JSON 示例、13 条原则和 ADR-004 至 ADR-009。七张图均检查原尺寸和正文显示。将导读、六节和独立报告离线渲染，在 760 与 350 像素正文宽度下检查图片加载与折叠答案，窄屏可从报告的图前链接打开原图。
+
+本轮离线 `make verify`、四个包的非缓存测试和竞态测试、`go vet ./...` 均通过。沿用当日真实联调记录，未重发模型请求。读者独立掌握程度未测，博客网页与产品验收不变。
 
 <a name="d01-fixes"></a>
 
@@ -520,24 +549,73 @@ SDK 默认重试可能让一次生成产生三次 HTTP 尝试，上层若只按�
 | 响应含数字 ID 或数字函数名，本应拒绝的两个用例首次测试失败 | SDK 将数字转成字符串后 `Field.Valid()` 仍为真，仅看解码后的值会接受协议类型错误 | `isJSONString` 额外核对字段的原始 JSON 是否为字符串 | 数字 `7` 和 `42` 被拒绝，合法字符串 ID `"007"` 往返不变，未把前导零丢掉 |
 | D01 更新 WeKnora 时，GitHub 匿名提交 API 首次返回 403 | 响应头显示剩余额度为 0，无法据此判定新 SHA 无效 | 等额度重置后重试 `GET /repos/Tencent/WeKnora/commits/{sha}` | 返回 200，完整提交 SHA 和根目录树 SHA 均与本地一致，确认可继续使用新锁定版本 |
 
+<a name="d01-learning"></a>
+
 ### 学习与自测
 
-开发者已在本机运行 doctor 并提供两项真实探测通过的结果，已说明 `ToolCalls` 保存调用列表，每条工具结果只关联一个 `ToolCallID`。待独立画出普通文本和指定工具两条请求与响应，标出协议转换点、未知用量处理及失败输入。单次请求隔离、协议映射和实参校验边界仍待独立讲解。
+#### 查询仓库根目录时，模型和 Go 程序如何协作？
+
+**正确答案**
+
+1. Go 程序把本轮问题和需要的历史消息传给 `Model.Generate`。[适配器](../internal/model/request.go)按顺序转换 `messages`，用 `tools` 声明函数名、描述和参数 Schema，用 `tool_choice` 指定选择策略，随后由 SDK 发送 HTTP 请求。
+2. 要求调用 `list_tree` 时，传入 `WithToolChoice(ToolChoiceForced, "list_tree")`。[适配器](../internal/model/tool_choice.go)将其编码为 `"tool_choice":{"type":"function","function":{"name":"list_tree"}}`。
+3. 模型在助手消息的 `tool_calls` 中返回调用请求。每项包含调用 ID、函数名和参数。应用程序负责校验并执行获准的调用，每条工具结果用 `tool_call_id` 关联对应请求。当前 [D01 doctor](../cmd/repopilot/doctor.go) 只校验请求，尚未执行工具或回填结果。
+
+**注意事项**
+
+- **强制调用与按名指定。** RepoPilot 在强制模式下，只有显式指定一个名称才发送函数对象。未指定名称或指定多个候选时发送 `"required"`。只有一个候选时，两种策略可能得到相同结果，需[检查实际请求体](#d01-p07)。
+- **上下文由调用方提供。** 复用客户端不会自动带上上轮对话。doctor 的问候和目录查询各自只传一条消息。`stop` 加非空正文且无工具调用可以通过文本探测，在按名探测中会因缺少调用而失败。
+- **调用列表与单次实参。** `tool_calls` 是列表，单次调用的 `function.arguments` 是包含 JSON 的字符串。外层响应能解码，内层仍可能截断。即使 `{}` 通过对象格式检查，执行 `list_tree` 前仍要校验必填的 `path` 和读取权限。见[响应转换](../internal/model/response.go)。
+
+<a name="d01-required"></a>
+
+#### 用户要列出根目录，模型选择了其他工具，是否违反 `tool_choice="required"`？
+
+**正确答案**　假设本轮实际发送的 [tools](../internal/model/tool.go) 只有 `list_tree` 和 `read_file`。`"required"` 要求至少提出一次调用，且每次调用都必须指向允许的工具。仅就工具选择而言，返回 `read_file` 符合要求，但读取一个文件不足以证明已列出目录。若返回未声明的函数，即使 JSON 格式正确，也超出了本轮候选范围，应用应拒绝执行。
+
+**注意事项**　按本轮候选精确核对每个函数名，不能只检查 `len(tool_calls) > 0` 或本地是否注册过该工具。若必须选择 `list_tree`，应显式点名并[检查返回名称](../cmd/repopilot/doctor.go)。只凭一次工具选择无法确定任务偏差的原因，还需核对提示、工具描述和上下文。
+
+<a name="d01-probe-boundary"></a>
+
+#### 两次探测都收到“好的，我来帮你查询。”，为什么只有一次通过？
+
+**正确答案**　假设模型 ID 和候选编号等字段有效，助手返回非空正文、`finish_reason=stop` 和空的 `tool_calls`。[适配器](../internal/model/response.go) 能把它转换成一条完整的文本消息。[doctor](../cmd/repopilot/doctor.go) 的两个探测都检查调用列表，但通过条件不同。
+
+| 探测 | 调用列表的要求 | 这条回复的结果 |
+| --- | --- | --- |
+| `probeText` | 必须为空。有正文又有调用同样失败 | 通过。探测只验证能否正常生成纯文本，不给问候语的相关性打分 |
+| `probeNamedTool` | 至少一项，每项都须点名 `list_tree` 并通过 ID 和参数格式检查 | 失败。列表为空时直接返回“未收到助手的工具调用”，CLI 退出 3 |
+
+**注意事项**　正文表达的意图不能替代结构化调用。若把结束原因改成 `tool_calls` 却仍返回空列表，响应自身矛盾，适配器就会返回错误。可对照[适配器反例](../internal/model/response_test.go)与[两次探测的测试](../cmd/repopilot/doctor_test.go)定位判断发生在哪一层。
+
+<a name="d01-batch"></a>
+
+#### HTTP 200 且第一项有效，第二项的参数截断，能否交出第一项？
+
+**正确答案**　拒绝这条助手消息中的整批调用。外层 JSON 中的 `"arguments":"{"` 是合法字符串，解开后只有一个左花括号，无法构成 JSON 对象。[fromToolCalls](../internal/model/response.go#L106) 在第二项返回 `nil` 和带 `tool_calls[1]` 的错误。[fromResponse](../internal/model/response.go#L38) 返回 `core.Message{}` 和原错误，既不交出首项，也不把调用前的说明当作最终答复。
+
+**注意事项**　判断依据是能否完整交付这一轮。漏掉第二项可能使查证不全，保留原调用却只回填第一项又会缺少对应结果。RepoPilot 选择先校验、后交付，发生错误时尚无工具执行或事务回滚。OpenAI 协议没有要求应用采用这套整批失败策略。用[第二项失败测试](../internal/model/response_test.go#L194)核对错误类别、下标与消息零值，用[非法调用测试](../internal/model/response_test.go#L249)核对参数脱敏。
+
+**自测题**
 
 1. HTTP 200 且外层响应能解码，为什么 `function.arguments` 仍可能无效？
 2. 为什么 doctor 的第二次请求只传 `tool_choice=required` 无法验证按名称选择函数？
 
 <a name="d01-review"></a>
 
-### 经验与复盘
+### 经验与日终复盘
+
+**目标与结果**　FR01 在 D01 的 25 项清单已完成。由 `3a83d71` 的工程基线推进到 `192b08d` 的完整 doctor。早期 `partial` 表示当时尚缺验收项。接入清单后[真实联调](#d01-live-probes)退出 0，证明本地声明通过检查，一份真实配置能完成两种探测。报告明确列出未启用的工具执行，无法凭它判断根目录有哪些文件。
+
+**最值得保留的验收方法**　只有一个工具时，即使错发 `"required"` 也可能收到同名调用。将断言移到 HTTP 接收端后，临时去掉点名参数就能让测试失败。反向转换时也要检查实际边界，SDK 读出的字符串可能来自数字，完整的外层 JSON 也可能藏着截断的参数。按[错误下标和零值](#d01-batch)验收，才能发现只报错却仍交出部分调用的实现。详见[故障与复测](#d01-fixes)。
 
 **从失败用例检查变更是否完整**　增加禁止调用策略时，Go 常量已定义，解析器仍把它当作未知值。补上解析分支和名单替换后，强制切到禁止不再保留旧名称，SDK 也能在保留声明时发送 `"none"`。以后增加策略，沿“常量定义 → 选项解析 → 请求 JSON”逐层检查，至少准备一个合法请求和一个策略切换反例。
 
 **怎样判断现在要不要加抽象（回看）**　多候选有能复现的信息丢失，单名选项会改变请求含义，值得立刻改。多厂商目前只有两组配置，隔离测试通过，尚无证据说明共享客户端该拆在哪里。下一次遇到“以后可能需要”时，先写出当前接口表达不了的输入，再估算晚做会改动哪些调用方。若差异仍可限制在适配器内，就保留回归样例，等真实差异出现再选方案。
 
-**协作观察**　开发者选择角色常量、消息结构和函数式选项，新增禁止模式并指出多候选需求。AI 按委托实现类型、策略映射和测试。总耗时、人工核对与返工耗时、完整口述和独立复现情况未知，未评分。
+**下次怎样验证**　此前错误清单仍触发模型请求，把检查提前到 CLI 首次发请求前后，四个反例的请求数都降为零。D02 把同一方法用于工具入口。先用本地替身确认缺字段、额外字段和越界路径都无法触发 GitHub 请求，再用获准的根目录查询核对锁定版本与结果。
 
-**日终待核对**　接入仓库清单后，能否从完整报告区分仓库版本、模型能力和未执行的工具？完成验收和本人讲解后，再根据结果归纳保留的做法、需要改进的环节和带到 D02 的检查项。
+**协作回顾**　计划 5 小时，实际投入、人工核对及返工耗时未知。开发者参与选型、增加禁止模式、核对候选名单并实测两项模型能力。AI 按委托实现、补反例、复测并整理文档。独立讲解见任务清单，独立复写整条链路尚未验证。下次先约定一个能区分错误实现的断言。
 
 <a name="d00"></a>
 

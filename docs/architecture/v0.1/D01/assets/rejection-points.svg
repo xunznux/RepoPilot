@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 1000" role="img" aria-labelledby="title desc">
+<title id="title">同样退出 3，谁先拒绝第二项？</title>
+<desc id="desc">D01 · 192b08d。均相对同一个双调用基准只改变第二项的一个字段。参数截断时适配器先失败，函数错名时上层先收到完整回复再拒绝。两条错误都经 probeChat 返回 run。</desc>
+<defs>
+<style>text{font-family:"PingFang SC","Noto Sans CJK SC",sans-serif}</style>
+<marker id="tip" orient="auto" markerUnits="userSpaceOnUse" markerWidth="17" markerHeight="18" refX="15" refY="9"><path d="M0 1 16 9 0 17Z" fill="#245ca7"/></marker>
+<marker id="bad" orient="auto" markerUnits="userSpaceOnUse" markerWidth="17" markerHeight="18" refX="15" refY="9"><path d="M0 1 16 9 0 17Z" fill="#98410f"/></marker>
+</defs>
+<rect x="0" y="0" width="1280" height="1000" rx="0" fill="#fdfbf6" stroke="none" stroke-width="2"/>
+<text x="46" y="65" font-size="40" font-weight="600" fill="#173653" text-anchor="start">同样退出 3，谁先拒绝第二项？</text>
+<text x="1234" y="60" font-size="23" font-weight="400" fill="#485f76" text-anchor="end">D01   /   按名探测   ·   本地模拟</text>
+<path fill="none" d="M44 94H1236" stroke="#bdcfe2" stroke-width="2"/>
+<rect x="44" y="126" width="1192" height="120" rx="13" fill="#173653" stroke="none" stroke-width="2"/>
+<text x="640" y="174" font-size="28" font-weight="600" fill="#fff" text-anchor="middle">共同起点　·　两项都请求 list_tree，第一项查根目录，第二项查 schema</text>
+<text x="640" y="219" font-size="24" font-weight="400" fill="#fff" text-anchor="middle">基准通过。下面两次都从基准重新开始，只改 call_008 的一个字段。</text>
+<text x="333" y="303" font-size="28" font-weight="600" fill="#174f99" text-anchor="middle">A　只截断参数</text>
+<rect x="46" y="327" width="574" height="106" rx="13" fill="#fbe6cd" stroke="none" stroke-width="2"/>
+<text x="333" y="370" font-size="27" font-weight="600" fill="#98410f" text-anchor="middle">fromToolCalls 拒绝第二项</text>
+<text x="333" y="410" font-size="24" font-weight="400" fill="#173653" text-anchor="middle">返回 nil 切片和带下标的错误</text>
+<path fill="none" d="M333 436V481" stroke="#98410f" stroke-width="3.5" marker-end="url(#bad)"/>
+<rect x="46" y="484" width="574" height="109" rx="12" fill="#fff" stroke="#bdcfe2" stroke-width="2"/>
+<text x="333" y="528" font-size="26" font-weight="600" fill="#173653" text-anchor="middle">fromResponse 返回消息零值和错误</text>
+<text x="333" y="569" font-size="24" font-weight="400" fill="#173653" text-anchor="middle">Generate 把同一个错误交回探测函数</text>
+<path fill="none" d="M333 595V644" stroke="#98410f" stroke-width="3.5" marker-end="url(#bad)"/>
+<rect x="46" y="646" width="574" height="111" rx="13" fill="#e9eff8" stroke="none" stroke-width="2"/>
+<text x="333" y="691" font-size="27" font-weight="600" fill="#173653" text-anchor="middle">probeNamedTool 收到错误</text>
+<text x="333" y="732" font-size="24" font-weight="400" fill="#173653" text-anchor="middle">直接返回，未进入名称检查</text>
+<path fill="none" d="M333 760V807" stroke="#98410f" stroke-width="3.5" marker-end="url(#bad)"/>
+<text x="947" y="303" font-size="28" font-weight="600" fill="#174f99" text-anchor="middle">B　只把函数名改为 read_file</text>
+<rect x="660" y="327" width="574" height="106" rx="13" fill="#e9eff8" stroke="none" stroke-width="2"/>
+<text x="947" y="370" font-size="27" font-weight="600" fill="#174f99" text-anchor="middle">fromToolCalls 接受两项</text>
+<text x="947" y="410" font-size="24" font-weight="400" fill="#173653" text-anchor="middle">名称非空，参数仍是完整对象</text>
+<path fill="none" d="M947 436V481" stroke="#245ca7" stroke-width="3.5" marker-end="url(#tip)"/>
+<rect x="660" y="484" width="574" height="109" rx="12" fill="#fff" stroke="#bdcfe2" stroke-width="2"/>
+<text x="947" y="528" font-size="26" font-weight="600" fill="#173653" text-anchor="middle">fromResponse 返回完整助手消息</text>
+<text x="947" y="569" font-size="24" font-weight="400" fill="#173653" text-anchor="middle">Generate 把两项交回探测函数</text>
+<path fill="none" d="M947 595V644" stroke="#245ca7" stroke-width="3.5" marker-end="url(#tip)"/>
+<rect x="660" y="646" width="574" height="111" rx="13" fill="#fbe6cd" stroke="none" stroke-width="2"/>
+<text x="947" y="691" font-size="27" font-weight="600" fill="#98410f" text-anchor="middle">probeNamedTool 核对每一项</text>
+<text x="947" y="732" font-size="24" font-weight="400" fill="#173653" text-anchor="middle">第二个名称与 list_tree 不符，拒绝</text>
+<path fill="none" d="M947 760V807" stroke="#98410f" stroke-width="3.5" marker-end="url(#bad)"/>
+<rect x="44" y="810" width="1192" height="101" rx="13" fill="#f9e9db" stroke="none" stroke-width="2"/>
+<text x="640" y="850" font-size="28" font-weight="600" fill="#98410f" text-anchor="middle">两条错误都经 probeChat 返回 run，标准输出为空</text>
+<text x="640" y="890" font-size="25" font-weight="400" fill="#173653" text-anchor="middle">标准错误均指向 tool_calls[1]，分别提示参数格式有误和未调用指定函数。</text>
+<text x="640" y="963" font-size="25" font-weight="400" fill="#485f76" text-anchor="middle">按从上到下的处理顺序读。两次都未执行工具。</text>
+</svg>

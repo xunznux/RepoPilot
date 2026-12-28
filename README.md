@@ -2,7 +2,9 @@
 
 开源工程实践助手，面向希望核实依赖行为的 Go 开发者。比如两个参数都是 string，即使传反也能编译。RepoPilot 的目标是从固定版本的定义、调用点和测试核对实参含义，给出可回读的依据，缺少上下文时指出未知项。
 
-**D01 开发中。** `doctor` 已接入仓库清单、普通文本和按名调用 `list_tree` 三项检查。完整命令已通过本地 HTTP 模拟。开发者此前用真实模型通过了两项模型探测，接入清单后的真实复测待做。详见[开发记录](docs/PROGRESS.md)。
+**D01 已完成。** `doctor` 已通过本地仓库清单检查，真实模型也通过了普通文本和按名调用 `list_tree` 两项探测。第二份配置只用本地 HTTP 模拟验证。程序尚未执行工具。详见[验收记录](docs/PROGRESS.md#d01-live-probes)。
+
+[工程学习笔记](docs/architecture/README.md) · [D01 从查询根目录读懂工具调用](docs/architecture/v0.1/D01/README.md) · [本章复盘与闭卷练习](docs/architecture/v0.1/D01/review.md)
 
 ## 在仓库根目录复现
 
