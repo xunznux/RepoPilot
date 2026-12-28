@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 800" role="img" aria-labelledby="title desc">
+  <title id="title">doctor 的两次独立探测</title>
+  <desc id="desc">192b08d 的成功路径。Go 程序先检查本地配置与清单，向模型发送问候，收到文本并验收后再点名 list_tree。模型返回调用请求，程序校验后报告通过。任一失败即停止，不执行工具。</desc>
+  <defs>
+    <style>
+      text { font-family: "PingFang SC","Noto Sans CJK SC",sans-serif; font-size: 26px; fill: #173653 }
+      .heading { font-weight: 600; font-size: 40px }
+      .small { font-size: 22px; fill: #49617b }
+      .bold { font-weight: 600 }
+      .blue { fill: #144c99 }
+      .green { fill: #0b654e }
+      .line { stroke: #245ca7; stroke-width: 4; marker-end: url(#tip) }
+      .reply { stroke-dasharray: 11 7 }
+      .guide { stroke: #b7c7db; stroke-width: 2 }
+    </style>
+    <marker id="tip" orient="auto" markerUnits="userSpaceOnUse" markerWidth="18" markerHeight="20" refX="16" refY="10">
+      <path d="M0 1 17 10 0 19Z" fill="#245ca7"/>
+    </marker>
+  </defs>
+  <rect width="1280" height="800" fill="#fdfbf6"/>
+  <text x="48" y="66" class="heading">两次探测，模型分别交回什么？</text>
+  <text x="1232" y="61" text-anchor="end" class="small">D01   /   doctor   ·   成功路径</text>
+  <path d="M48 92H1232" stroke="#d6dedf" stroke-width="2"/>
+  <g text-anchor="middle">
+    <rect x="60" y="118" width="302" height="58" rx="12" fill="#173653"/>
+    <rect x="918" y="118" width="302" height="58" rx="12" fill="#173653"/>
+    <text x="211" y="156" class="bold" style="fill:white">Go 程序</text>
+    <text x="1069" y="156" class="bold" style="fill:white">模型服务</text>
+    <text x="640" y="155" class="small">沿时间向下读   ·   实线发出，虚线返回</text>
+    <path class="guide" d="M211 176V685 M1069 176V644"/>
+    <rect x="48" y="197" width="423" height="50" fill="#e9eff8" rx="10"/>
+    <text class="bold" x="259" y="231">先检查本地配置和仓库清单</text>
+    <text class="blue bold" x="640" y="278">01　请简短问好。省略工具字段</text>
+    <path class="line" d="M211 296H1068"/>
+    <text x="640" y="352">助手正文　·　stop　·　没有调用</text>
+    <path class="line reply" d="M1069 370H212"/>
+    <rect x="48" y="393" width="423" height="50" fill="#def2e9" rx="10"/>
+    <text class="green bold" x="259" y="427">文本通过，另起一条用户消息</text>
+    <text class="blue bold" x="640" y="481">02　查询根目录，声明并点名 list_tree</text>
+    <path class="line" d="M211 499H1068"/>
+    <text x="640" y="555">tool_calls　·　调用 ID、函数名和参数</text>
+    <path class="line reply" d="M1069 573H212"/>
+    <rect x="48" y="598" width="423" height="50" fill="#e9eff8" rx="10"/>
+    <text class="bold" x="259" y="632">核对结束原因和每一项调用</text>
+  </g>
+  <rect x="48" y="679" width="1184" height="82" rx="14" fill="#e0f2eb"/>
+  <text x="84" y="730" class="green bold">检查通过　·　输出脱敏报告</text>
+  <path d="M510 699V741" stroke="#9dcab7" stroke-width="2"/>
+  <text x="552" y="730" class="green">到此停止。程序尚未执行工具，也没有目录清单。</text>
+</svg>

@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 1020" role="img" aria-labelledby="title desc">
+<title id="title">同名的两次调用，结果归给谁？</title>
+<desc id="desc">D01 · 192b08d。适配器从响应构建 core.Message，探测函数读取。用嵌套表示字段包含。工具结果是独立的历史示例，关联线表示相同的 ID，未执行工具。</desc>
+<defs>
+<style>text{font-family:"PingFang SC","Noto Sans CJK SC",sans-serif}</style>
+<marker id="tip" orient="auto" markerUnits="userSpaceOnUse" markerWidth="17" markerHeight="18" refX="15" refY="9"><path d="M0 1 16 9 0 17Z" fill="#245ca7"/></marker>
+<marker id="bad" orient="auto" markerUnits="userSpaceOnUse" markerWidth="17" markerHeight="18" refX="15" refY="9"><path d="M0 1 16 9 0 17Z" fill="#98410f"/></marker>
+</defs>
+<rect x="0" y="0" width="1280" height="1020" rx="0" fill="#fdfbf6" stroke="none" stroke-width="2"/>
+<text x="46" y="65" font-size="40" font-weight="600" fill="#173653" text-anchor="start">同名的两次调用，结果归给谁？</text>
+<text x="1234" y="60" font-size="23" font-weight="400" fill="#485f76" text-anchor="end">D01   /   消息结构   ·   构造示例</text>
+<path fill="none" d="M44 94H1236" stroke="#bdcfe2" stroke-width="2"/>
+<text x="46" y="144" font-size="24" font-weight="400" fill="#173653" text-anchor="start">fromResponse 创建助手消息，probeNamedTool 读取它。框内是字段，连线只表示编号相同。</text>
+<rect x="44" y="178" width="1192" height="601" rx="13" fill="#e9eff8" stroke="none" stroke-width="2"/>
+<text x="74" y="223" font-size="32" font-weight="600" fill="#173653" text-anchor="start">core.Message</text>
+<text x="374" y="222" font-size="27" font-weight="600" fill="#174f99" text-anchor="start">Role = assistant</text>
+<text x="767" y="222" font-size="26" font-weight="400" fill="#173653" text-anchor="start">Content 可与调用同时出现</text>
+<rect x="72" y="252" width="710" height="493" rx="12" fill="#fff" stroke="#bdcfe2" stroke-width="2"/>
+<text x="98" y="299" font-size="29" font-weight="600" fill="#173653" text-anchor="start">ToolCalls   []ToolCall</text>
+<text x="456" y="298" font-size="25" font-weight="400" fill="#485f76" text-anchor="start">一次可提出多项调用</text>
+<rect x="98" y="324" width="656" height="184" rx="10" fill="#f2f6fb" stroke="none" stroke-width="2"/>
+<text x="119" y="365" font-size="27" font-weight="600" fill="#173653" text-anchor="start">[0]   ToolCall</text>
+<text x="398" y="365" font-size="28" font-weight="600" fill="#174f99" text-anchor="start">ID = "call_007"</text>
+<text x="119" y="409" font-size="26" font-weight="600" fill="#173653" text-anchor="start">Function   FunctionCall</text>
+<text x="151" y="447" font-size="25" font-weight="400" fill="#173653" text-anchor="start">Name = "list_tree"</text>
+<text x="151" y="483" font-size="25" font-weight="400" fill="#173653" text-anchor="start">Arguments   里的 path = "."</text>
+<rect x="98" y="534" width="656" height="184" rx="10" fill="#def2e9" stroke="none" stroke-width="2"/>
+<text x="119" y="575" font-size="27" font-weight="600" fill="#173653" text-anchor="start">[1]   ToolCall</text>
+<text x="398" y="575" font-size="28" font-weight="600" fill="#09634d" text-anchor="start">ID = "call_008"</text>
+<text x="119" y="619" font-size="26" font-weight="600" fill="#173653" text-anchor="start">Function   FunctionCall</text>
+<text x="151" y="657" font-size="25" font-weight="400" fill="#173653" text-anchor="start">Name = "list_tree"</text>
+<text x="151" y="693" font-size="25" font-weight="400" fill="#173653" text-anchor="start">Arguments   里的 path = "schema"</text>
+<rect x="808" y="252" width="400" height="493" rx="12" fill="#fff" stroke="#bdcfe2" stroke-width="2"/>
+<text x="833" y="299" font-size="29" font-weight="600" fill="#173653" text-anchor="start">ResponseMeta</text>
+<text x="1112" y="299" font-size="24" font-weight="400" fill="#485f76" text-anchor="start">可选</text>
+<text x="833" y="369" font-size="26" font-weight="600" fill="#174f99" text-anchor="start">ModelID</text>
+<text x="833" y="405" font-size="25" font-weight="400" fill="#173653" text-anchor="start">模型服务报告的标识</text>
+<text x="833" y="466" font-size="26" font-weight="600" fill="#174f99" text-anchor="start">FinishReason</text>
+<text x="833" y="503" font-size="25" font-weight="400" fill="#173653" text-anchor="start">此处为 tool_calls</text>
+<text x="833" y="565" font-size="26" font-weight="600" fill="#174f99" text-anchor="start">Usage   *TokenUsage</text>
+<text x="833" y="602" font-size="25" font-weight="400" fill="#173653" text-anchor="start">可选，缺失表示未知</text>
+<path fill="none" d="M833 651H1181" stroke="#bdcfe2" stroke-width="2"/>
+<text x="833" y="700" font-size="25" font-weight="600" fill="#173653" text-anchor="start">重发历史时省略整组信息</text>
+<path fill="none" d="M682 567H717V810" stroke="#09634d" stroke-width="3.5"/>
+<rect x="44" y="830" width="1192" height="150" rx="14" fill="#fff" stroke="#bdcfe2" stroke-width="2"/>
+<path fill="none" d="M717 810V886H686" stroke="#09634d" stroke-width="3.5"/>
+<rect x="676" y="561" width="12" height="12" rx="6" fill="#09634d" stroke="none" stroke-width="2"/>
+<rect x="680" y="880" width="12" height="12" rx="6" fill="#09634d" stroke="none" stroke-width="2"/>
+<text x="740" y="814" font-size="24" font-weight="600" fill="#09634d" text-anchor="start">按 ID 关联</text>
+<text x="72" y="889" font-size="27" font-weight="600" fill="#173653" text-anchor="start">另一条 core.Message</text>
+<text x="382" y="892" font-size="26" font-weight="600" fill="#09634d" text-anchor="start">ToolCallID = "call_008"</text>
+<text x="786" y="889" font-size="26" font-weight="600" fill="#173653" text-anchor="start">Role = tool</text>
+<text x="72" y="945" font-size="24" font-weight="400" fill="#485f76" text-anchor="start">一条结果只引用一次调用，Content 保存结果。此处仅示意历史格式，doctor 没有生成结果。</text>
+</svg>

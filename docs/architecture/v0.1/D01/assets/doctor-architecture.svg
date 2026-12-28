@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 1210" role="img" aria-labelledby="title desc">
+<title id="title">从 doctor 到模型，谁调用谁？</title>
+<desc id="desc">D01 · 192b08d。实线是调用，虚线是成功返回。run 完成本地检查后调用 probeChat，两项探测依序使用同一模型接口。Generate 依次调用组装、发送、转换三个方法。任一失败回到上层，停止后续步骤。</desc>
+<defs>
+<style>text{font-family:"PingFang SC","Noto Sans CJK SC",sans-serif}</style>
+<marker id="tip" orient="auto" markerUnits="userSpaceOnUse" markerWidth="17" markerHeight="18" refX="15" refY="9"><path d="M0 1 16 9 0 17Z" fill="#245ca7"/></marker>
+<marker id="bad" orient="auto" markerUnits="userSpaceOnUse" markerWidth="17" markerHeight="18" refX="15" refY="9"><path d="M0 1 16 9 0 17Z" fill="#98410f"/></marker>
+</defs>
+<rect x="0" y="0" width="1280" height="1210" rx="0" fill="#fdfbf6" stroke="none" stroke-width="2"/>
+<text x="46" y="65" font-size="40" font-weight="600" fill="#173653" text-anchor="start">从 doctor 到模型，谁调用谁？</text>
+<text x="1234" y="60" font-size="23" font-weight="400" fill="#485f76" text-anchor="end">D01   /   项目架构   ·   已接入</text>
+<path fill="none" d="M44 94H1236" stroke="#bdcfe2" stroke-width="2"/>
+<path fill="none" d="M48 133H120" stroke="#245ca7" stroke-width="3.5" marker-end="url(#tip)"/>
+<text x="136" y="141" font-size="24" font-weight="400" fill="#173653" text-anchor="start">调用</text>
+<path fill="none" d="M295 133H223" stroke="#245ca7" stroke-width="3.5" stroke-dasharray="10 7" marker-end="url(#tip)"/>
+<text x="312" y="141" font-size="24" font-weight="400" fill="#173653" text-anchor="start">成功返回</text>
+<text x="546" y="141" font-size="25" font-weight="400" fill="#485f76" text-anchor="start">同一层按序号执行，任一步失败就把错误交还上层</text>
+<rect x="44" y="171" width="1192" height="123" rx="13" fill="#173653" stroke="none" stroke-width="2"/>
+<text x="72" y="214" font-size="24" font-weight="600" fill="#fff" text-anchor="start">cmd/repopilot</text>
+<text x="72" y="263" font-size="32" font-weight="600" fill="#fff" text-anchor="start">main 调用 run</text>
+<text x="407" y="214" font-size="26" font-weight="600" fill="#fff" text-anchor="start">① 读取环境配置，调用 NewChatModel 创建客户端</text>
+<text x="407" y="262" font-size="26" font-weight="600" fill="#fff" text-anchor="start">② github.LoadLock 校验 repos.lock，保留两份版本</text>
+<path fill="none" d="M293 294V362" stroke="#245ca7" stroke-width="3.5" marker-end="url(#tip)"/>
+<text x="319" y="337" font-size="24" font-weight="600" fill="#174f99" text-anchor="start">③ 检查通过才探测</text>
+<path fill="none" d="M955 362V294" stroke="#245ca7" stroke-width="3.5" stroke-dasharray="10 7" marker-end="url(#tip)"/>
+<text x="704" y="337" font-size="24" font-weight="600" fill="#174f99" text-anchor="start">返回 doctorReport</text>
+<rect x="44" y="363" width="1192" height="68" rx="13" fill="#e9eff8" stroke="none" stroke-width="2"/>
+<text x="640" y="407" font-size="29" font-weight="600" fill="#173653" text-anchor="middle">probeChat　·　同一客户端，两份独立的消息历史</text>
+<path fill="none" d="M202 431V493" stroke="#245ca7" stroke-width="3.5" marker-end="url(#tip)"/>
+<path fill="none" d="M456 493V431" stroke="#245ca7" stroke-width="3.5" stroke-dasharray="10 7" marker-end="url(#tip)"/>
+<text x="329" y="469" font-size="23" font-weight="400" fill="#174f99" text-anchor="middle">返回模型 ID</text>
+<path fill="none" d="M824 431V493" stroke="#245ca7" stroke-width="3.5" marker-end="url(#tip)"/>
+<path fill="none" d="M1078 493V431" stroke="#245ca7" stroke-width="3.5" stroke-dasharray="10 7" marker-end="url(#tip)"/>
+<text x="951" y="469" font-size="23" font-weight="400" fill="#174f99" text-anchor="middle">返回模型 ID</text>
+<rect x="44" y="494" width="570" height="102" rx="12" fill="#fff" stroke="#bdcfe2" stroke-width="2"/>
+<rect x="666" y="494" width="570" height="102" rx="12" fill="#fff" stroke="#bdcfe2" stroke-width="2"/>
+<text x="329" y="535" font-size="29" font-weight="600" fill="#173653" text-anchor="middle">①  probeText</text>
+<text x="329" y="575" font-size="25" font-weight="400" fill="#173653" text-anchor="middle">问候正常结束，且没有工具调用</text>
+<text x="951" y="535" font-size="29" font-weight="600" fill="#173653" text-anchor="middle">②  probeNamedTool</text>
+<text x="951" y="575" font-size="25" font-weight="400" fill="#173653" text-anchor="middle">① 通过后才点名并逐项检查 list_tree</text>
+<path fill="none" d="M172 597V689" stroke="#245ca7" stroke-width="3.5" marker-end="url(#tip)"/>
+<path fill="none" d="M486 689V597" stroke="#245ca7" stroke-width="3.5" stroke-dasharray="10 7" marker-end="url(#tip)"/>
+<text x="329" y="634" font-size="24" font-weight="600" fill="#174f99" text-anchor="middle">传入一条用户消息</text>
+<text x="329" y="670" font-size="24" font-weight="400" fill="#174f99" text-anchor="middle">返回 core.Message</text>
+<path fill="none" d="M794 597V689" stroke="#245ca7" stroke-width="3.5" marker-end="url(#tip)"/>
+<path fill="none" d="M1108 689V597" stroke="#245ca7" stroke-width="3.5" stroke-dasharray="10 7" marker-end="url(#tip)"/>
+<text x="951" y="634" font-size="24" font-weight="600" fill="#174f99" text-anchor="middle">传入用户消息和工具选项</text>
+<text x="951" y="670" font-size="24" font-weight="400" fill="#174f99" text-anchor="middle">返回 core.Message</text>
+<rect x="44" y="690" width="1192" height="112" rx="13" fill="#184a80" stroke="none" stroke-width="2"/>
+<text x="640" y="736" font-size="32" font-weight="600" fill="#fff" text-anchor="middle">core.Model.Generate   由   (*chatModel).Generate   实现</text>
+<text x="640" y="775" font-size="25" font-weight="400" fill="#fff" text-anchor="middle">internal/model 负责这一次非流式请求</text>
+<path fill="none" d="M122 802V885" stroke="#245ca7" stroke-width="3.5" marker-end="url(#tip)"/>
+<path fill="none" d="M346 885V802" stroke="#245ca7" stroke-width="3.5" stroke-dasharray="10 7" marker-end="url(#tip)"/>
+<text x="234" y="852" font-size="24" font-weight="400" fill="#174f99" text-anchor="middle">SDK 请求对象</text>
+<rect x="44" y="886" width="380" height="110" rx="13" fill="#e9eff8" stroke="none" stroke-width="2"/>
+<text x="234" y="930" font-size="27" font-weight="600" fill="#173653" text-anchor="middle">①  buildRequest</text>
+<text x="234" y="972" font-size="25" font-weight="400" fill="#173653" text-anchor="middle">组装模型请求</text>
+<path fill="none" d="M528 802V885" stroke="#245ca7" stroke-width="3.5" marker-end="url(#tip)"/>
+<path fill="none" d="M752 885V802" stroke="#245ca7" stroke-width="3.5" stroke-dasharray="10 7" marker-end="url(#tip)"/>
+<text x="640" y="852" font-size="24" font-weight="400" fill="#174f99" text-anchor="middle">SDK 响应对象</text>
+<rect x="450" y="886" width="380" height="110" rx="13" fill="#e9eff8" stroke="none" stroke-width="2"/>
+<text x="640" y="930" font-size="27" font-weight="600" fill="#173653" text-anchor="middle">②  m.completions.New</text>
+<text x="640" y="972" font-size="25" font-weight="400" fill="#173653" text-anchor="middle">通过 SDK 请求模型服务</text>
+<path fill="none" d="M934 802V885" stroke="#245ca7" stroke-width="3.5" marker-end="url(#tip)"/>
+<path fill="none" d="M1158 885V802" stroke="#245ca7" stroke-width="3.5" stroke-dasharray="10 7" marker-end="url(#tip)"/>
+<text x="1046" y="852" font-size="24" font-weight="400" fill="#174f99" text-anchor="middle">一条助手消息</text>
+<rect x="856" y="886" width="380" height="110" rx="13" fill="#e9eff8" stroke="none" stroke-width="2"/>
+<text x="1046" y="930" font-size="27" font-weight="600" fill="#173653" text-anchor="middle">③  fromResponse</text>
+<text x="1046" y="972" font-size="25" font-weight="400" fill="#173653" text-anchor="middle">校验并转换回复</text>
+<rect x="44" y="1033" width="1192" height="64" rx="13" fill="#def2e9" stroke="none" stroke-width="2"/>
+<text x="71" y="1075" font-size="26" font-weight="600" fill="#09634d" text-anchor="start">全部通过　　run 补入版本并输出报告，工具执行仍关闭。</text>
+<rect x="44" y="1110" width="1192" height="64" rx="13" fill="#fbe6cd" stroke="none" stroke-width="2"/>
+<text x="71" y="1152" font-size="26" font-weight="600" fill="#98410f" text-anchor="start">提前停止　　清单无效不请求模型。问候失败不发第二次请求。</text>
+</svg>

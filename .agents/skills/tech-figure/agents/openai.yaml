@@ -1,0 +1,4 @@
+interface:
+  display_name: "技术插图"
+  short_description: "先讲清要画的范围，再用中文插图和读图提示带初学者看懂关键步骤"
+  default_prompt: "用 $tech-figure 先说明要画的范围，有疑问先问我，再画一张初学者能看懂的技术图，附读图提示和通俗图注。"

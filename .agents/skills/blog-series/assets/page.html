@@ -1,0 +1,297 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>{{title}} · {{day}} · RepoPilot</title>
+<meta name="description" content="{{description}}">
+<style>
+:root {
+  --paper:#fff; --ink:#14253c; --body:#2a394d; --muted:#586b83; --line:#dee6ee;
+  --blue:#1658ce; --pale:#eaf2ff; --wash:#f6f9fd; --grid:#d6e3f3;
+  --green:#086649; --mint:#e2f7ed; --amber:#a64a0c; --sand:#fff0d9; --mark:#ffeba5;
+  --size:18px; --bar:68px; --mono:"SFMono-Regular",Consolas,monospace;
+  font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif;
+  color:var(--body); background:var(--paper);
+}
+:root.dark {
+  color-scheme:dark; --paper:#101825; --ink:#f3f7fd; --body:#d5deec; --muted:#a6b7cf; --line:#2c4056;
+  --blue:#90bbff; --pale:#1a345d; --wash:#162335; --grid:#30445b; --green:#7bdfbc; --mint:#133830;
+  --amber:#ffc284; --sand:#452e1b; --mark:#725419;
+}
+*{box-sizing:border-box}
+body,h1,h2,h3,h4,p,figure,blockquote{margin:0}
+a{color:var(--blue);text-underline-offset:.25em}
+button,summary{font:inherit;color:inherit;cursor:pointer}
+button{background:none;border:0;padding:0}
+svg,img{display:block;max-width:100%;height:auto}
+:focus-visible{outline:3px solid var(--blue);outline-offset:4px;border-radius:4px}
+.site{position:sticky;top:0;z-index:5;background:var(--paper);border-bottom:1px solid var(--line)}
+.bar,.wrap{width:min(1080px,92%);margin:auto}
+.bar,.brand,.actions,.meta,.note,.toc-title{display:flex;align-items:center}
+.bar{height:var(--bar);justify-content:space-between}
+.brand{gap:11px;text-decoration:none;color:var(--ink);font-size:22px;font-weight:760;letter-spacing:-.7px}
+/* C · 奶油杏橙 / 更浅，明暗页眉沿用同一预览效果。 */
+.brand img{filter:contrast(.36) brightness(1.64) saturate(.95)}
+.brand small{font-size:14px;letter-spacing:.04em;color:var(--muted);font-weight:500;border-left:1px solid var(--line);padding-left:18px;margin-left:7px}
+.actions{gap:8px;color:var(--muted)}
+.actions[hidden]{display:none}
+.actions button{border-radius:9px;width:40px;height:40px;display:grid;place-items:center;font-size:19px;font-weight:550}
+.actions button:hover,button[aria-pressed=true]{background:var(--wash);color:var(--blue)}
+.actions svg,.toc-title svg,.meta svg{width:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.track{position:absolute;bottom:-1px;height:2px;width:100%;background:var(--blue);transform:scaleX(0);transform-origin:left}
+.wrap{display:grid;grid-template-columns:minmax(215px,260px) minmax(0,738px);gap:clamp(46px,6vw,82px);align-items:start;padding:58px 0 36px}
+main{min-width:0}
+aside{position:sticky;top:calc(var(--bar) + 52px);max-height:calc(100vh - var(--bar) - 80px);overflow:auto;grid-area:1/1}
+.toc-title{gap:9px;color:var(--ink);font-weight:650;font-size:15px;margin:4px 0 19px}
+.toc-title svg{width:17px}
+nav ol{margin:0;padding:0;list-style:none}
+nav ol ol{margin-left:1em}
+nav li+li{margin:0}
+nav a{display:flex;align-items:baseline;gap:12px;font-size:15px;line-height:1.65;color:var(--muted);text-decoration:none;padding:10px 0 10px 17px;border-left:2px solid var(--line);overflow-wrap:anywhere}
+nav ol ol a{font-size:14px;padding-block:5px}
+nav a span{font:12px var(--mono);color:inherit;font-variant-numeric:tabular-nums}
+nav a span,h2::before{flex:none;white-space:nowrap}
+nav a:hover,nav a[aria-current]{color:var(--blue);border-color:var(--blue)}
+nav a[aria-current]{font-weight:650}
+.back{display:inline-block;margin-top:22px;color:var(--muted);font-size:14px;text-decoration:none}
+.back:hover{color:var(--blue)}
+.mobile{display:none}
+.meta{flex-wrap:wrap;gap:11px;color:var(--muted);font-size:14px}
+.meta b{font:700 14px var(--mono);letter-spacing:.04em;color:var(--blue)}
+.meta .rule{width:24px;height:1px;background:var(--blue)}
+.meta svg{width:15px;margin:0 -5px 0 7px}
+h1,h2,h3,h4,strong{color:var(--ink)}
+h1{margin:18px 0 29px;font-size:clamp(32px,3.2vw,43px);line-height:1.35;letter-spacing:-.035em;text-wrap:balance}
+article{font-size:var(--size);line-height:1.97;overflow-wrap:anywhere;counter-reset:section fig}
+article [id]{scroll-margin-top:calc(var(--bar) + 28px)}
+article p,article ul,article ol{margin:1em 0}
+article>p:first-child{font-size:1.09em;line-height:1.85}
+h2{display:flex;align-items:baseline;gap:.52em;margin:2.15em 0 .8em;line-height:1.48;font-size:1.53em;letter-spacing:-.02em;counter-increment:section}
+h2::before{content:counter(section,decimal-leading-zero);font:600 .64em var(--mono);color:var(--blue);letter-spacing:-.02em}
+h3{font-size:1.16em;margin:1.75em 0 .45em}
+h4{font-size:1em;margin:1.35em 0 .35em}
+mark{color:var(--ink);font-weight:650;background:linear-gradient(transparent 62%,var(--mark) 62%)}
+article ul,article ol{padding-left:1.45em}
+li+li{margin-top:.4em}
+li::marker{color:var(--blue);font-weight:650}
+blockquote{padding:.2em 1.15em;border-left:3px solid var(--blue);background:var(--wash)}
+blockquote p{margin:.55em 0}
+article small{font-size:.84em;color:var(--muted)}
+table{border-collapse:collapse;width:100%;font-size:.91em;line-height:1.65;table-layout:fixed}
+th,td{padding:.8em;text-align:left;vertical-align:top;border-bottom:1px solid var(--line)}
+th{background:var(--wash);color:var(--ink)}
+.table-scroll{max-width:100%;overflow-x:auto}
+.table-scroll table{min-width:32em}
+details{border:1px solid var(--line);border-radius:12px;padding:0 1.15em;margin:1em 0}
+summary{list-style:none;display:flex;justify-content:space-between;align-items:center;gap:1em;color:var(--blue);font-weight:600;line-height:1.6;padding:.88em 0}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"+";font:1.25em var(--mono)}
+details[open]>summary::after{content:"−"}
+details[open]>summary{border-bottom:1px solid var(--line)}
+figure{margin:1.6em 0;counter-increment:fig}
+figure img{margin:auto;border-radius:10px}
+figcaption{margin:12px auto 0;color:var(--muted);font-size:.81em;line-height:1.75;text-align:center}
+figcaption::before{content:"图 " counter(fig,decimal-leading-zero) "　";font-weight:650;color:var(--blue)}
+/* 图中文字跟随字号，窄屏则改为纵向阅读。 */
+.diagram{background:radial-gradient(var(--grid) .8px,transparent .95px) 0 0/14px 14px,var(--wash);border:1px solid var(--line);border-radius:16px;padding:1.65em 1.35em;color:var(--ink);font-size:.91em;line-height:1.55}
+.flow,.pair,.row{display:flex;align-items:center;justify-content:center;gap:1em}
+.flow{gap:.55em}
+.node{text-align:center;font-weight:650;flex:1}
+.node svg{width:5.7em;margin:0 auto .6em}
+.node small,.box small{display:block;font-weight:400;margin:.25em 0 0}
+.arrow{flex:0 1 3.5em;color:var(--blue);border-top:2px dashed currentColor;position:relative}
+.arrow::after{content:"";position:absolute;width:8px;height:8px;right:0;top:-6px;border:solid currentColor;border-width:2px 2px 0 0;transform:rotate(45deg)}
+.box{background:var(--paper);border:1px solid var(--line);border-radius:11px;padding:1em 1.15em}
+.ticket{flex:0 1 14em;box-shadow:0 5px 0 var(--pale);border-color:var(--grid)}
+.ticket strong{color:var(--blue);display:block;padding-bottom:.55em;border-bottom:1px dashed var(--grid);margin-bottom:.5em}
+.ticket .row{justify-content:space-between;font-size:.95em;margin-top:.25em}
+.ticket .row span:first-child{color:var(--muted)}
+.pair{align-items:stretch}
+.pair>.box{flex:1;min-width:0}
+.down{text-align:center;color:var(--blue);font-weight:600;margin:.4em 0}
+.diagram .label{color:var(--blue);font-weight:650;margin-bottom:.5em}
+/* 架构图用嵌套表示包含，用标有动作的连接表示调用或数据转换。 */
+figure[data-architecture] .box .box{margin-top:.65em;border-left:3px solid var(--blue);padding:.65em .85em}
+figure[data-architecture] .box+.pair{margin-top:1em}
+figure[data-architecture] .box small{font-size:.93em}
+figure[data-architecture] .symbol{font-family:var(--mono);color:var(--blue);font-size:.95em;overflow-wrap:anywhere}
+figure[data-architecture] .down{margin:.55em 0}
+.diagram .ok,.diagram .warn{padding:.7em .85em;border-radius:8px;margin:.8em 0 0;font-weight:600}
+.ok{background:var(--mint);color:var(--green)}
+.warn{background:var(--sand);color:var(--amber)}
+/* 两端角色始终分列，窄屏也能凭箭头区分发出和收到。 */
+.exchange{display:grid;grid-template-columns:1fr 1fr;gap:.5em 1.5em;text-align:center}
+.exchange>*{min-width:0}
+.exchange>.box{padding:.65em}
+.exchange .send,.exchange .reply{grid-column:1/-1;position:relative;margin:.15em 12% .45em;padding-bottom:.25em;border-bottom:2px solid var(--blue)}
+.exchange .reply{border-bottom-style:dashed}
+.exchange .send::after,.exchange .reply::after{content:"";position:absolute;bottom:-.36em;border-block:.3em solid transparent}
+.exchange .send::after{right:-1px;border-left:.55em solid var(--blue)}
+.exchange .reply::after{left:-1px;border-right:.55em solid var(--blue)}
+.exchange .reply+.send{margin-top:.85em}
+/* 每行先读判断，再读停下来的条件。继续的路径沿第一列向下。 */
+.fork{display:grid;grid-template-columns:1fr 1fr;gap:0 1.8em;align-items:stretch}
+.fork>*{min-width:0}
+.fork>.box{grid-column:1;display:flex;flex-direction:column;justify-content:center}
+.fork>.warn{grid-column:2;position:relative;margin:0;align-self:center;font-weight:500}
+.fork>.warn::before{content:"→";position:absolute;top:50%;left:-.9em;transform:translate(-50%,-50%);line-height:1}
+.fork>.down,.fork>.ok{grid-column:1}
+.fork>.ok{margin:0;text-align:center}
+.note{justify-content:space-between;gap:16px;border-top:1px solid var(--line);margin-top:3em;padding:24px 0;font-size:14px;color:var(--muted)}
+.note a{white-space:nowrap;text-decoration:none}
+@media(max-width:960px){
+  :root{--bar:60px}
+  .bar,.wrap{width:min(738px,90%)}
+  .wrap{display:block;padding-top:36px}
+  aside{display:none}
+  .mobile{display:block;margin:0 0 1.6em;font-size:15px}
+  .mobile nav{padding:12px 0}
+  .mobile nav a{border:0;padding:6px}
+}
+@media(max-width:640px){
+  :root{--size:17px;--bar:56px}
+  .brand{font-size:19px;gap:8px}
+  .brand img{width:29px}
+  .brand small{display:none}
+  .actions{gap:2px}
+  .wrap{padding-top:30px}
+  .meta{font-size:13px;gap:9px}
+  h1{font-size:30px;margin:15px 0 21px}
+  h2{font-size:1.34em}
+  .diagram{padding:1.15em .95em;font-size:.9em}
+  figure[data-architecture] .box{padding:.75em}
+  figure[data-architecture] .box .box{padding:.5em .65em}
+  .flow,.pair{flex-direction:column}
+  .exchange{column-gap:.6em}
+  .exchange .send,.exchange .reply{margin-inline:7%}
+  .fork{display:block}
+  .fork>.warn{margin:.45em 0 0 1em;border-left:3px solid var(--amber)}
+  .fork>.warn::before{content:none}
+  .node{display:flex;align-items:center;gap:.85em;text-align:left}
+  .node svg{width:3.6em;margin:0}
+  .arrow{flex:0 0 1.6em;width:0;border-top:0;border-left:2px dashed currentColor}
+  .arrow::after{transform:rotate(135deg);top:auto;bottom:0;right:-4px}
+  .ticket{flex:none;width:100%;max-width:19em}
+  .note{font-size:13px}
+  th,td{padding:.55em .4em}
+  /* 仅在列名能与每个单元格一一对应时分行。复杂表格和禁用脚本时可在表内滚动。 */
+  .table-scroll table.labeled{display:block;min-width:0}
+  .labeled thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .labeled tbody,.labeled tr,.labeled td{display:block}
+  .labeled tr{border:1px solid var(--line);border-radius:10px;padding:.3em .9em}
+  .labeled tr+tr{margin-top:.8em}
+  .labeled td{padding:.55em 0}
+  .labeled td:last-child{border:0}
+  .labeled td::before{content:attr(data-label);display:block;font-weight:650;color:var(--blue);font-size:.9em}
+}
+@media print{
+  .site,.mobile,aside,.note a{display:none}
+  .wrap{display:block;width:auto;padding:0}
+  figure,details,h2,h3,h4{break-inside:avoid}
+  h2,h3,h4{break-after:avoid}
+  .table-scroll table{min-width:0}
+  article{font-size:12pt}
+}
+</style>
+</head>
+<body id="top">
+<header class="site">
+  <div class="bar">
+    <a class="brand" href="#top" aria-label="RepoPilot 专题，回到篇首">
+      <img width="36" height="36" alt="" src="{{logo}}">
+      RepoPilot <small>从零写一个 Agent</small>
+    </a>
+    <div class="actions" hidden>
+      <button id="size" type="button" aria-pressed="false" title="切换正文字号" aria-label="放大正文字号">Aa</button>
+      <button id="theme" type="button" aria-pressed="false" title="切换明暗模式" aria-label="深色模式">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 13A9.1 9.1 0 0 1 11 3a9.2 9.2 0 1 0 10 10Z"/></svg>
+      </button>
+    </div>
+  </div>
+  <div class="track"></div>
+</header>
+<div class="wrap">
+  <aside>
+    <div class="toc-title">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5h13M8 12h13M8 19h13M3 5h.2M3 12h.2M3 19h.2"/></svg>
+      本篇目录
+    </div>
+    <nav aria-label="本篇目录">{{toc}}</nav>
+    <a class="back" href="#top">↑　回到篇首</a>
+  </aside>
+  <main>
+    <div class="meta">
+      <b>{{day}}</b><span class="rule"></span>{{topic}}
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></svg>
+      约 {{minutes}} 分钟
+    </div>
+    <h1>{{title}}</h1>
+    <details class="mobile"><summary>本篇目录</summary><nav aria-label="本篇目录">{{toc}}</nav></details>
+    <article>
+{{body}}
+    </article>
+    <footer class="note"><span>RepoPilot　/　{{day}}　{{topic}}</span><a href="#top">回到篇首 ↑</a></footer>
+  </main>
+</div>
+<script>
+// 阅读控件只做增强，正文、目录和练习在关闭脚本时仍可用。
+const root = document.documentElement;
+const theme = document.querySelector('#theme');
+const size = document.querySelector('#size');
+const marker = document.querySelector('.track');
+const entries = document.querySelectorAll('aside nav a');
+const sections = Array.from(entries, entry => document.getElementById(entry.hash.slice(1)));
+// 从现有表头取列名，避免改了正文却忘记同步手机上的说明。
+for (const table of document.querySelectorAll('article .table-scroll > table')) {
+  if (table.tHead?.rows.length !== 1 || table.querySelector('[colspan],[rowspan],table')) continue;
+  const labels = Array.from(table.tHead.rows[0].cells, cell => cell.textContent.trim());
+  const rows = Array.from(table.tBodies).flatMap(body => Array.from(body.rows));
+  if (!labels.length || labels.includes('') || !rows.length ||
+      rows.some(row => row.cells.length !== labels.length || row.querySelector('th'))) continue;
+  rows.forEach(row => Array.from(row.cells).forEach((cell, i) => cell.dataset.label = labels[i]));
+  table.classList.add('labeled');
+}
+function position() {
+  const total = root.scrollHeight - root.clientHeight;
+  const ratio = total > 0 ? Math.max(0, Math.min(1, scrollY / total)) : 1;
+  marker.style.transform = 'scaleX(' + ratio + ')';
+  let index = 0;
+  sections.forEach((section, i) => {
+    if (section.getBoundingClientRect().top <= 118 || ratio >= .999) index = i;
+  });
+  entries.forEach((entry, i) => {
+    if (index === i) entry.setAttribute('aria-current', 'location');
+    else entry.removeAttribute('aria-current');
+  });
+}
+theme.onclick = () => theme.setAttribute('aria-pressed', root.classList.toggle('dark'));
+size.onclick = () => {
+  // 换字号会改变上方所有段落的高度，保留视口中第一段的相对阅读位置。
+  const edge = document.querySelector('.site').getBoundingClientRect().bottom;
+  const block = Array.from(document.querySelector('article').children)
+    .find(el => el.getBoundingClientRect().bottom > edge);
+  const before = block?.getBoundingClientRect();
+  const big = size.getAttribute('aria-pressed') === 'false';
+  size.setAttribute('aria-pressed', big);
+  root.style.setProperty('--size', big ? '21px' : '');
+  if (before && scrollY > 0) {
+    const after = block.getBoundingClientRect();
+    const fraction = Math.max(0, (edge - before.top) / before.height);
+    scrollBy(0, after.top - before.top + fraction * (after.height - before.height));
+  }
+  position();
+};
+document.querySelector('.actions').hidden = false;
+document.querySelector('.mobile nav').addEventListener('click', event => {
+  if (event.target.closest('a')) event.currentTarget.parentElement.open = false;
+});
+addEventListener('scroll', position, {passive:true});
+addEventListener('resize', position);
+addEventListener('load', position);
+document.querySelectorAll('details').forEach(el => el.addEventListener('toggle', position));
+position();
+</script>
+</body>
+</html>

@@ -1,0 +1,4 @@
+interface:
+  display_name: "阶段学习复盘"
+  short_description: "先说明整章和配图计划，再带初学者回顾完整开发日或里程碑的实现"
+  default_prompt: "用 $stage-review 核对本次收尾范围，先告诉我怎么分节、配图。有疑问先问我，讲解时照顾刚接触 Agent 的读者。"

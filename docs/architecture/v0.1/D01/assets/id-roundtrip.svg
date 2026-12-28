@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 930" role="img" aria-labelledby="title desc">
+<title id="title">第二项的编号会丢掉开头的零吗？</title>
+<desc id="desc">D01 · 192b08d。TestFromToolCalls 从 SDK 解码的调用列表开始，将结果放进助手消息，再经 toToolCallMessage 转成历史。第二项始终为字符串 007，参数在字符串与 JSON 字节间转换，未调用 Generate。</desc>
+<defs>
+<style>text{font-family:"PingFang SC","Noto Sans CJK SC",sans-serif}</style>
+<marker id="tip" orient="auto" markerUnits="userSpaceOnUse" markerWidth="17" markerHeight="18" refX="15" refY="9"><path d="M0 1 16 9 0 17Z" fill="#245ca7"/></marker>
+<marker id="bad" orient="auto" markerUnits="userSpaceOnUse" markerWidth="17" markerHeight="18" refX="15" refY="9"><path d="M0 1 16 9 0 17Z" fill="#98410f"/></marker>
+</defs>
+<rect x="0" y="0" width="1280" height="930" rx="0" fill="#fdfbf6" stroke="none" stroke-width="2"/>
+<text x="46" y="65" font-size="40" font-weight="600" fill="#173653" text-anchor="start">第二项的编号会丢掉开头的零吗？</text>
+<text x="1234" y="60" font-size="23" font-weight="400" fill="#485f76" text-anchor="end">D01   /   仅列表与历史转换测试</text>
+<path fill="none" d="M44 94H1236" stroke="#bdcfe2" stroke-width="2"/>
+<text x="46" y="145" font-size="25" font-weight="400" fill="#173653" text-anchor="start">TestFromToolCalls 只比较两次格式转换。每行从左往右看，比较右端的编号与参数类型。</text>
+<rect x="44" y="182" width="1192" height="112" rx="13" fill="#e9eff8" stroke="none" stroke-width="2"/>
+<text x="74" y="223" font-size="23" font-weight="400" fill="#485f76" text-anchor="start">接收　·　输入</text>
+<text x="74" y="265" font-size="29" font-weight="600" fill="#173653" text-anchor="start">SDK 解码后的回复列表</text>
+<text x="495" y="223" font-size="23" font-weight="400" fill="#485f76" text-anchor="start">第一项 ID　　  第二项 ID</text>
+<text x="495" y="265" font-size="30" font-weight="600" fill="#174f99" text-anchor="start">"call_b"　　 "007"</text>
+<text x="905" y="223" font-size="23" font-weight="400" fill="#485f76" text-anchor="start">Function.Arguments</text>
+<text x="905" y="265" font-size="27" font-weight="600" fill="#174f99" text-anchor="start">字符串</text>
+<rect x="44" y="416" width="1192" height="112" rx="13" fill="#def2e9" stroke="none" stroke-width="2"/>
+<text x="74" y="457" font-size="23" font-weight="400" fill="#485f76" text-anchor="start">中间　·　核心对象</text>
+<text x="74" y="499" font-size="29" font-weight="600" fill="#173653" text-anchor="start" style="font-family:Menlo,monospace">[]core.ToolCall</text>
+<text x="495" y="457" font-size="23" font-weight="400" fill="#485f76" text-anchor="start">第一项 ID　　  第二项 ID</text>
+<text x="495" y="499" font-size="30" font-weight="600" fill="#174f99" text-anchor="start">"call_b"　　 "007"</text>
+<text x="905" y="457" font-size="23" font-weight="400" fill="#485f76" text-anchor="start">Function.Arguments</text>
+<text x="905" y="499" font-size="27" font-weight="600" fill="#174f99" text-anchor="start">json.RawMessage</text>
+<rect x="44" y="663" width="1192" height="112" rx="13" fill="#e9eff8" stroke="none" stroke-width="2"/>
+<text x="74" y="704" font-size="23" font-weight="400" fill="#485f76" text-anchor="start">回写　·　仅构造历史</text>
+<text x="74" y="746" font-size="29" font-weight="600" fill="#173653" text-anchor="start">SDK 助手历史消息</text>
+<text x="495" y="704" font-size="23" font-weight="400" fill="#485f76" text-anchor="start">第一项 ID　　  第二项 ID</text>
+<text x="495" y="746" font-size="30" font-weight="600" fill="#174f99" text-anchor="start">"call_b"　　 "007"</text>
+<text x="905" y="704" font-size="23" font-weight="400" fill="#485f76" text-anchor="start">Function.Arguments</text>
+<text x="905" y="746" font-size="27" font-weight="600" fill="#174f99" text-anchor="start">字符串</text>
+<path fill="none" d="M118 294V413" stroke="#245ca7" stroke-width="3.5" marker-end="url(#tip)"/>
+<text x="164" y="342" font-size="28" font-weight="600" fill="#174f99" text-anchor="start">fromToolCalls</text>
+<text x="164" y="382" font-size="24" font-weight="400" fill="#173653" text-anchor="start">逐项保留 ID 和顺序。检查参数能解成对象，再保留解开外层转义后的 JSON 字节。</text>
+<path fill="none" d="M118 528V660" stroke="#245ca7" stroke-width="3.5" marker-end="url(#tip)"/>
+<text x="164" y="578" font-size="27" font-weight="600" fill="#174f99" text-anchor="start">测试把两项放入助手消息，调用 toToolCallMessage</text>
+<text x="164" y="622" font-size="24" font-weight="400" fill="#173653" text-anchor="start">内部由 toToolCalls 把参数转回字符串。SDK 编码外层 JSON，第二项编号仍为 "007"。</text>
+<path fill="none" d="M44 810H1236" stroke="#bdcfe2" stroke-width="2"/>
+<text x="46" y="854" font-size="25" font-weight="600" fill="#98410f" text-anchor="start">边界　这份输入缺少 model，直接交给 fromResponse 会在检查调用列表之前失败。</text>
+<text x="46" y="898" font-size="25" font-weight="400" fill="#485f76" text-anchor="start">这里只构造历史并比较字段，没有发出下一次 HTTP 请求。</text>
+</svg>

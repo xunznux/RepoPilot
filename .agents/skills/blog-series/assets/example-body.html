@@ -1,0 +1,106 @@
+<p>刚接手一个开源项目，你想先找 README。这个文件通常会告诉你，程序怎么装、怎么跑。假设你刚给代码助手做完自检。屏幕上写着“检查通过”。</p>
+<p><mark>报告能告诉你有没有 README 吗？还不能。</mark> 程序收到了模型发来的查询请求，手里连一个文件名都没有。</p>
+<p>RepoPilot 是个正在开发的代码助手，想帮写 Go 程序的人查清开源代码的用法。比如复制文件时，原文件名和新文件名该先填哪个？顺序写反，程序也可能照样运行。靠谱的办法是翻到你用的那一版代码，看看复制文件的函数是怎么写的，别人又是怎么用的。</p>
+<p>代码和使用说明通常放在同一个项目仓库里。想让助手自己去翻仓库，得先让它说清楚要查哪里。第一版里，语言模型负责提出查询请求，运行在你电脑上的程序负责检查这份请求。找 README 正好能看出两者做到了哪一步。</p>
+
+<h2 id="check">报告里的“通过”指什么</h2>
+<p>RepoPilot 有个自检功能，叫 doctor。它先在你的电脑上核对配置和仓库清单。清单记着准许访问的项目、版本和范围。清单写坏了，程序会当场报错，模型连第一句话都收不到。</p>
+<p>本地检查过了，程序才联系模型服务。顺着下面两条朝回走的虚线，看看服务分别送回了什么。</p>
+<figure data-architecture="overview">
+  <div class="diagram">
+    <div class="exchange">
+      <div class="box"><strong>本机 · RepoPilot</strong><small>doctor 检查配置和清单</small></div>
+      <div class="box"><strong>模型服务</strong><small>根据收到的要求生成回复</small></div>
+      <div class="send">① 请简短问好</div>
+      <div class="reply">返回一句问候</div>
+      <div class="send">② 问候通过，再发出列目录的要求</div>
+      <div class="reply">返回带工具名、编号和参数的请求</div>
+    </div>
+    <div class="ok">本机核对回复，写出自检报告。到这里结束。</div>
+    <div class="warn">尚未执行的步骤　读取仓库里的目录，拿到文件名，再把结果交给模型。</div>
+  </div>
+  <figcaption>一条正常路线的示意。第二次单独提问，程序没有把上一次的问候也发过去。</figcaption>
+</figure>
+<p>问候能帮忙排查问题。如果普通对话都收不到完整回复，就先查连接和模型配置。假如第一次成功，第二次却只收到一句“我去看看”，该查的地方就变了。人能听懂这句话，程序还缺一份可以照着办的请求。</p>
+
+<h2 id="outbound">第二次，本机给模型发了什么</h2>
+<p>列目录的工具叫 list_tree。按它的用法，填一个位置，就能列出那一层的文件和文件夹。位置填一个英文句点，代表仓库最外层，也叫根目录。这次自检把工具的用法告诉了模型，真正去读目录的程序还没接上。</p>
+<p>第二次请求一口气带上了三样东西。程序问模型怎么查根目录，告诉它必须填路径，还点名要求它用 list_tree。负责这道检查的方法叫 probeNamedTool。它请另一段程序代为和模型服务打交道。这段程序还负责把双方的消息翻译成彼此看得懂的格式，叫适配器。</p>
+<figure data-architecture="calls">
+  <div class="diagram">
+    <div class="box"><strong>自检程序 <span class="symbol">probeChat</span></strong><small>问候通过后，调用 <span class="symbol">probeNamedTool</span> 检查模型能否按要求选工具。</small></div>
+    <div class="down">↓ probeNamedTool 调用一次 Generate</div>
+    <div class="box">
+      <strong>适配器里的 <span class="symbol">Generate</span> 依次调用</strong>
+      <ol>
+        <li><span class="symbol">buildRequest</span> 把问题、工具说明和选择要求装进一份请求。</li>
+        <li><span class="symbol">m.completions.New</span> 发给模型服务，等它回复。</li>
+        <li><span class="symbol">fromResponse</span> 检查回复，转成一条助手消息。</li>
+      </ol>
+      <small>哪一步出错，Generate 就带着错误返回，剩下的步骤跳过。</small>
+    </div>
+    <div class="down">↓ Generate 把助手消息交还 probeNamedTool</div>
+    <div class="box"><strong class="symbol">probeNamedTool</strong> 逐项核对工具名等信息。通过后，把模型标识交给 probeChat。</div>
+  </div>
+  <figcaption>三个方法都由 Generate 调用。其中只有第二步要联系模型服务。</figcaption>
+</figure>
+<p>这里有个测试很容易写错。假设只给模型一个工具，要求“必须选一个”，它选谁？还是 list_tree。即便程序忘了点名，光看回来的工具名也发现不了。</p>
+<p>所以本地测试让一个模拟服务接住发出去的请求，直接看选择工具的那一栏，叫 tool_choice。把“指定列目录”换成“任选一个”，这里立刻能看出差别，哪怕模拟服务两次都回了同一个工具名。</p>
+
+<h2 id="identity">同一条回复里有两次查询</h2>
+<p>刚才数的是本机向模型提了几次问题。现在只看第二次的回复。假设模型除了想查根目录，还想看看放文档的 docs 子目录。它可以在同一条回复里提出两项查询。图里的编号是举例用的。跟着第二项 call_008，看编号和路径分别存在哪里。</p>
+<figure data-architecture="types flow">
+  <div class="diagram">
+    <div class="label">模型服务送回的一组请求 · 构造示例</div>
+    <div class="pair">
+      <div class="box">第一项 · <b class="symbol">call_007</b><small>list_tree　查根目录</small></div>
+      <div class="box">第二项 · <b class="symbol">call_008</b><small>list_tree　查 docs 子目录</small></div>
+    </div>
+    <div class="down">↓ fromResponse 调用 fromToolCalls，逐项转换</div>
+    <div class="box">
+      <strong>程序里的一条助手消息 <span class="symbol">core.Message</span></strong>
+      <small>这条消息里的调用列表 ToolCalls 保留两项和原来的顺序。</small>
+      <div class="box">
+        <strong>放大第二项 <span class="symbol">ToolCall</span></strong>
+        <small>编号 ID　<span class="symbol">call_008</span>，原样保留</small>
+        <div class="box">要做的事 <span class="symbol">Function</span>
+          <small>工具名 Name　list_tree</small>
+          <small>参数 Arguments　存着要查的路径 docs</small>
+        </div>
+      </div>
+    </div>
+  </div>
+  <figcaption>外框是一条消息，内框是它包含的内容。两个请求同名，编号各自独立。</figcaption>
+</figure>
+<p>服务把参数写成一段文字。程序读回复时先解开外层的包装。适配器里的 fromToolCalls 再读里面那段文字，确认它写成了一份完整的参数表，保留表的原文。报告只写检查结论、模型和版本等信息，看不到例子里的具体路径。</p>
+<p>编号有什么用？设想以后真的查了两个目录，先回来的结果是“空”。只看工具名，根本猜不出空的是哪个目录。只要工具结果消息的关联编号 ToolCallID 写着 call_008，就能找到当初那项查 docs 的请求。这个版本已经能表示这种对应关系，实际查完再交回模型还有待实现。</p>
+
+<h2 id="reject">第二项有错，谁先发现</h2>
+<p>现在故意弄坏第二项。第一次删掉参数的后半截。第二次拿原来的完整请求，只把列目录的工具名换成读文件的 read_file。假设其余检查都通过。</p>
+<p>两次自检都会失败。有个地方能看出差别，负责点名的那段程序到底有没有拿到两项查询？</p>
+<figure data-architecture="decision">
+  <div class="diagram">
+    <div class="label">只改第二项 call_008，沿“是”往下走</div>
+    <div class="fork">
+      <div class="box"><strong>参数表能读完整吗？</strong><small>适配器 · <span class="symbol">fromToolCalls</span></small></div>
+      <div class="warn"><strong>否 · 参数截断</strong><br>整组退回。自检程序收到错误，拿不到第一项。</div>
+      <div class="down">↓ 是，两项一起交给自检程序</div>
+      <div class="box"><strong>每项都叫 list_tree 吗？</strong><small>自检 · <span class="symbol">probeNamedTool</span></small></div>
+      <div class="warn"><strong>否 · 第二项叫 read_file</strong><br>已经收到两项。自检程序报工具名不符，停止。</div>
+      <div class="down">↓ 是，两项都选对了</div>
+      <div class="ok">自检通过，输出报告</div>
+    </div>
+  </div>
+  <figcaption>把两种错误分别沿图走一次。参数截断时，程序根本走不到核对工具名那一步。</figcaption>
+</figure>
+<p>为什么不先交出完整的第一项？如果只交出查根目录的请求，接手的程序就不知道还要查 docs。万一说明文件恰好在那里，查完根目录就收工，答案很可能错了。RepoPilot 宁愿放弃第一项，也不让半份回复看起来像全部要求。</p>
+<p>工具名写错又是另一回事。适配器能读懂“读取文件”，却只看到了回复。知道当初点名要列目录的是 probeNamedTool，所以由它判断模型有没有按要求选工具。</p>
+
+<h2 id="path">少填了路径呢</h2>
+<p>回到两项都完整的例子。这次工具名不动，第二项交回一张空参数表。表是完整的，里面一个字段也没填。发出去的说明写着路径必填，这次自检会通过吗？</p>
+<details>
+  <summary>回到上一张图，空表能过哪两关？</summary>
+  <p>其他条件都满足时，会通过。空表能读完整，两个工具名也都对。这个版本还没有逐栏检查路径。</p>
+</details>
+<p>真正去查之前，还得确认路径填得对、要查的位置在授权范围内。给模型的填写要求，程序自己也得再核对一遍。</p>
+<p>实际连上模型服务时，有一份配置通过了两次检查。另一份只在本地模拟过。真实报告把“执行工具”列在未启用的能力里。要回答最初那个问题，还缺一份从指定版本读回来的目录清单。拿到它，才知道根目录里有没有 README。</p>

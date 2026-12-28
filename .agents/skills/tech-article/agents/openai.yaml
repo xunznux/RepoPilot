@@ -1,0 +1,4 @@
+interface:
+  display_name: "技术专题写作"
+  short_description: "先说明范围，再用读者熟悉的例子讲技术难点，讲完用日常话总结"
+  default_prompt: "用 $tech-article 先说明准备讲什么、画什么，再写一篇 Agent 初学者能跟上的中文文章。有疑问先问我。"

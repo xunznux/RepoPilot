@@ -2,11 +2,15 @@
 
 开源工程实践助手，面向希望核实依赖行为的 Go 开发者。比如两个参数都是 string，即使传反也能编译。RepoPilot 的目标是从固定版本的定义、调用点和测试核对实参含义，给出可回读的依据，缺少上下文时指出未知项。
 
-**目前只有 D00 工程基线。** 还没有可运行的 CLI、模型客户端或 Go 包。[进度](docs/PROGRESS.md)记录实际能力和下一任务。
+**D01 已完成。** `doctor` 已通过本地仓库清单检查，真实模型也通过了普通文本和按名调用 `list_tree` 两项探测。第二份配置只用本地 HTTP 模拟验证。程序尚未执行工具。详见[验收记录](docs/PROGRESS.md#d01-live-probes)。
+
+[工程学习笔记](docs/architecture/README.md) · [D01 从查询根目录读懂工具调用](docs/architecture/v0.1/D01/README.md) · [本章复盘与闭卷练习](docs/architecture/v0.1/D01/review.md)
 
 ## 在仓库根目录复现
 
 macOS 或 Linux，Go 1.27.x、Git、GNU Make、curl 和 jq 1.6+。D00 不需要密钥、数据库或 SDK。
+
+D01 的工具声明使用 `github.com/eino-contrib/jsonschema v1.0.3`，模型适配层使用官方 `github.com/openai/openai-go/v3 v3.111.0`。版本与校验信息见 [go.mod](go.mod) 和 [go.sum](go.sum)。首次验证需要下载缺少的 Go 模块。缓存齐全后可以离线测试，无需模型密钥。
 
 ```sh
 git status --short --branch
@@ -16,7 +20,7 @@ make verify
 ```
 
 - `setup` 检查工具及当前模块，预期显示 `xunznux.top/repopilot`。目录检查失败时用 `go env GOMOD` 核对路径。
-- `verify` 检查协作文件、锁清单基本结构、已暂存和未暂存的 Git 差异，调用 `make test`。当前会出现 `matched no packages` 和 `SKIP`，最后显示本地工程检查完成。已有 Go 包时执行 `go test ./...`，失败会中止检查。
+- `verify` 检查协作文件、锁清单基本结构、已暂存和未暂存的 Git 差异，调用 `make test`。已有 Go 包时执行 `go test ./...`，失败会中止检查。`[no test files]` 表示该包尚无测试文件。
 - `make doctor` 仅离线检查 D01 三个环境变量是否非空。缺少时列出变量名并非零退出，不影响 D00。即使返回成功也不能证明模型支持工具调用。
 
 ## 开发配置
@@ -25,7 +29,23 @@ make verify
 
 [.env.example](.env.example) 列出各阶段变量。用本机安全方式向启动进程导出变量，项目不会自动加载 `.env`。不要把凭据粘贴到聊天、终端命令历史或版本库。
 
-D01 需要 `RP_CHAT_BASE_URL`（兼容基地址，去掉末尾的 `/chat/completions`）、`RP_CHAT_MODEL`、`RP_CHAT_KEY`。所选服务须支持原生 tools 及按名称强制选择函数。真实模型验证命令将在 D01 实现。GitHub 公开读取可先匿名，限流时等待重置或使用只读 `RP_GITHUB_TOKEN`。D10 再准备 Embedding、PostgreSQL 16 和 pgvector。
+D01 需要 `RP_CHAT_BASE_URL`、`RP_CHAT_MODEL`、`RP_CHAT_KEY`。所选服务须支持原生 tools 及按名称强制选择函数。
+
+**仅检查变量是否齐全时运行 `make doctor`。** 完整检查从仓库根目录运行 `go run ./cmd/repopilot doctor`。配置和清单通过后会向所配模型服务顺序发送最多两次请求，可能产生费用。每次请求的超时上限为 30 秒。
+
+1. 读取当前目录的 [repos.lock](repos.lock)，检查版本、仓库名、SHA 格式和路径规则。只做本地检查，未联网确认提交是否存在。
+2. 发送“请简短问好。”，省略 `tools` 和 `tool_choice`。要求完整的纯文本回复。失败时停止探测。
+3. 用一条独立消息请求查询根目录，声明并按名指定 `list_tree`。要求至少一个调用，逐项检查函数名、非空调用 ID 和可解码为 JSON 对象的参数。清单内容不会发送给模型，探测期间不执行工具。
+
+- 缺失、空串和纯空白都视为未配置。一次列出所有缺失变量名，程序退出码为 `2`。配置齐全但格式无效时也返回 `2`，提示错误字段，隐藏输入值。
+- 清单缺失或无效时退出 `2`，不请求模型。版本 1 要求 Eino 和 WeKnora 各出现一次，接受清单内的仓库名及对应的 GitHub HTTPS 仓库地址。SHA 必须是 40 位小写十六进制。目录以 `/` 结尾，文件按完整路径授权。`index_include` 省略时继承 `allow`，空数组表示不索引。索引规则只允许在文件名使用 `*`，不得超出读取范围。
+- 任一请求失败、回复截断、普通问候意外返回调用或按名探测仅返回文本时，程序退出 `3`。按 Ctrl+C 中断探测时退出 `4`。错误写入标准错误流，标明失败阶段，不回显正文、调用 ID 或参数。
+- 全部通过时退出 `0`。标准输出只有一份 JSON，`status` 为 `ok`，`repos` 依照清单顺序列出仓库名和完整 SHA。`model_id` 和 `tool_model_id` 分别来自两次响应，`text_available` 和 `named_tool_available` 均为 `true`。`disabled_capabilities` 中的 `tool_execution` 表示本阶段尚未启用工具执行。
+- `go run` 在子程序非零退出时会显示 `exit status N`。脚本如需直接读取程序退出码，请先执行 `go build -o ./bin/repopilot ./cmd/repopilot`，再运行 `./bin/repopilot doctor`。
+
+基地址填写可信服务的 HTTP(S) 地址，例如 `https://example.invalid/compatible-mode/v1`，远程服务建议使用 HTTPS。保留服务商的路径前缀，去掉末尾的 `/chat/completions`，不要包含用户名、密码、查询参数或片段。[模型构造函数](internal/model/client.go) 只使用显式传入的配置，不继承 `OPENAI_*`。请求不跟随重定向，请填写最终服务的基地址。
+
+GitHub 公开读取可先匿名，限流时等待重置或使用只读 `RP_GITHUB_TOKEN`。D10 再准备 Embedding、PostgreSQL 16 和 pgvector。
 
 ## 交付路线
 
@@ -46,7 +66,12 @@ D01 需要 `RP_CHAT_BASE_URL`（兼容基地址，去掉末尾的 `/chat/complet
 
 开发任务结束或暂停时，AI 负责更新进度、记录已确定的决策并同步使用说明，无需手填。仓库没有后台监听。若会话意外关闭，下一次继续开发时 AI 会对照 Git 和复测结果补记。仅请求检查时保持只读。
 
-[飞书技术方案](https://my.feishu.cn/wiki/JHgRwiXceiCvmRkUUA9c4pmBn9c) 以最新修订为准。[AI 辅助开发手册](https://my.feishu.cn/wiki/ZNt6w2aD0iGDzmkdn8kca1Lfn2e) 约定协作节奏。已授权的本地 lark-cli 可按需只读查询，例如
+| 开发参考 | Git 跟踪的 Markdown | 飞书原文 |
+| --- | --- | --- |
+| 技术方案与实施计划 | [本地方案](docs/feishu/TECHNICAL_PLAN.md) · [D01](docs/feishu/TECHNICAL_PLAN.md#d01) | [技术方案](https://my.feishu.cn/wiki/JHgRwiXceiCvmRkUUA9c4pmBn9c) |
+| AI 辅助开发手册 | [本地手册](docs/feishu/AI_GUIDE.md) | [协作手册](https://my.feishu.cn/wiki/ZNt6w2aD0iGDzmkdn8kca1Lfn2e) |
+
+文首标明对应的飞书修订号。方案与开发者当前确认的选择冲突时，按当前选择实现，由 AI 同步更新本地方案和飞书原文。手册从飞书同步到本地。两份资料仅供开发参考。接手时可用本地 lark-cli 只读查询，例如
 
 ```sh
 lark-cli docs +fetch --doc https://my.feishu.cn/wiki/JHgRwiXceiCvmRkUUA9c4pmBn9c --scope keyword --keyword 'D01' --context-after 3 --doc-format markdown
