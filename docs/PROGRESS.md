@@ -314,6 +314,12 @@ RepoPilot 的 [probeText](../cmd/repopilot/doctor.go) 同样复用正式调用�
 
 开发者希望刚接触 Agent 的读者也能看懂。AI 先查资料，自己选好例子、讲解顺序和配图，在对话中说清本次要写什么、画到哪一步、交付到哪里。范围清楚就继续。若“当时版本”可能指只测文本或已加按名探测的版本，图中会相差一次请求，应先说明差异，等开发者选定再写。整章沿用同一份[图文计划](../.agents/skills/stage-review/references/teaching.md)，无须每节重复确认。
 
+#### 怎样借鉴长篇图文 Skill，又让一次小修只读相关规则？
+
+已采用按任务选读的组织方式。文章和图片规则覆盖写作、审稿、制图和网站发布。如果每次都读完整译文，检查一个调用编号也会读到双语发布和品牌角色。现在三个入口各自决定范围，正文、插图共用[活体范本](../.agents/skills/stage-review/references/exemplar.md)。新写长篇先选 Wine & Chord 的一个相关片段，局部审稿直接查[读者审稿](../.agents/skills/stage-review/references/review.md)。技术图沿用可核对的图源，独立 HTML 仍由博客 Skill 处理。
+
+拆开后要维护跨文件引用，还要验证哪些文件确实被读了。首次试写纯文字短文时，入口已说可以省略配图，后面的教学要求却仍让写作者读完整小节模板。现在按成品范围决定是否加载模板、练习和制图流程。审整章才查整组图与原则去向。外部范文只用于编辑和构图，离线时用本地示例。见[专项核对](#d01-skill-checks)。
+
 <a name="d01-blog"></a>
 
 #### RepoPilot 在个人网站上做成一个专题，整章转网页要放进现有 Skill 吗？
@@ -537,9 +543,23 @@ SDK 默认重试可能让一次生成产生三次 HTTP 尝试，上层若只按�
 
 <a name="d01-skill-checks"></a>
 
+**图文 Skill 专项核对 · 起点 `192b08d`，含既有工作区改动**　D01 收尾工具维护，FR01 验收不变。将 Rememorio `9e94806` 的适用规则译写进 [stage-review](../.agents/skills/stage-review/SKILL.md)、[tech-article](../.agents/skills/tech-article/SKILL.md) 和 [tech-figure](../.agents/skills/tech-figure/SKILL.md)。核对 Wine & Chord `63aa5d8` 的页面源码，查看原文引用的四张图，分别用于[分组、分流、恢复和路线比较](../.agents/skills/tech-figure/references/production.md)。三个入口从 57、37、49 行调整为 35、34、26 行。新增细则按任务选读，未测实际上下文用量。
+
+三个 `quick_validate.py`、入口行数、19 份 Markdown 的引用可达性、源码行号、表格和围栏检查通过。[代码块示例](../.agents/skills/tech-article/references/code.md)的两段外层 JSON 均可解析，第二段参数在内层按预期失败。用 `GOPROXY=off RP_LIVE=0 go test -count=1` 选跑 `TestFromToolCalls`、`TestFromResponseInvalidSecondCall`、`TestGenerateNamedTool`、`TestDoctorNamedToolFailures`、`TestProbeNamedToolReply` 通过，离线 `make verify` 通过。未重发真实请求。
+
 用旧稿走查时，[第五节](architecture/v0.1/D01/05-response.md)从开头的第二项编号切换到文末练习时缺少换例说明。当时的两幅图能解释探测停止点和整批拒绝，按[D01 校准](../.agents/skills/tech-figure/references/d01.md)还缺类型包含、编号往返和错名与截断的不同拒绝位置。该轮只审稿，未改文章或网页。换例和补图见[后续整章修订](#d01-report-revision)。
 
+**第二轮复查 · 同一基线，仅维护三个 Skill 和本记录**　以独立任务试用后，将只审、只拟提纲、局部修订和完整制作分开。入口现为 41、34、26 行。产品验收、报告完整性、单图准确性分别判断。删除审稿规则中直接给出旧稿错处的例子，改用新材料复测。
+
+| 任务 | 观察到的结果 |
+| --- | --- |
+| 只查归档或审整章 | D01 具备成文条件，D02 缺工具契约，未生成章节。复审 D01 时识别了两幅图之间缺少的拒绝位置。当时的[综合练习](architecture/v0.1/D01/review.md#practice)还未明确截断和错名各自从同一正常输入出发。 |
+| 独立审稿与短文 | 新稿中，审稿者区分了把 30 秒写成覆盖上游 2 秒的事实错误和练习悄然换成 5 秒的跳步。只审正确的 429 限流片段时未误报。180 字纯文字复测未加载小节模板或制图规则。 |
+| 只审图与试画单图 | 只审时打开两张 PNG，保留准确的局部图。另在仓库外试画 [WithTools 的两次切片复制](../internal/core/model.go#L44)，核对调用方、并发请求和只读共享的参数定义。SVG、PNG 原尺寸和 640 像素宽预览已检查。 |
+
 用临时 `go test -overlay` 复核[列表转换](../internal/model/response_test.go#L207)。原样例保留 `"007"`，传给 [fromResponse](../internal/model/response.go#L19) 则先因缺模型标识失败。补齐标识后，字符串 `"007"` 和 `"7"` 均原样保留，数字 `7` 被拒，内层返回 nil 切片，外层返回消息零值。另用本地 HTTP 服务等待取消，[Generate](../internal/model/generate.go#L24) 在上游 2 秒期限到达后返回超时，服务端观察到取消。临时测试和样图均未写入仓库。
+
+三项 Skill 校验、19 份 Markdown 的本地引用与示例、上述五项专项测试、选项隔离及请求失败与取消的四项竞态测试、离线 `make verify` 均通过。未触发真实模型请求。尚未验证自动选择 Skill、独立生成整章、多图风格一致性或初学者实际掌握程度。
 
 <a name="d01-report-revision"></a>
 

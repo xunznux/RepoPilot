@@ -4,7 +4,6 @@ RepoPilot 用 Wine & Chord 的 Prompt Cache 长文校准讲解顺序、技术深
 
 - [公开文章](https://www.wineandchord.com/books/prompt-cache/)和[源码仓库](https://github.com/WineChord/books)可查看最新版本。
 - [文章源码 `docs/public/prompt-cache/index.html`](https://github.com/WineChord/books/blob/63aa5d8acd933f5d247a6179dc7d4400bbe0d5c7/docs/public/prompt-cache/index.html)和[视觉参考包 `docs/public/prompt-cache/assets/*.png`](https://github.com/WineChord/books/tree/63aa5d8acd933f5d247a6179dc7d4400bbe0d5c7/docs/public/prompt-cache/assets)固定在同一快照。下表定位以此为准。网页可能更新，页面实际引用的图片也可能来自 CDN。
-- 写作与制图方法分别取自 Rememorio 的 [article](https://github.com/Rememorio/blog/blob/9e948064afc4aea49f6ad12fb9b5fdffbae963cd/.codex/skills/article/SKILL.md) 和 [image](https://github.com/Rememorio/blog/blob/9e948064afc4aea49f6ad12fb9b5fdffbae963cd/.codex/skills/image/SKILL.md)，已按 RepoPilot 的中文学习报告与独立配图流程取舍。
 
 ## 从范本选一种做法
 
