@@ -2,6 +2,21 @@
 
 按时间倒序记录工程取舍。每条包含当时的问题、选择依据、已知结果和重评条件。结果可包含决策之后的复测，历史提交用 `git log --oneline -- docs/DECISIONS.md` 追踪。标为「回看」的内容是根据现有代码和证据补充的分析。
 
+<a name="adr-011"></a>
+
+## ADR-011 · D02 · 工具声明复用 ToolSpec，执行时分开传入授权范围和实参
+
+- **场景与选择**　`list_tree` 收到 `{"path":"."}` 时，只有应用知道要读哪个提交。把仓库和 SHA 也放在模型参数里会混淆授权来源，绑定在工具实例里又要随任务切换实例。[Tool](../internal/core/tool_execution.go#L9) 用 `Spec()` 提供 D01 的声明，每次执行单独接收上下文、应用指定的 [Scope](../internal/core/scope.go) 和本次 JSON 实参。调用方保留名称与调用 ID，执行结果用 [ToolResult](#adr-010) 表示。
+- **代价与边界**　`core.Repo` 表达任务范围，GitHub 的 [Repository](../internal/source/github/lock.go#L23) 表达已解析的清单。后续装配时需要显式转换，换来核心包不依赖 GitHub。按值传递仍会共享切片，调用双方要只读使用。工具还须在访问前校验范围和实参。
+- **证据与重评**　[包外测试](../internal/core/tool_execution_test.go#L57)中同一工具声明可交给模型选项，固定实参切换模拟提交后证据 SHA 随之改变。尚未验证真实授权。如果后续实现需要修改范围，先在装配边界复制嵌套切片，复测不同任务间的隔离与竞态。
+
+<a name="adr-010"></a>
+
+## ADR-010 · D02 · 工具执行结果命名为 ToolResult
+
+- **选择与依据**　技术方案修订 150 的 `Observation` 沿用 ReAct 术语。D02 还要求脱离模型直接调用 `list_tree`，此时 `ToolResult` 能直接说明返回值来自工具执行。开发者确认在 [Tool.Execute](feishu/TECHNICAL_PLAN.md#chapter-02) 和[结果定义](feishu/TECHNICAL_PLAN.md#chapter-03)中统一使用这个名字。
+- **影响与边界**　修订 151 只改类型名，保留字段、错误语义和 JSON 示例。结果描述本次目录查询，外层再用调用 ID 组装 [RoleTool 消息](../internal/core/message.go#L56)。改名时尚无 Go 实现，无需迁移调用方。若以后引入其他来源的观察数据，再按实际共用字段评估是否抽象。
+
 <a name="adr-009"></a>
 
 ## ADR-009 · D01 · 在模型请求前校验仓库清单，按用途选择输出字段

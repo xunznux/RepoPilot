@@ -1,6 +1,6 @@
 # RepoPilot｜开源工程实践助手 · 30 天技术方案与实施计划
 
-> [飞书原文](https://my.feishu.cn/wiki/JHgRwiXceiCvmRkUUA9c4pmBn9c) · 修订 150
+> [飞书原文](https://my.feishu.cn/wiki/JHgRwiXceiCvmRkUUA9c4pmBn9c) · 修订 151
 
 ## 产品定位与首版能力选择
 
@@ -246,7 +246,7 @@ type Reranker interface {
 }
 type Tool interface {
     Spec() ToolSpec
-    Execute(context.Context, Scope, json.RawMessage) (Observation, error)
+    Execute(context.Context, Scope, json.RawMessage) (ToolResult, error)
 }
 type Retriever interface {
     Search(context.Context, Scope, Query) ([]Evidence, error)
@@ -542,7 +542,7 @@ type Evidence struct {
     Start, End, RankBM25, RankDense int
     RRFScore float64
 }
-type Observation struct {
+type ToolResult struct {
     Code, Summary string
     Retryable, Truncated bool
     Evidence []Evidence
@@ -610,7 +610,7 @@ type Snapshot struct {
 
 **统一约束**　对象拒绝额外字段。路径、非空 query、正整数 number 按工具必填。k 默认 5，范围 1–20（search_issues 为 1–5），query 最长 500 字符。双仓研究由计划绑定每步一个 repo，模型不能提交令牌、任意 URL、仓库或 SHA。仅允许只读 GET；响应截断不可当作完整材料。
 
-**错误信封**　可纠正的工具失败转为 Observation，字段 code、summary、retryable、truncated、evidence。成功 code=OK，空集用 EMPTY，不可用用 UNAVAILABLE。BAD_ARGS 允许修正一次，FORBIDDEN 终止，超时用 TIMEOUT。内层重试禁用 SDK 自动重试或计入共享预算。
+**错误信封**　可纠正的工具失败转为 ToolResult，字段 code、summary、retryable、truncated、evidence。成功 code=OK，空集用 EMPTY，不可用用 UNAVAILABLE。BAD_ARGS 允许修正一次，FORBIDDEN 终止，超时用 TIMEOUT。内层重试禁用 SDK 自动重试或计入共享预算。
 
 **循环与收敛**　ask 预置 6 次模型请求、12 次工具调用；research 共 12 次模型请求、24 次工具调用。调用前扣减，整轮超出预算则本轮不启动。模型响应只接受最终结果或完整工具列表。先验证全轮 ID，后并发，按请求序写回。内容含指令的仓库片段不参与授权。
 
