@@ -2,13 +2,23 @@
 
 按时间倒序记录工程取舍。每条包含当时的问题、选择依据、已知结果和重评条件。结果可包含决策之后的复测，历史提交用 `git log --oneline -- docs/DECISIONS.md` 追踪。标为「回看」的内容是根据现有代码和证据补充的分析。
 
+<a name="adr-019"></a>
+
+## ADR-019 · D02 · 共享已校验的 Git 树，每次调用按任务授权生成结果
+
+- **问题**　按 [ADR-018](#adr-018) 逐层读取，连续三次列出 `flow/agent/react` 需要 15 次 GET。若直接按仓库、提交和路径复用首次调用的 `ToolResult`，只能看 `callback.go` 的任务也可能看到另外 5 个文件名。缓存 `TreeListing` 可以重新过滤，但该列表已丢弃子项 SHA，进入下一级时仍需重新定位。
+- **选择**　每个读取器持有[两张内存表](PROGRESS.md#d02-cache-tables)。[cachedRoot](../internal/source/github/tree_cache.go#L22) 按仓库与提交查根树 SHA，[cachedTree](../internal/source/github/tree_cache.go#L34) 按仓库与树 SHA 查完整的只读 `gitTree`。同仓不同提交指向同树时可以共享目录，证据仍标明当前提交。先检查清单和任务权限，每次从树生成新切片，按 [ADR-017](#adr-017) 筛选。清单换版时重建读取器。
+- **并发与失败**　[get](../internal/source/github/tree_cache.go#L62) 在锁内查表并登记首个加载者，网络请求和同键等待均在锁外。[fill](../internal/source/github/tree_cache.go#L106) 在收尾时关闭 `ready`，向所有等待者发布本次结果。等待者可单独取消。加载者取消时，仍有需求的等待者可接手。普通错误或截断结果由同批调用共享，不保留给下一次查询，不自动重试。完整的空树可以复用。见[并发流程与分支](PROGRESS.md#d02-cache-get)。
+- **锁选型 · 已确认保留 `sync.Mutex`**　每张表独立加锁。按[计划的 3 个并发读请求](feishu/TECHNICAL_PLAN.md#L421)，[全命中实验](PROGRESS.md#d02-lock-tests)中单次 `get` 的吞吐量基本相同，完整 `ReadDir` 的样本范围重叠。暂缓 [RWMutex + 双重检查](PROGRESS.md#d02-cache-lock)，省去未命中时换锁、复查和处理并发登记的分支。代价是同表命中也要串行查表，10 并发全命中时备选方案的 `ReadDir` 吞吐量约高 34%。若持续高并发下表锁等待成为瓶颈，再按真实读写比例复测 CPU、吞吐和 P99。改锁仍须保留按键登记和 `ready` 通知，复测请求次数、取消、错误与竞态。
+- **代价与回退**　Git 对象用固定标识定位，当前 CLI 随读取器释放缓存。每张表先保留至多 64 个已完成对象，满表时新对象只供当前一批读取。这里限制对象数，未限制总字节数或在途数量。64 是初始取值。若大树常驻内存过高或满表后重复访问明显，再按内存峰值、命中率和请求量评估字节预算及淘汰策略。若出现串用，先让读取循环直接调用 `rootTreeSHA` 与 `readTree`，按[缓存验收](PROGRESS.md#d02-cache-tests)复测授权、版本及请求数。
+
 <a name="adr-018"></a>
 
 ## ADR-018 · D02 · 用锁定提交定位根树，按树标识非递归读取一层
 
-- **问题与选择**　[ADR-017](#adr-017) 传入的 SHA 用来固定提交，GitHub 目录树接口需要定位具体的树。如果按默认分支读取，分支移动后可能把另一版本的目录写入证据。按[技术方案](feishu/TECHNICAL_PLAN.md#L366)，[rootTreeSHA](../internal/source/github/tree.go#L124) 先核对提交响应，再提取 `commit.tree.sha`。[readTree](../internal/source/github/tree.go#L201) 使用该标识读取直接子项，省略 `recursive`，再核对响应的树标识。证据保留提交号。
-- **权限边界**　`aa41363` 仅支持根目录。支持子目录后，读取器在构造时按仓库和提交复制清单中的 `Allow`，[联网前](../internal/source/github/tree.go#L103)检查请求目录是否在授权内或通往授权项。直接调用读取器也不能访问无关子树。读取器没有任务范围，原始目录可能包含兄弟项。[工具入口](#adr-017)仍须先检查本次任务能否发起查询，再按该任务过滤返回值。两处检查需保持路径规则一致。
-- **子目录定位**　[ReadDir](../internal/source/github/tree.go#L58) 从根树开始，每次只在当前树中精确查找一个路径段，取目录的 SHA 构造下一跳。固定主机，忽略响应 URL，拒绝重定向。复用检查同名冲突的映射，按名称保留对象标识和 Go 文件模式，校验整层后才允许继续。普通文件、链接和子模块均不能充当目录。到达目标后才转换成 [TreeListing](../internal/source/github/tree.go#L188)，Git 对象标识留在适配器内。
+- **问题与选择**　[ADR-017](#adr-017) 传入的 SHA 用来固定提交，GitHub 目录树接口需要定位具体的树。如果按默认分支读取，分支移动后可能把另一版本的目录写入证据。按[技术方案](feishu/TECHNICAL_PLAN.md#L366)，[rootTreeSHA](../internal/source/github/tree.go#L127) 先核对提交响应，再提取 `commit.tree.sha`。[readTree](../internal/source/github/tree.go#L204) 使用该标识读取直接子项，省略 `recursive`，再核对响应的树标识。证据保留提交号。
+- **权限边界**　`aa41363` 仅支持根目录。支持子目录后，读取器在构造时按仓库和提交复制清单中的 `Allow`，[联网前](../internal/source/github/tree.go#L106)检查请求目录是否在授权内或通往授权项。直接调用读取器也不能访问无关子树。读取器没有任务范围，原始目录可能包含兄弟项。[工具入口](#adr-017)仍须先检查本次任务能否发起查询，再按该任务过滤返回值。两处检查需保持路径规则一致。
+- **子目录定位**　[ReadDir](../internal/source/github/tree.go#L60) 从根树开始，每次只在当前树中精确查找一个路径段，取目录的 SHA 构造下一跳。固定主机，忽略响应 URL，拒绝重定向。复用检查同名冲突的映射，按名称保留对象标识和 Go 文件模式，校验整层后才允许继续。普通文件、链接和子模块均不能充当目录。到达目标后才转换成 [TreeListing](../internal/source/github/tree.go#L191)，Git 对象标识留在适配器内。
 - **截断与代价**　祖先树用于选择下次要访问的对象。若它被截断，即使看见了同名目录，也无法检查余下条目是否冲突，因此停止并返回空条目与截断标记。工具据此返回 `UNAVAILABLE`。这一保守选择可能放弃本可到达的目录。目标树只用于展示，已验证的可见项可以随截断标记返回。若实际出现大目录无法定位，再结合 D04 的补齐策略重评，不能把截断当作目录不存在。
 - **成本与保护**　首次读根目录需两次 GET。先用标准库匿名请求，整次读取共用 15 秒期限，每份 JSON 上限 8 MiB。两项均为初始实现值，大提交附带的变更可能触发上限。明确限流与拒绝访问分别分类，不在读取器内部重试。匿名限额不足时再接入显式只读凭据，验证凭据隔离和重定向保护。
 - **证据与重评**　[根目录测试](PROGRESS.md#d02-github-root-tests)与[逐层定位测试](PROGRESS.md#d02-github-path-tests)验证请求路径、次数、版本、异常和取消。无缓存查询深度为 d 的目录需要 d + 2 次串行 GET，读取 `flow/agent/react` 需要 5 次。已用本地 Git 对象核对结果，真实 GitHub 调用待验。今后复用目录树仍须按本次授权过滤。若缓存导致跨版本混用或污染，先停用缓存，恢复逐次定位和读取，复测同一目录在不同版本下的结果与请求次数。
@@ -29,7 +39,7 @@
 
 - **问题**　若只授权 `flow/agent/react/`，禁止列出 `flow` 会阻断逐层导航，允许展示整个 `flow` 又会泄露兄弟目录名。单个布尔值可以表达能否查询，无法同时说明允许展示的子项。直接返回授权清单还会列出不在当前层或实际不存在的路径。
 - **选择**　[checkListTreePermission](../internal/tools/list_tree_access.go#L27) 接收已通过清单校验的单仓 `Allow` 和解码后的请求路径。零值拒绝。请求位于目录授权之内时完整可见，位于授权目标上方时只保留相对路径首段，排序去重。文件 `a` 与目录 `a/` 保留不同标记。每层重新使用原始授权，避免把导航候选变成新授权。
-- **边界与代价**　根目录使用 `.`，其余请求使用规范相对路径，如 `compose`。直接检查原文，拒绝 `other/../compose`、`compose//sub` 和 `compose/`，防止清理后丢失跳转或空段。[allowsChild](../internal/tools/list_tree_access.go#L67) 对普通文件和目录逐项核对，完整可见也不接受链接或跨层名称。部分可见时要构造并排序候选切片，换来按名称和类型二分查找。[数据源适配器](../internal/source/github/tree.go#L155)已将 Git 类型和模式显式映射为 Go 文件类型。
+- **边界与代价**　根目录使用 `.`，其余请求使用规范相对路径，如 `compose`。直接检查原文，拒绝 `other/../compose`、`compose//sub` 和 `compose/`，防止清理后丢失跳转或空段。[allowsChild](../internal/tools/list_tree_access.go#L67) 对普通文件和目录逐项核对，完整可见也不接受链接或跨层名称。部分可见时要构造并排序候选切片，换来按名称和类型二分查找。[数据源适配器](../internal/source/github/tree.go#L158)已将 Git 类型和模式显式映射为 Go 文件类型。
 - **证据与重评**　[纯函数和反例测试](PROGRESS.md#d02-list-access-tests)通过。[执行入口](#adr-017)已验证单仓绑定、锁定 SHA 和越权零读取。[本地 HTTP 请求数](PROGRESS.md#d02-github-root-tests)已验证，GitHub 真实返回过滤待验。若大清单重复列举出现瓶颈，可为同一仓库、提交和授权版本预建只读目录索引，保留三种状态与按类型过滤，逐项对照当前实现。若索引复用有误则退回每次从原始授权计算。
 
 <a name="adr-015"></a>

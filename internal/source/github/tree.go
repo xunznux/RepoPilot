@@ -29,6 +29,8 @@ type TreeReader struct {
 	locked  map[Revision][]string
 	baseURL string
 	client  http.Client
+	roots   objectCache[Revision, string] // 仓库 + 提交 SHA → 根树 SHA。命中时跳过提交查询。
+	trees   objectCache[treeKey, gitTree] // 仓库 + 树 SHA → 单层目录。根树和子树共用此表，同仓不同提交可复用同一棵树。
 }
 
 // NewTreeReader
@@ -53,26 +55,27 @@ func NewTreeReader(repos []Repository) *TreeReader {
 // ReadDir
 // 输入：ctx 控制查询期限，repo 是 owner/repo，sha 是锁定的提交 SHA，dir 是 "." 或规范相对目录。
 // 输出：返回目标层的直接子项和截断标记。祖先截断时只返回截断标记，其他失败返回零值和错误。
-// 逻辑简述：先检查清单上限，再从根树沿路径逐段取子树 SHA。每次只读一层，调用方负责按任务授权过滤。
-// case：flow/agent/react 依次读取提交、根树、flow 树、agent 树和 react 树，只返回 react 的直接子项。
+// 逻辑简述：先检查清单上限，再逐段定位。只复用已校验的对象，每次为调用方生成独立列表，按任务过滤由工具负责。
+// case：首次查 flow/agent/react 要读提交和四棵树。缓存全部命中时不发请求，仍只返回 react 的直接子项。
 func (r *TreeReader) ReadDir(ctx context.Context, repo, sha, dir string) (core.TreeListing, error) {
-	if !allowsTreeDir(r.locked[Revision{Repo: repo, SHA: sha}], dir) {
+	revision := Revision{Repo: repo, SHA: sha}
+	if !allowsTreeDir(r.locked[revision], dir) {
 		return core.TreeListing{}, fs.ErrPermission
 	}
 	// 整条路径共用一个期限，不能每进入一层就重新获得 15 秒。
 	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
-	treeSHA, err := r.rootTreeSHA(ctx, repo, sha)
+	treeSHA, err := r.cachedRoot(ctx, revision)
 	if err != nil {
 		return core.TreeListing{}, err
 	}
 	for {
-		tree, err := r.readTree(ctx, repo, treeSHA)
+		tree, err := r.cachedTree(ctx, repo, treeSHA)
 		if err != nil {
 			return core.TreeListing{}, err
 		}
 		if dir == "." || dir == "" {
-			// 初始请求为根，或路径段已用完。只有目标树的条目能成为结果。
+			// 已到目标目录。每次新建列表，调用方按任务权限筛选时不会修改共享的树。
 			return tree.listing(), nil
 		}
 		if tree.truncated {
