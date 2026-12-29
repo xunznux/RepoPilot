@@ -101,27 +101,37 @@ func TestTreeReaderListRoot(t *testing.T) {
 	}
 }
 
+// TestTreeReaderBindsRevision
+// 输入：未锁定的仓库或提交，以及越界或不规范的目录。
+// 输出：每次都返回 fs.ErrPermission，HTTP 请求数为零。
+// 逻辑简述：绕过工具直接调用读取器，并在构造后修改传入清单，验证授权上限不会被改写。
 func TestTreeReaderBindsRevision(t *testing.T) {
-	repos, err := loadTestLock(t, testLock)
+	repos, err := loadTestLock(t, strings.Replace(testLock, `"schema/"`, `"schema/","flow/agent/react/"`, 1))
 	if err != nil {
 		t.Fatal(err)
 	}
 	reader := testTreeReader(t, repos, func(w http.ResponseWriter, r *http.Request) {
-		t.Error("未绑定的仓库、提交或不支持的路径不能触发请求")
+		t.Error("未绑定的仓库、提交或越界路径不能触发请求")
 		w.WriteHeader(http.StatusBadRequest)
 	})
+	repos[0].Allow[0] = "private/"
 	for _, tc := range []struct {
 		name, sha, dir string
-		want           error
 	}{
-		{repos[1].Repo, repos[0].SHA, ".", fs.ErrPermission},
-		{repos[0].Repo, repos[1].SHA, ".", fs.ErrPermission},
-		{repos[0].Repo, "main", ".", fs.ErrPermission},
-		{repos[0].Repo, repos[0].SHA, "../other", errors.ErrUnsupported},
-		{repos[0].Repo, repos[0].SHA, "schema", errors.ErrUnsupported},
+		{repos[1].Repo, repos[0].SHA, "."},
+		{repos[0].Repo, repos[1].SHA, "."},
+		{repos[0].Repo, "main", "."},
+		{repos[0].Repo, repos[0].SHA, "private"},
+		{repos[0].Repo, repos[0].SHA, "README.md"},
+		{repos[0].Repo, repos[0].SHA, "flow/agent/multiagent"},
+		{repos[0].Repo, repos[0].SHA, "flow/age"},
+		{repos[0].Repo, repos[0].SHA, "schema_extra"},
+		{repos[0].Repo, repos[0].SHA, "schema/../other"},
+		{repos[0].Repo, repos[0].SHA, "schema//a"},
+		{repos[0].Repo, repos[0].SHA, "schema/..\\other"},
 	} {
-		if _, err := reader.ReadDir(t.Context(), tc.name, tc.sha, tc.dir); !errors.Is(err, tc.want) {
-			t.Fatal("不能从其他仓库、提交或路径回退到根目录")
+		if _, err := reader.ReadDir(t.Context(), tc.name, tc.sha, tc.dir); !errors.Is(err, fs.ErrPermission) {
+			t.Errorf("不允许从其他仓库、提交或路径 %q 回退到根目录，得到 %v", tc.dir, err)
 		}
 	}
 }

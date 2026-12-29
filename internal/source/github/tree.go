@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"net"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -25,19 +26,19 @@ var (
 
 // TreeReader 按锁定版本读取 GitHub 的目录元数据。任务授权和可见子项过滤由 list_tree 负责。
 type TreeReader struct {
-	locked  map[Revision]bool
+	locked  map[Revision][]string
 	baseURL string
 	client  http.Client
 }
 
 // NewTreeReader
 // 输入：repos 是 LoadLock 已校验的仓库清单。
-// 输出：绑定仓库与提交的 *TreeReader。
-// 逻辑简述：按仓库名和提交 SHA 的组合建表，固定 GitHub API 地址并禁止重定向。构造时不联网。
+// 输出：绑定仓库、提交与清单读取上限的 *TreeReader。
+// 逻辑简述：按仓库和提交复制 Allow，固定 GitHub API 地址并禁止重定向。构造时不联网。
 func NewTreeReader(repos []Repository) *TreeReader {
-	locked := make(map[Revision]bool, len(repos))
+	locked := make(map[Revision][]string, len(repos))
 	for _, repo := range repos {
-		locked[repo.Revision] = true
+		locked[repo.Revision] = slices.Clone(repo.Allow)
 	}
 	return &TreeReader{
 		locked:  locked,
@@ -50,26 +51,69 @@ func NewTreeReader(repos []Repository) *TreeReader {
 }
 
 // ReadDir
-// 输入：ctx 控制查询期限，repo 是 owner/repo，sha 是锁定的提交 SHA，dir 当前只支持根目录 "."。
-// 输出：成功返回包含直接子项和截断标记的 core.TreeListing，失败返回零值和错误。
-// 逻辑简述：核对仓库与提交，先查根树 SHA，再非递归读取一层。两次请求共用 15 秒上限，调用方负责按任务授权过滤。
-// case：未锁定的版本返回 fs.ErrPermission，已锁定版本的非根路径返回 errors.ErrUnsupported，均不发请求。
+// 输入：ctx 控制查询期限，repo 是 owner/repo，sha 是锁定的提交 SHA，dir 是 "." 或规范相对目录。
+// 输出：返回目标层的直接子项和截断标记。祖先截断时只返回截断标记，其他失败返回零值和错误。
+// 逻辑简述：先检查清单上限，再从根树沿路径逐段取子树 SHA。每次只读一层，调用方负责按任务授权过滤。
+// case：flow/agent/react 依次读取提交、根树、flow 树、agent 树和 react 树，只返回 react 的直接子项。
 func (r *TreeReader) ReadDir(ctx context.Context, repo, sha, dir string) (core.TreeListing, error) {
-	if !r.locked[Revision{Repo: repo, SHA: sha}] {
+	if !allowsTreeDir(r.locked[Revision{Repo: repo, SHA: sha}], dir) {
 		return core.TreeListing{}, fs.ErrPermission
 	}
-	if dir != "." {
-		// 子目录需要按路径段查找对应子树，不能把根树当成子目录的查询结果。
-		return core.TreeListing{}, errors.ErrUnsupported
-	}
-	// 两次 GET 共用一次目录查询的期限，调用方更短的截止时间仍然生效。
+	// 整条路径共用一个期限，不能每进入一层就重新获得 15 秒。
 	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
-	root, err := r.rootTreeSHA(ctx, repo, sha)
+	treeSHA, err := r.rootTreeSHA(ctx, repo, sha)
 	if err != nil {
 		return core.TreeListing{}, err
 	}
-	return r.readTree(ctx, repo, root)
+	for {
+		tree, err := r.readTree(ctx, repo, treeSHA)
+		if err != nil {
+			return core.TreeListing{}, err
+		}
+		if dir == "." || dir == "" {
+			// 初始请求为根，或路径段已用完。只有目标树的条目能成为结果。
+			return tree.listing(), nil
+		}
+		if tree.truncated {
+			// 祖先不完整，无法核对整层是否有同名冲突。丢弃祖先条目，保留截断原因。
+			return core.TreeListing{Truncated: true}, nil
+		}
+		name, rest, _ := strings.Cut(dir, "/")
+		child, ok := tree.entries[name]
+		if !ok {
+			return core.TreeListing{}, fs.ErrNotExist
+		}
+		if child.mode.IsRegular() {
+			return core.TreeListing{}, fs.ErrInvalid
+		}
+		if !child.mode.IsDir() {
+			// 链接和子模块可能指向授权范围之外，不能跟随它们继续查询。
+			return core.TreeListing{}, fs.ErrPermission
+		}
+		treeSHA, dir = child.sha, rest
+	}
+}
+
+// allowsTreeDir
+// 输入：allow 是锁定仓库和提交对应的读取上限，dir 是请求目录原文。
+// 输出：只有授权目录、其后代或通往授权项的祖先目录返回 true。
+// 逻辑简述：直接调用读取器也要在联网前检查路径。保留目录分隔符，分别判断清单覆盖和祖先导航。
+// case：只授权 flow/agent/react/ 时，允许定位 flow/agent，拒绝 flow/agent/multiagent。
+func allowsTreeDir(allow []string, dir string) bool {
+	if dir == "." {
+		return len(allow) > 0
+	}
+	if !fs.ValidPath(dir) || strings.ContainsAny(dir, "\\:\x00\r\n") {
+		return false
+	}
+	prefix := dir + "/"
+	for _, rule := range allow {
+		if ruleCovers(rule, prefix) || strings.HasPrefix(rule, prefix) {
+			return true
+		}
+	}
+	return false
 }
 
 // rootTreeSHA
@@ -126,12 +170,35 @@ func (e gitTreeEntry) fileMode() (fs.FileMode, error) {
 	}
 }
 
+// gitTree 只在适配器内保留对象标识。每层校验完毕后才能用名称查找下一棵树。
+type gitTree struct {
+	entries   map[string]gitObject
+	truncated bool
+}
+
+type gitObject struct {
+	mode fs.FileMode
+	sha  string
+}
+
+// listing
+// 输入：已完成整层校验的目标树。
+// 输出：仅包含直接子项名称、Go 文件类型和截断标记的 core.TreeListing。
+// 逻辑简述：移除 Git 内部对象标识，按任务授权过滤和排序的工作交给工具层。
+func (tree gitTree) listing() core.TreeListing {
+	listing := core.TreeListing{Truncated: tree.truncated, Entries: make([]core.TreeEntry, 0, len(tree.entries))}
+	for name, item := range tree.entries {
+		listing.Entries = append(listing.Entries, core.TreeEntry{Name: name, Mode: item.mode})
+	}
+	return listing
+}
+
 // readTree
 // 输入：ctx 是请求上下文，repo 是仓库名，sha 是要列举的目录树 SHA。
-// 输出：成功返回保留上游截断标记的 core.TreeListing，失败返回零值和错误。
+// 输出：成功返回按名称查找的 gitTree，保留对象 SHA、文件模式和上游截断标记。失败返回零值和错误。
 // 逻辑简述：省略 recursive 参数读取一层，核对树标识、条目列表和截断标记，再检查每项的名称、对象 SHA 和文件类型。
 // case：同名同属性的条目只保留一份。同名条目指向不同对象时拒绝整层，不返回部分数据。
-func (r *TreeReader) readTree(ctx context.Context, repo, sha string) (core.TreeListing, error) {
+func (r *TreeReader) readTree(ctx context.Context, repo, sha string) (gitTree, error) {
 	var result struct {
 		SHA       string         `json:"sha"`
 		Tree      []gitTreeEntry `json:"tree"`
@@ -139,35 +206,31 @@ func (r *TreeReader) readTree(ctx context.Context, repo, sha string) (core.TreeL
 	}
 	// GitHub 只要收到 recursive 参数就会递归，传 false 也一样。读取一层要省略整个参数。
 	if err := r.getJSON(ctx, repo, "git/trees/"+sha, &result); err != nil {
-		return core.TreeListing{}, err
+		return gitTree{}, err
 	}
 	// 缺少 tree 或 truncated 时无法判断目录是否完整，不能按 Go 零值推断为空。
 	if result.SHA != sha || result.Tree == nil || result.Truncated == nil {
-		return core.TreeListing{}, errInvalidTreeResponse
+		return gitTree{}, errInvalidTreeResponse
 	}
-	listing := core.TreeListing{Truncated: *result.Truncated}
-	seen := make(map[string]int, len(result.Tree))
-	for i, entry := range result.Tree {
+	tree := gitTree{entries: make(map[string]gitObject, len(result.Tree)), truncated: *result.Truncated}
+	for _, entry := range result.Tree {
 		// 单层树的 path 只能是一个名称。不能在收到跨层路径时自行截取首段。
 		if entry.Path == "." || !fs.ValidPath(entry.Path) || strings.ContainsAny(entry.Path, "/\x00") ||
 			!fullSHA.MatchString(entry.SHA) {
-			return core.TreeListing{}, errInvalidTreeResponse
+			return gitTree{}, errInvalidTreeResponse
 		}
-		// 同一名称不能同时指向目录和链接，也不能对应不同的对象。冲突时整层作废。
-		if prior, ok := seen[entry.Path]; ok {
-			if result.Tree[prior] != entry {
-				return core.TreeListing{}, errInvalidTreeResponse
-			}
-			continue
-		}
-		seen[entry.Path] = i
 		mode, err := entry.fileMode()
 		if err != nil {
-			return core.TreeListing{}, err
+			return gitTree{}, err
 		}
-		listing.Entries = append(listing.Entries, core.TreeEntry{Name: entry.Path, Mode: mode})
+		item := gitObject{mode: mode, sha: entry.SHA}
+		// 同名条目必须指向同一对象且模式一致。即使已经看到了目标目录，也要检查后续条目。
+		if prior, ok := tree.entries[entry.Path]; ok && prior != item {
+			return gitTree{}, errInvalidTreeResponse
+		}
+		tree.entries[entry.Path] = item
 	}
-	return listing, nil
+	return tree, nil
 }
 
 // getJSON
