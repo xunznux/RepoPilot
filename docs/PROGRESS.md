@@ -1,6 +1,6 @@
 # RepoPilot 开发记录
 
-**当前进度**　[D02 · 实现工具契约和注册表](#d02) · `IN_PROGRESS` · FR01 · 路线 A · `feat/d02-tool-registry` 从 `main` 的 `17d1f08` 开出。[Tool 契约](../internal/core/tool_execution.go#L9)已提交为 `fe4dc87`，[Registry](../internal/tools/registry.go#L25) 已提交为 `1838599`，[list_tree 实参解析](#d02-args)已提交为 `416aeed`，[清单授权冲突检查](#d02-allow)已提交为 `ab91a36`，[排序和前缀树优化](#d02-allow-sort)已提交为 `2eb56a9`，[列目录权限判断](#d02-list-scope)已提交为 `1be2e92`。[list_tree.Execute](#d02-list-execute) 已提交为 `dc69c12`。[GitHub 根目录读取](#d02-github-root)已提交为 `aa41363`，方法注释已提交为 `15aad0c`。[子目录定位](#d02-github-path)已提交为 `39faef8`。[目录树缓存](#d02-cache)已提交为 `0912529`，按 [ADR-019](DECISIONS.md#adr-019) 保留 `sync.Mutex`。根目录真实验收和离线回放已通过，待本人独立讲解。
+**当前进度**　[D02 · 实现工具契约和注册表](#d02) · `IN_PROGRESS` · FR01 · 路线 A · `feat/d02-tool-registry` 从 `main` 的 `17d1f08` 开出。[Tool 契约](../internal/core/tool_execution.go#L9)已提交为 `fe4dc87`，[Registry](../internal/tools/registry.go#L25) 已提交为 `1838599`，[list_tree 实参解析](#d02-args)已提交为 `416aeed`，[清单授权冲突检查](#d02-allow)已提交为 `ab91a36`，[排序和前缀树优化](#d02-allow-sort)已提交为 `2eb56a9`，[列目录权限判断](#d02-list-scope)已提交为 `1be2e92`。[list_tree.Execute](#d02-list-execute) 已提交为 `dc69c12`。[GitHub 根目录读取](#d02-github-root)已提交为 `aa41363`，方法注释已提交为 `15aad0c`。[子目录定位](#d02-github-path)已提交为 `39faef8`。[目录树缓存](#d02-cache)已提交为 `0912529`，按 [ADR-019](DECISIONS.md#adr-019) 保留 `sync.Mutex`。根目录真实验收和离线回放已提交为 `8544e84`，待本人独立讲解。
 
 **最近验证**　[GitHub 真实验收](#d02-live)与[脱敏回放](#d02-replay)分别通过。Eino 提交 `2a53e467` 指向根树 `0c804213`，原始根目录 25 项，按授权保留 6 项，含 `compose/`。子目录与[缓存并发](#d02-cache-tests)仍以离线实验证据为准。D01 已合入 `main`，25/25 完成。
 
@@ -761,7 +761,7 @@ Lock → 第二次查表
 
 <a name="d02-live"></a>
 
-**GitHub 真实验收 · 起点 `0912529`**　缓存提交后工作区干净。用 `lark-cli` 核对技术方案修订 154、手册修订 29，D02 直接调用工具、核对根目录和保留脱敏回放的条件与本地一致。先在 `RP_LIVE=0` 下跑离线测试，再用 `RP_LIVE=1 go test -count=1 -v -run '^TestListTreeLive$' ./internal/source/github` 运行[真实测试](../internal/source/github/tree_acceptance_test.go#L18)。没有使用模型、数据库、本地索引或 GitHub 令牌。
+**GitHub 真实验收 · `0912529` → `8544e84`**　缓存提交后工作区干净。用 `lark-cli` 核对技术方案修订 154、手册修订 29，D02 直接调用工具、核对根目录和保留脱敏回放的条件与本地一致。先在 `RP_LIVE=0` 下跑离线测试，再用 `RP_LIVE=1 go test -count=1 -v -run '^TestListTreeLive$' ./internal/source/github` 运行[真实测试](../internal/source/github/tree_acceptance_test.go#L18)。没有使用模型、数据库、本地索引或 GitHub 令牌。
 
 **请求与证据**　采样时用临时 `go test -overlay` 包装测试读取器的 HTTP 传输层。分别核对两个匿名 GET 的主机、路径、顺序和状态，原始响应交回生产代码处理。未保存原始响应、请求头或完整日志。移除临时覆盖后单独运行真实测试通过，另用 `RP_LIVE=1 go test -count=1 -v ./...` 复测通过。
 
@@ -779,6 +779,8 @@ Lock → 第二次查表
 **回放与故障注入**　[回放测试](../internal/source/github/tree_acceptance_test.go#L31) 读取样本，独立从第二份样本获取预期树 SHA。本地服务只按顺序接受两次匿名 GET，逐字匹配请求 URI。运行 `RP_LIVE=0 go test -race -count=20 -run '^TestListTreeReplay$' ./internal/source/github` 通过。临时替换树 SHA、增加 `recursive=false`、跳过可见性检查、篡改证据提交、增加跨层条目和误报截断，六种错误均被检出。临时覆盖已清理。
 
 **隔离与回归**　显式开启真实测试并为该进程指定不可用的本地代理，测试按预期失败，没有回退到回放。`RP_LIVE=1 GOFLAGS='-count=1 -v' make verify` 中真实测试显示 SKIP，回放显示 PASS。离线复测额外字段、越界路径、未知工具、重复注册、清单重叠时 doctor 退出 2 且零模型请求，以及 HTTP 失败分类通过。设置 `GOPROXY=off RP_LIVE=0`，全量测试、竞态检测、`go vet ./...`、`go build ./...`、`go mod verify` 和 `make verify` 通过。产品接口、依赖、锁清单与技术方案均未变。
+
+**单测调试**　[launch.json](../.vscode/launch.json) 保留原有的 `Launch Package`，增加根目录回放、选中函数、当前包、缓存组和显式联网五个入口。测试进程在包目录运行，以便按相对路径打开锁清单和样本。通过 Delve 1.28.0 的 DAP 接口验证四个离线配置，回放命中 [Execute 第 95 行](../internal/tools/list_tree.go#L95)，选中 `TestRegistryUnknownTool` 只运行一项，`internal/tools` 包和缓存组分别运行 22 项和 6 项。继续执行均通过。真实测试已用 Go 命令验收，本次未用调试器联网。见[断点使用说明](../README.md#断点调试-go-单测)。
 
 <a name="d02-learning"></a>
 

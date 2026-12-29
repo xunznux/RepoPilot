@@ -39,6 +39,12 @@ RP_LIVE=1 go test -count=1 -v -run '^TestListTreeLive$' ./internal/source/github
 
 真实测试默认显示 `SKIP`。`-count=1` 避免复用上一次测试结果。显式开启后，超时、限流或证据不符会使测试失败，不会自动回退到回放。两种测试均不改写[脱敏样本](testdata/github/)。变更锁定提交或授权时，需重新核对预期可见项和样本版本。
 
+### 断点调试 Go 单测
+
+用已安装 Go 扩展和 Delve 的编辑器打开仓库根目录。在 [Execute](internal/tools/list_tree.go#L95) 设置断点，从「运行和调试」选择 [UT · list_tree 根目录回放（离线）](.vscode/launch.json)，按 F5。进入 [ReadDir](internal/source/github/tree.go#L66) 创建超时上下文后，断点暂停也会消耗 15 秒的查询期限。
+
+调试任意单测时，在 `*_test.go` 中只选中函数名（例如 `TestTreeCacheWaiters`），选择「UT · 选中的测试函数名（离线）」并按 F5。也可直接选择当前 Go 包或目录树缓存组。只有名称标为「联网」的配置会启用 GitHub 真实验收。
+
 ## 开发配置
 
 项目内包统一使用 `xunznux.top/repopilot` 作为导入前缀。本地开发直接使用仓库根目录的 [go.mod](go.mod)，无需配置 DNS。按模块路径远程安装前，需在个人域名上配置指向实际 Git 仓库的 HTTPS `go-import` 元数据，详见 [ADR-003](docs/DECISIONS.md)。
