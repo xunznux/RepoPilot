@@ -1,8 +1,8 @@
 # RepoPilot 开发记录
 
-**当前进度**　[D02 · 实现工具契约和注册表](#d02) · `IN_PROGRESS` · FR01 · 路线 A · `feat/d02-tool-registry` 从 `main` 的 `17d1f08` 开出。[Tool 契约](../internal/core/tool_execution.go#L9)已提交为 `fe4dc87`，[Registry](../internal/tools/registry.go#L25) 已提交为 `1838599`，[list_tree 实参解析](#d02-args)已提交为 `416aeed`，[清单授权冲突检查](#d02-allow)已提交为 `ab91a36`，[排序和前缀树优化](#d02-allow-sort)已提交为 `2eb56a9`，[列目录权限判断](#d02-list-scope)已提交为 `1be2e92`。[list_tree.Execute](#d02-list-execute) 已接入参数与单仓权限校验，数据源使用测试替身。
+**当前进度**　[D02 · 实现工具契约和注册表](#d02) · `IN_PROGRESS` · FR01 · 路线 A · `feat/d02-tool-registry` 从 `main` 的 `17d1f08` 开出。[Tool 契约](../internal/core/tool_execution.go#L9)已提交为 `fe4dc87`，[Registry](../internal/tools/registry.go#L25) 已提交为 `1838599`，[list_tree 实参解析](#d02-args)已提交为 `416aeed`，[清单授权冲突检查](#d02-allow)已提交为 `ab91a36`，[排序和前缀树优化](#d02-allow-sort)已提交为 `2eb56a9`，[列目录权限判断](#d02-list-scope)已提交为 `1be2e92`。[list_tree.Execute](#d02-list-execute) 已提交为 `dc69c12`。[GitHub 根目录读取](#d02-github-root)已在本地 HTTP 服务上验证。
 
-**最近验证**　[执行入口专项测试和六项故障注入](#d02-list-execute-tests)通过。直调和查表调用中，错误参数与越权请求都未调用读目录方法。已验证并发任务隔离、逐层导航和截断。尚未测 HTTP 请求次数、GitHub 真实调用或脱敏回放。D01 已合入 `main`，25/25 完成。
+**最近验证**　[根目录专项测试和七项故障注入](#d02-github-root-tests)通过。未缓存时正常查询两次 GET，四种非法请求均为零次。测试使用正式仓库清单和模拟响应，尚未进行 GitHub 真实调用或脱敏回放。D01 已合入 `main`，25/25 完成。
 
 **学习材料**　[D01 章导读](architecture/v0.1/D01/README.md) · [第二项参数截断的处理](architecture/v0.1/D01/05-response.md#batch) · [本章复盘与练习](architecture/v0.1/D01/review.md)。已对照 [D00 工程准备](#d00)、[D01 实现与变更](#d01-changes) 和[工程决策](DECISIONS.md)复核原因与影响。更多厂商的接入取舍见[多厂商设计时机](#d01-provider-design)。
 
@@ -10,13 +10,13 @@
 
 **专题博客**　按新版 blog-series 重写 [D01 · 模型说要查目录，程序拿到了什么？](blog/repopilot/d01.html)。已核对[离线网页和六幅图](#d01-blog-revision)，未发布。
 
-**下一步**　在 `internal/source/github` 用本地 HTTP 测试服务验证从锁定 commit SHA 解析根 tree SHA，再非递归请求根树并显式转换 Git 条目类型。接入 [ReadDirFunc](../internal/tools/list_tree.go#L17) 后，分别统计有效请求与越权请求的 HTTP 次数。
+**下一步**　在 `internal/source/github` 用 `flow/agent/react` 验证怎样从根树逐段取得目标子树 SHA。只访问路径上的目录树，测试遇到链接、缺失项或截断时能否安全停止。
 
 **阻塞**　当前无阻塞。D02 真实验收需访问 GitHub 公开 API，可先匿名请求。工具执行无需模型或本地索引。
 
 | 开发日 | 状态 | 设计思想与原则 | 快速定位 |
 | --- | --- | --- | --- |
-| [D02 · 实现工具契约和注册表](#d02) | IN_PROGRESS | [工具契约与注册](#d02-principles) · [校验位置](#d02-p06) · [抽象时机](#d02-p07) · [授权边界](#d02-p12) · [错误顺序](#d02-p13) · [性能取舍](#d02-p14) · [默认拒绝](#d02-p15) · [零读取](#d02-p16) · [空集判断](#d02-p17) | [设计问答](#d02-qa) · [验收证据](#d02-tests) · [自测](#d02-learning) |
+| [D02 · 实现工具契约和注册表](#d02) | IN_PROGRESS | [工具契约与注册](#d02-principles) · [校验位置](#d02-p06) · [抽象时机](#d02-p07) · [授权边界](#d02-p12) · [错误顺序](#d02-p13) · [性能取舍](#d02-p14) · [默认拒绝](#d02-p15) · [零读取](#d02-p16) · [空集判断](#d02-p17) · [提交与目录树](#d02-p18) | [设计问答](#d02-qa) · [验收证据](#d02-tests) · [自测](#d02-learning) |
 | [D01 · 锁定仓库与模型协议](#d01) | DONE | [架构演进、协议与验证](#d01-principles) | [设计与选型](#d01-design) · [设计问答](#d01-qa) · [多厂商取舍](#d01-provider-design) · [实现与变更](#d01-changes) · [验收证据](#d01-tests) · [问题与改进](#d01-fixes) · [自测](#d01-learning) · [日终复盘](#d01-review) |
 | [D00 · 工程准备](#d00) | DONE | [可复现性与证据边界](#d00-principles) | [验收证据](#d00-tests) · [问题与改进](#d00-fixes) · [日终复盘](#d00-review) |
 
@@ -40,7 +40,8 @@ FR01 仓库范围 · P0 · 2026-12-28 · [D02 计划](feishu/TECHNICAL_PLAN.md#c
 - [x] 对已校验的单仓授权计算拒绝、部分可见和完整可见三种状态，按名称和类型判断当前层子项能否展示。
 - [x] 在 `Execute` 中接入解析器和 `Scope` 校验。缺少路径、额外字段和越界路径均失败，读目录替身调用次数为零。
 - [x] 按本次授权过滤数据源返回的直接子项，按路径排序去重，最多 100 项并保留上游截断标记。
-- [ ] 用锁定提交解析根树 SHA，非递归读取 GitHub 目录树并缓存。接入后复测非法参数和越界路径的 HTTP 请求数为零。
+- [x] 用本地 HTTP 服务验证从锁定提交解析根树 SHA，非递归读取一层，非法参数和越界路径的 HTTP 请求数为零。
+- [ ] 按路径段定位子目录，并缓存已读目录树。复测重复请求次数、版本与任务隔离。
 - [ ] 真实调用返回根目录中的 `compose`，保留一次脱敏响应，另做离线回放和异常测试。
 - [ ] 本人独立讲解从工具名到 Go 方法的调用过程、权限边界和失败用例。
 
@@ -76,7 +77,7 @@ FR01 仓库范围 · P0 · 2026-12-28 · [D02 计划](feishu/TECHNICAL_PLAN.md#c
 
 **已接入执行入口**　D01 的[模型适配器](../internal/model/response.go#L126)只确认实参是 JSON 对象，保留调用原文。Go 调用方可以绕过模型和注册表，直接调用 [Execute](../internal/tools/list_tree.go#L75)。两条路径都先经 [parseListTreeArgs](../internal/tools/list_tree_args.go#L15) 检查必填的非空字符串 `path`，失败返回 `BAD_ARGS`。格式正确但超出应用绑定范围时返回 `FORBIDDEN`。[两类失败](../internal/tools/list_tree_test.go#L40)均未触发数据源读取。
 
-**参考与取舍**　Eino `2a53e467` 的 [InvokableRun](https://github.com/cloudwego/eino/blob/2a53e467b071335fc9010f829f7a9aae76743668/components/tool/utils/invokable_func.go#L174-L197) 默认解码到类型参数指定的 Go 类型，再调用绑定函数。这段代码没有逐项执行声明中的 Schema 约束。eino-ext `03db0f5c` 的 [NewTool](https://github.com/cloudwego/eino-ext/blob/03db0f5c5bdf69f798db7ca6418fa499cf86a228/components/tool/wikipedia/wikipedia.go#L67-L80) 将具体方法 `w.Search` 交给该类包装器。WeKnora `3d8a8142` 的 [ToolRegistry.execute](https://github.com/Tencent/WeKnora/blob/3d8a814284a4622f48c9353df37044d3c8265142/internal/agent/tools/registry.go#L221-L245) 统一安排执行，调用自定义校验或通用 Schema 校验，[列目录工具](https://github.com/Tencent/WeKnora/blob/3d8a814284a4622f48c9353df37044d3c8265142/internal/agent/tools/sandbox_ls.go#L166-L190)仍要结合工作区检查目标。RepoPilot 的 [Lookup](../internal/tools/registry.go#L59) 只查对象。先在工具内落实规则，第二个工具出现相同解码要求时，再评估提取公共函数，复测两者对重复键和额外字段的处理。
+**参考与取舍**　Eino `2a53e467` 的 [InvokableRun](https://github.com/cloudwego/eino/blob/2a53e467b071335fc9010f829f7a9aae76743668/components/tool/utils/invokable_func.go#L174-L197) 默认解码到类型参数指定的 Go 类型，再调用绑定函数。这段代码没有逐项执行声明中的 Schema 约束。eino-ext `03db0f5c` 的 [NewTool](https://github.com/cloudwego/eino-ext/blob/03db0f5c5bdf69f798db7ca6418fa499cf86a228/components/tool/wikipedia/wikipedia.go#L67-L80) 将具体方法 `w.Search` 交给该类包装器。WeKnora `3d8a8142` 的 [ToolRegistry.execute](https://github.com/Tencent/WeKnora/blob/3d8a814284a4622f48c9353df37044d3c8265142/internal/agent/tools/registry.go#L221-L245) 统一安排执行，调用自定义校验或通用 Schema 校验，[列目录工具](https://github.com/Tencent/WeKnora/blob/3d8a814284a4622f48c9353df37044d3c8265142/internal/agent/tools/sandbox_ls.go#L166-L190)仍要结合工作区检查目标。RepoPilot 的 [Lookup](../internal/tools/registry.go#L60) 只查对象。先在工具内落实规则，第二个工具出现相同解码要求时，再评估提取公共函数，复测两者对重复键和额外字段的处理。
 
 #### 为什么要在 Go 解码成功后再检查 Path？
 
@@ -110,7 +111,7 @@ FR01 仓库范围 · P0 · 2026-12-28 · [D02 计划](feishu/TECHNICAL_PLAN.md#c
 
 **为什么要保留目录标记？**　假设 `allow` 同时有文件 `a` 和路径 `a/x.go`，根目录的候选要同时保留 `a`、`a/`。实际条目是文件就按文件检查，是目录就只能导航到 `x.go`。若只按裸名称去重，容易把文件授权扩大为整个目录的读取权。见[同名与去重测试](../internal/tools/list_tree_access_test.go#L67)。
 
-**子项过滤中的两个 mode 分别来自哪里？**　[接收者的 a.Mode](../internal/tools/list_tree_access.go#L74) 由应用授权和请求路径算出，参数 `mode fs.FileMode` 描述数据源返回的这一项。[treeResult](../internal/tools/list_tree.go#L153) 逐项传入 `TreeEntry.Mode`，当前由测试替身提供条目。后续 GitHub 适配器要核对 `type` 和 `mode` 再映射。锁定的 Eino 提交中 `agent` 和 `react` 都是 `040000 tree`，都应映射到 `fs.ModeDir`。列出 `flow` 时只用 `agent/` 核对当层名称，下一次列出 `flow/agent` 时从原授权重新得到 `react/`，文件类型本身无法决定访问范围。
+**子项过滤中的两个 mode 分别来自哪里？**　[接收者的 a.Mode](../internal/tools/list_tree_access.go#L74) 由应用授权和请求路径算出，参数 `mode fs.FileMode` 描述数据源返回的这一项。[treeResult](../internal/tools/list_tree.go#L153) 逐项传入 `TreeEntry.Mode`。[GitHub 适配器](../internal/source/github/tree.go#L111) 已对根树条目的 `type` 和 `mode` 做显式映射。锁定的 Eino 提交中 `agent` 和 `react` 都是 `040000 tree`，都应映射到 `fs.ModeDir`。列出 `flow` 时只用 `agent/` 核对当层名称，下一次列出 `flow/agent` 时从原授权重新得到 `react/`，文件类型本身无法决定访问范围。
 
 **源码与取舍**　WeKnora `3d8a8142` 的 [ListSandboxFilesTool.Execute](https://github.com/Tencent/WeKnora/blob/3d8a814284a4622f48c9353df37044d3c8265142/internal/agent/tools/sandbox_ls.go#L164-L191) 先定位会话中的可访问根，再调用列表服务。eino-ext `03db0f5c` 的 [Local.LsInfo](https://github.com/cloudwego/eino-ext/blob/03db0f5c5bdf69f798db7ca6418fa499cf86a228/adk/backend/local/local.go#L286-L306) 清理路径后调用本地 `ReadDir`。RepoPilot 要检测原始跳转，直接对解码后的路径调用 `fs.ValidPath`，再结合授权判断。请求根目录写 `.`，子目录写 `compose`，末尾的 `/` 用于标记授权和候选中的目录。
 
@@ -134,13 +135,25 @@ FR01 仓库范围 · P0 · 2026-12-28 · [D02 计划](feishu/TECHNICAL_PLAN.md#c
 
 **结论边界**　完整响应中没有可见项时返回 `EMPTY`，表示本次授权下无可展示项。上游已截断时，有可见项就返回 `OK` 和已有证据，没有可见项则返回 `UNAVAILABLE`。两种情况都保留 `Truncated=true`，见[不完整响应测试](../internal/tools/list_tree_test.go#L225)。
 
+<a name="d02-github-root"></a>
+
+#### 读根目录为什么需要两种 SHA？证据应该用哪一个？
+
+**正确答案**　Commit 记录一次提交，包含根树、父提交和提交信息。Tree 描述一层目录，每个条目记录名称、模式及所指向的对象。不同提交可以指向同一棵根树。按[技术方案](feishu/TECHNICAL_PLAN.md#L366)，先用锁定的提交请求 [Get a commit](https://docs.github.com/en/rest/commits/commits#get-a-commit)，核对响应的 `sha`，取 `commit.tree.sha`。再用它请求 [Get a tree](https://docs.github.com/en/rest/git/trees#get-a-tree)，核对返回的树标识。展示的 `Evidence.SHA` 仍用提交号，以便沿同一版本回查目录和文件。
+
+**本地 Git 实证**　对 Eino 锁定提交 `2a53e467` 用 `git rev-parse '<提交>^{tree}'` 得到根树 `0c804213`。再用 `git ls-tree` 逐层核对，根树下的 `compose` 指向 `b66406f4`，`flow` 指向 `e5881700`，其下的 `agent` 指向 `ddf624c6`，再下一层的 `react` 指向 `70a637b1`。这些短标识只作展示。读取 `flow/agent/react` 时，每层只需按目录名找到下一棵树，最后列出 `react` 的直接子项。当前 [ReadDir](../internal/source/github/tree.go#L57) 仅实现根目录，尚未把这条深层路径接到 HTTP。
+
+**注意事项**　GitHub 的 `recursive` 参数只要出现就表示递归，传 `false` 也会触发。非递归请求须完全省略它。根树只能证明根目录有哪些条目，不能据此断言 `flow` 里一定存在 `agent`。见 [ADR-018](DECISIONS.md#adr-018)。
+
+**参考与取舍**　Eino `2a53e467` 的 [newLsTool](https://github.com/cloudwego/eino/blob/2a53e467b071335fc9010f829f7a9aae76743668/adk/middlewares/filesystem/filesystem.go#L563-L582) 把路径交给 [Backend.LsInfo](https://github.com/cloudwego/eino/blob/2a53e467b071335fc9010f829f7a9aae76743668/adk/filesystem/backend.go#L243-L249)。开发参考 eino-ext `03db0f5c` 的 [Local.LsInfo](https://github.com/cloudwego/eino-ext/blob/03db0f5c5bdf69f798db7ca6418fa499cf86a228/adk/backend/local/local.go#L286-L307) 用 `os.ReadDir` 读当前文件系统。WeKnora `3d8a8142` 的 GitLab [ListResources](https://github.com/Tencent/WeKnora/blob/3d8a814284a4622f48c9353df37044d3c8265142/internal/datasource/connector/gitlab/connector.go#L77-L116) 将默认分支和目录交给 [client.tree](https://github.com/Tencent/WeKnora/blob/3d8a814284a4622f48c9353df37044d3c8265142/internal/datasource/connector/gitlab/client.go#L273-L296) 分页取一层，另由 [walkFiles](https://github.com/Tencent/WeKnora/blob/3d8a814284a4622f48c9353df37044d3c8265142/internal/datasource/connector/gitlab/connector.go#L447-L479) 处理递归。在三仓的 Go 实现中未找到相同的 GitHub 请求链。RepoPilot 沿用工具与后端分工，按锁定版本自行解析 GitHub 树对象。
+
 <a name="d02-allow-sort"></a>
 
 #### 排序已经能发现重叠，前缀树解决什么问题？
 
 **已实现**　[LoadLock](../internal/source/github/lock.go#L75) 将每个仓库的授权单独交给 [sortAllow](../internal/source/github/allow.go#L18)。按原顺序找到第一条格式错误，只对它之前的合法规则排序。目录保留末尾的 `/`，所有后代构成紧跟它的连续区间，重复项也会相邻。因此只需检查排序副本中的相邻项就能发现冲突。原切片仍用于返回清单和继承入库范围。
 
-**报哪两条**　原始输入为 `["a/z.go","a/b.go","a/"]`。排序后 `a/` 紧邻 `a/b.go`，对应原下标 2 和 1。按清单顺序，第三条覆盖的最早一项却是下标 0。只在发现重叠时才按原顺序向[路径段前缀树](../internal/source/github/allow.go#L66)插入。插入第一条时 `a/` 节点记下 0，第二条共用节点并保留 0，第三条在已有子项的节点结束，报告 0 和 2。若先有父目录，插入后代时遇到旧叶子就能报错。文件 `a` 和目录 `a/` 走不同的边。
+**报哪两条**　原始输入为 `["a/z.go","a/b.go","a/"]`。排序后 `a/` 紧邻 `a/b.go`，对应原下标 2 和 1。按清单顺序，第三条覆盖的最早一项却是下标 0。只在发现重叠时才按原顺序向[路径段前缀树](../internal/source/github/allow.go#L68)插入。插入第一条时 `a/` 节点记下 0，第二条共用节点并保留 0，第三条在已有子项的节点结束，报告 0 和 2。若先有父目录，插入后代时遇到旧叶子就能报错。文件 `a` 和目录 `a/` 走不同的边。
 
 **怎样复用排序结果**　授权互不重叠时，若某个目录覆盖目标，它和目标之间的任何其他授权也必在该目录内，已被前一步拒绝。因此 [covers](../internal/source/github/allow.go#L49) 对显式入库规则二分查找，精确命中就通过，否则只检查插入点前一条。省略 `index_include` 仍然复制原清单。只在清单加载期间使用这份索引。见 [ADR-015](DECISIONS.md#adr-015)。
 
@@ -240,7 +253,7 @@ FR01 仓库范围 · P0 · 2026-12-28 · [D02 计划](feishu/TECHNICAL_PLAN.md#c
 
 **判断边界**　权限决定哪些条目可以显示，锁定的 Git 树决定哪些条目真实存在。显示目录名称会透露该层入口存在。当前允许显示通向授权目标所需的入口，每次请求都从原始授权重新判断。将展示结果当作下一次授权会放开兄弟目录，见[三级授权对照实验](#d02-list-scope)。
 
-**类型转换反例**　通过 `go test -overlay` 验证，直接把 Git 目录 `040000` 或符号链接 `120000` 的八进制值转成 `fs.FileMode`，Go 的 `IsRegular()` 均返回 true。适配器须显式转换类型，遇到未知或不一致的类型不能回退到零值普通文件。临时测试已清理，GitHub 适配器仍待实现。
+**类型转换反例**　通过 `go test -overlay` 验证，直接把 Git 目录 `040000` 或符号链接 `120000` 的八进制值转成 `fs.FileMode`，Go 的 `IsRegular()` 均返回 true。适配器须显式转换类型，遇到未知或不一致的类型不能回退到零值普通文件。临时测试已清理。后续[模式测试](../internal/source/github/tree_test.go#L243)已验证适配器能区分目录、普通文件、可执行文件、链接和子模块。
 
 **请求决定列举哪一层，授权决定该层哪些条目可见。** 已知深层目录时可以直接做权限判断。列出祖先目录时，多条授权可能共用下一段，不能替调用方任意选定其中一个深层目标。见[共用目录的反例](#d02-list-scope)。
 
@@ -276,13 +289,19 @@ FR01 仓库范围 · P0 · 2026-12-28 · [D02 计划](feishu/TECHNICAL_PLAN.md#c
 
 #### D02-P16 · 验证拒绝路径时，同时断言受保护的操作没有发生。
 
-**已验证**　先读取再返回 `FORBIDDEN`，错误码和空证据都可能正确，越权读取却已经发生。在实际发生读取的边界加计数，才能检出这种错误。当前替身只统计读目录方法的调用。后续一个方法可能发起多次 HTTP 请求，或直接命中缓存，需要在传输层另计次数。见[故障注入](#d02-list-execute-tests)。
+**已验证**　先读取再返回 `FORBIDDEN`，错误码和空证据都可能正确，越权读取却已经发生。在实际发生读取的边界加计数，才能检出这种错误。[替身](#d02-list-execute-tests)统计读目录方法的调用次数，[本地 HTTP 服务](#d02-github-root-tests)另计实际请求。一次未缓存的根目录读取需要两次 GET，错误参数和越权输入在两处计数都为零。
 
 <a name="d02-p17"></a>
 
 #### D02-P17 · 从没有看到某一项推断它不存在，必须先确认查询覆盖了目标范围。
 
 **已采用并验证**　一次目录响应只有隐藏项时，要同时看授权和完整性。完整响应能说明本次无可见项，无法说明目录本身为空。截断响应甚至不能排除后面还有可见文件。代价是调用方要处理 `UNAVAILABLE` 和截断标记，不能只看结果长度。见[空集与截断问答](#d02-list-execute)。
+
+<a name="d02-p18"></a>
+
+#### D02-P18 · 区分对外引用的版本和内部查询使用的对象。
+
+**已采用并离线验证**　查询 Eino 的根目录要先定位提交，再用根树标识读取目录。两种标识都是 40 位字符串，传反时 Go 编译器无法发现。让模拟提交和根树使用不同值，分别检查第二次请求的 URI 和最终证据里的版本。代价是首次读取需要两次 GET，后续缓存必须保持提交和树的对应关系。见[反例测试](#d02-github-root-tests)。
 
 <a name="d02-tests"></a>
 
@@ -364,7 +383,7 @@ FR01 仓库范围 · P0 · 2026-12-28 · [D02 计划](feishu/TECHNICAL_PLAN.md#c
 
 <a name="d02-list-execute-tests"></a>
 
-**执行入口 · 起点 `1be2e92`**　先运行包外测试，缺少 `core.TreeListing` 和 `tools.NewListTree`，编译失败。补齐[单层目录结果](../internal/core/tree.go)和[工具实现](../internal/tools/list_tree.go)。[doctor](../cmd/repopilot/doctor.go#L77) 与注册表共用同一份声明定义，探测仍不执行工具。执行 `go test -count=1 -run '^TestListTree' ./internal/tools` 通过。
+**执行入口 · `1be2e92` → `dc69c12`**　先运行包外测试，缺少 `core.TreeListing` 和 `tools.NewListTree`，编译失败。补齐[单层目录结果](../internal/core/tree.go)和[工具实现](../internal/tools/list_tree.go)。[doctor](../cmd/repopilot/doctor.go#L77) 与注册表共用同一份声明定义，探测仍不执行工具。执行 `go test -count=1 -run '^TestListTree' ./internal/tools` 通过。
 
 **拒绝与隔离**　[九组错误实参或路径](../internal/tools/list_tree_test.go#L40)分别直调、查表后调用，均返回预期错误码，读取次数为零。[九种范围反例](../internal/tools/list_tree_test.go#L77)包括错 SHA、上移到父目录、合法和越权规则混用、构造后改写传入的清单。逐层导航后访问兄弟目录未增加读取次数。[并发用例](../internal/tools/list_tree_test.go#L183)让两个任务共享同一个工具和同一层数据，结果分别仅含 `a.go` 和 `b.go`。`go test -race -count=10 -run '^TestListTreeConcurrentScopes$' ./internal/tools` 通过。
 
@@ -377,6 +396,16 @@ FR01 仓库范围 · P0 · 2026-12-28 · [D02 计划](feishu/TECHNICAL_PLAN.md#c
 **正式清单与模拟数据**　另用临时测试调用 `github.LoadLock("../..")`，显式转换两份正式授权。给两仓相同的模拟根目录，含 `README.md`、`compose/`、`internal/` 和 `hidden`。两仓都能看见 `README.md`，Eino 另见 `compose/`，WeKnora 另见 `internal/`。两次读取传给替身的仓库、SHA 和证据均与清单一致，请求 `hidden` 均未新增读取。临时测试和故障注入文件已清理。
 
 **离线回归与边界**　设置 `GOPROXY=off RP_LIVE=0`，`go test -count=1 ./...`、`go test -race -count=1 ./...`、`go vet ./...`、`go build ./...`、`go mod verify` 和 `make verify` 通过。`go test -count=1 -cover ./internal/tools` 语句覆盖率 100%。用 `lark-cli` 核对方案修订 154、手册修订 29。本步未变更对外协议、配置或依赖。GitHub 非递归请求、树缓存、Git 类型转换、HTTP 次数、真实调用和脱敏回放均待验证。
+
+<a name="d02-github-root-tests"></a>
+
+**GitHub 根目录 · 起点 `dc69c12`**　上一步已提交工具入口、逐步输入输出示例和测试，工作区干净。用 `lark-cli` 核对方案修订 154、手册修订 29。先写 [HTTP 测试](../internal/source/github/tree_test.go#L40)，因缺少读取器等原因编译失败。增加 [TreeReader](../internal/source/github/tree.go#L27)，在测试中把 `reader.ReadDir` 传给 `tools.NewListTree`。运行 `go test -count=1 -run '^TestTreeReader' ./internal/source/github` 通过。
+
+**请求与证据**　本地 `httptest` 服务使用正式清单的仓库与提交、合成的根树和条目。缺少路径、额外 SHA、目录跳转和越权目录均未发出 HTTP 请求。根目录请求按序收到两次匿名 GET，返回的模拟目录经过过滤、排序和去重后只显示 `README.md` 与 `compose/`。证据路径是 `.`，SHA 与锁定提交相同。这里的 `compose/` 不能算真实调用验收。
+
+**异常与边界**　[响应校验](../internal/source/github/tree_test.go#L129)覆盖 14 种错误，第一步返回错提交或无效根树标识时不发第二次请求，第二步出现跨层条目、类型冲突或同名异物时不交出部分结果。[空树测试](../internal/source/github/tree_test.go#L180)区分完整和截断。[HTTP 测试](../internal/source/github/tree_test.go#L200)验证权限、限流、超时、重定向和服务错误均不自动重试。[取消和大小边界](../internal/source/github/tree_test.go#L261)验证首个请求取消时停止读取，合法响应恰好 8 MiB 时通过，多一个空格也拒绝。未测真实网络超时或真实限流。
+
+**故障注入与回归**　用 `go test -overlay` 分别改为按提交号查树、传 `recursive=false`、跳过提交核对、跳过树核对、丢弃截断标记、将链接映射为普通文件、跟随重定向，七种错误均被对应测试检出。临时文件已清理。设置 `GOPROXY=off RP_LIVE=0`，`go test -count=1 ./...`、`go test -race -count=1 ./...`、`go vet ./...`、`go build ./...`、`go mod verify` 和 `make verify` 通过。`internal/source/github` 包语句覆盖率 98.1%。子目录定位、缓存、GitHub 真实调用与脱敏回放待完成。
 
 <a name="d02-learning"></a>
 

@@ -4,7 +4,7 @@
 
 **D01 已完成。** `doctor` 已通过本地仓库清单检查，真实模型也通过了普通文本和按名调用 `list_tree` 两项探测。第二份配置只用本地 HTTP 模拟验证。`doctor` 仅检查调用请求，不执行工具。详见[验收记录](docs/PROGRESS.md#d01-live-probes)。
 
-**D02 进行中。** [list_tree 执行入口](docs/PROGRESS.md#d02-list-execute-tests)已用模拟目录验证参数校验、单仓授权和结果过滤，尚未接入 GitHub。
+**D02 进行中。** [list_tree](docs/PROGRESS.md#d02-github-root-tests) 已用本地 HTTP 服务验证按锁定提交非递归读取根目录、校验权限和过滤结果。GitHub 真实调用及脱敏回放待验，CLI 仍只提供 `doctor` 探测。
 
 [工程学习笔记](docs/architecture/README.md) · [D01 从查询根目录读懂工具调用](docs/architecture/v0.1/D01/README.md) · [本章复盘与闭卷练习](docs/architecture/v0.1/D01/review.md)
 
