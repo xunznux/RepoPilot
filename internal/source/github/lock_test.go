@@ -98,6 +98,24 @@ func TestLoadLockAllowsDistinctRules(t *testing.T) {
 	}
 }
 
+func TestLoadLockFirstAllowError(t *testing.T) {
+	for _, tc := range []struct{ name, rules, want string }{
+		{"父目录覆盖多个子项", `["a/z.go","a/b.go","a/"]`, "allow[0] 与 allow[2] 重叠"},
+		{"两组独立冲突", `["z/","z/file","a/","a/file"]`, "allow[0] 与 allow[1] 重叠"},
+		{"相似目录隔开父子项", `["docs/","docs-old/","docs/sub/"]`, "allow[0] 与 allow[2] 重叠"},
+		{"冲突先于格式错误", `["z/","z/file","../bad"]`, "allow[0] 与 allow[1] 重叠"},
+		{"格式错误先于冲突", `["z/","../bad","z/file"]`, "allow[1] 应为相对文件或目录路径"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			contents := strings.Replace(testLock, `["README.md","schema/"]`, tc.rules, 1)
+			repos, err := loadTestLock(t, contents)
+			if err == nil || repos != nil || !strings.Contains(err.Error(), "repos[0]."+tc.want) {
+				t.Fatalf("应按清单原顺序报告 %s，得到 %v", tc.want, err)
+			}
+		})
+	}
+}
+
 func TestLoadLockRejectsInvalidEntry(t *testing.T) {
 	const secondSHA = "abcdef0123456789abcdef0123456789abcdef01"
 	const secondRepo = "Tencent/WeKnora"

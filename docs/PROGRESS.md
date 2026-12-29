@@ -1,8 +1,8 @@
 # RepoPilot 开发记录
 
-**当前进度**　[D02 · 实现工具契约和注册表](#d02) · `IN_PROGRESS` · FR01 · 路线 A · `feat/d02-tool-registry` 从 `main` 的 `17d1f08` 开出。[Tool 契约](../internal/core/tool_execution.go#L9)已提交为 `fe4dc87`，[Registry](../internal/tools/registry.go#L25) 已提交为 `1838599`，[list_tree 实参解析](#d02-args)已提交为 `416aeed`。[清单授权冲突检查](#d02-allow)已实现，工具执行入口和运行时授权待实现。
+**当前进度**　[D02 · 实现工具契约和注册表](#d02) · `IN_PROGRESS` · FR01 · 路线 A · `feat/d02-tool-registry` 从 `main` 的 `17d1f08` 开出。[Tool 契约](../internal/core/tool_execution.go#L9)已提交为 `fe4dc87`，[Registry](../internal/tools/registry.go#L25) 已提交为 `1838599`，[list_tree 实参解析](#d02-args)已提交为 `416aeed`，[清单授权冲突检查](#d02-allow)已提交为 `ab91a36`。[排序和前缀树优化](#d02-allow-sort)已实现，工具执行入口和运行时授权待实现。
 
-**最近验证**　[清单和命令测试](#d02-allow-tests)通过。正式清单可加载。同仓重复或目录覆盖其他规则时，`doctor` 退出 2，模型请求数为零。GitHub 真实调用和脱敏回放待完成。D01 已合入 `main`，25/25 完成。
+**最近验证**　[新旧算法对照和基准测试](#d02-allow-bench)通过。正式清单的 5、6 条授权校验略慢，1,024 条合成规则的校验约快 38 倍。冲突仍按原下标报错，[命令测试](#d02-allow-tests)确认 `doctor` 退出 2，模型请求数为零。GitHub 真实调用和脱敏回放待完成。D01 已合入 `main`，25/25 完成。
 
 **学习材料**　[D01 章导读](architecture/v0.1/D01/README.md) · [第二项参数截断的处理](architecture/v0.1/D01/05-response.md#batch) · [本章复盘与练习](architecture/v0.1/D01/review.md)。已对照 [D00 工程准备](#d00)、[D01 实现与变更](#d01-changes) 和[工程决策](DECISIONS.md)复核原因与影响。更多厂商的接入取舍见[多厂商设计时机](#d01-provider-design)。
 
@@ -10,13 +10,13 @@
 
 **专题博客**　按新版 blog-series 重写 [D01 · 模型说要查目录，程序拿到了什么？](blog/repopilot/d01.html)。已核对[离线网页和六幅图](#d01-blog-revision)，未发布。
 
-**下一步**　按[授权示例](#d02-allow)在 `internal/tools` 实现 `list_tree` 的运行时路径检查，区分可列举的授权目录、只展示通向授权目标的祖先目录和必须拒绝的越界路径。
+**下一步**　进入 FR01 运行时 Scope 设计。按[授权示例](#d02-allow)推演只授权 `flow/agent/react/` 时，列出 `flow` 能看到哪些子项，哪些请求必须在访问 GitHub 之前拒绝。随后在 `internal/tools` 实现并测试。
 
 **阻塞**　当前无阻塞。D02 真实验收需访问 GitHub 公开 API，可先匿名请求。工具执行无需模型或本地索引。
 
 | 开发日 | 状态 | 设计思想与原则 | 快速定位 |
 | --- | --- | --- | --- |
-| [D02 · 实现工具契约和注册表](#d02) | IN_PROGRESS | [工具契约与注册](#d02-principles) · [校验位置](#d02-p06) · [抽象时机](#d02-p07) · [授权边界](#d02-p12) | [设计问答](#d02-qa) · [验收证据](#d02-tests) · [自测](#d02-learning) |
+| [D02 · 实现工具契约和注册表](#d02) | IN_PROGRESS | [工具契约与注册](#d02-principles) · [校验位置](#d02-p06) · [抽象时机](#d02-p07) · [授权边界](#d02-p12) · [错误顺序](#d02-p13) · [性能取舍](#d02-p14) | [设计问答](#d02-qa) · [验收证据](#d02-tests) · [自测](#d02-learning) |
 | [D01 · 锁定仓库与模型协议](#d01) | DONE | [架构演进、协议与验证](#d01-principles) | [设计与选型](#d01-design) · [设计问答](#d01-qa) · [多厂商取舍](#d01-provider-design) · [实现与变更](#d01-changes) · [验收证据](#d01-tests) · [问题与改进](#d01-fixes) · [自测](#d01-learning) · [日终复盘](#d01-review) |
 | [D00 · 工程准备](#d00) | DONE | [可复现性与证据边界](#d00-principles) | [验收证据](#d00-tests) · [问题与改进](#d00-fixes) · [日终复盘](#d00-review) |
 
@@ -36,6 +36,7 @@ FR01 仓库范围 · P0 · 2026-12-28 · [D02 计划](feishu/TECHNICAL_PLAN.md#c
 - [x] 按名称注册、查找工具。拒绝未知工具和重复注册，核对原实现未被覆盖。
 - [x] 严格解析 `list_tree` 的原始 JSON，只接受非空字符串 `path`，拒绝重复键和额外字段。
 - [x] 加载清单时拒绝同仓重复或覆盖的 `allow` 规则，`doctor` 退出 2 且不请求模型。
+- [x] 用排序和前缀树检查授权，保留原顺序和首个错误，对比小清单、大清单及冲突输入的成本。
 - [ ] 在 `Execute` 中接入解析器和 `Scope` 校验。缺少路径、额外字段和越界路径均失败，GitHub 请求数为零。
 - [ ] 用锁定提交解析根树 SHA，非递归列出授权子项，按路径排序，最多 100 项并标记截断。
 - [ ] 真实调用返回根目录中的 `compose`，保留一次脱敏响应，另做离线回放和异常测试。
@@ -85,13 +86,43 @@ FR01 仓库范围 · P0 · 2026-12-28 · [D02 计划](feishu/TECHNICAL_PLAN.md#c
 
 #### 同一份 allow 里有多条目录规则，重叠时怎样处理？
 
-**已实现**　[方案修订 154](feishu/TECHNICAL_PLAN.md#L358)明确同仓正向授权取并集。此前父子规则可并存，额外写下 `flow/xx/` 并不会缩小 `flow/` 的范围。现在 [validateAllow](../internal/source/github/lock.go#L87) 会拒绝重复规则和目录覆盖其他规则的情况，让配置者只保留实际需要的范围。冲突时只报告仓库和规则下标。不同仓库仍可分别授权同名路径。见 [ADR-014](DECISIONS.md#adr-014)。
+**已实现**　[方案修订 154](feishu/TECHNICAL_PLAN.md#L358)明确同仓正向授权取并集。此前父子规则可并存，额外写下 `flow/xx/` 并不会缩小 `flow/` 的范围。现在 [validateAllow](../internal/source/github/allow.go#L13) 会拒绝重复规则和目录覆盖其他规则的情况，让配置者只保留实际需要的范围。冲突时只报告仓库和规则下标。不同仓库仍可分别授权同名路径。见 [ADR-014](DECISIONS.md#adr-014)。
 
-**只用路径前缀够吗？**　对于已通过格式检查的目录规则，保留末尾的 `/` 即可按前缀判断。`flow/xx/` 授权目录及其后代，`flow/xx` 只匹配完整文件名。[ruleCovers](../internal/source/github/lock.go#L107) 在同仓授权检查中双向比较，避免父目录写在后面时漏判。判断入库规则时只检查读取授权能否覆盖它，因此 `allow` 中的 `flow/` 和 `index_include` 中的 `flow/xx/` 可以同时存在。
+**只用路径前缀够吗？**　对于已通过格式检查的目录规则，保留末尾的 `/` 即可按前缀判断。`flow/xx/` 授权目录及其后代，`flow/xx` 只匹配完整文件名。`ab91a36` 对每对授权双向调用 [ruleCovers](../internal/source/github/allow.go#L55)，防止父目录写在后面时漏判。现在先排序，父目录自然排在后代前面。判断入库规则时只检查读取授权能否覆盖它，因此 `allow` 中的 `flow/` 和 `index_include` 中的 `flow/xx/` 可以同时存在。
 
 **参考边界**　WeKnora `3d8a8142` 的 [inspectableRootIn](https://github.com/Tencent/WeKnora/blob/3d8a814284a4622f48c9353df37044d3c8265142/internal/agent/tools/workspace_layout.go#L143-L152) 返回第一个匹配的可读根，具体目录排在前面。[测试源码](https://github.com/Tencent/WeKnora/blob/3d8a814284a4622f48c9353df37044d3c8265142/internal/agent/tools/workspace_layout_test.go#L49-L62)同时保留了父根下其他文件的匹配。Eino `2a53e467` 的 [newLsTool](https://github.com/cloudwego/eino/blob/2a53e467b071335fc9010f829f7a9aae76743668/adk/middlewares/filesystem/filesystem.go#L563-L582) 将列举交给后端。RepoPilot 借鉴 [isUnderRoot](https://github.com/Tencent/WeKnora/blob/3d8a814284a4622f48c9353df37044d3c8265142/internal/agent/tools/sandbox_ls.go#L293-L302) 的目录分隔符判断。加载时拒绝重叠由本项目决定。
 
 **列举示例，待实现**　假设 `allow` 只有 `README.md`、`compose/`、`schema/` 和 `flow/agent/react/`。根目录只展示实际存在且类型匹配的 `README.md`、`compose/`、`flow/`、`schema/`。列出 `flow` 时只展示 `agent/`，列出 `flow/agent` 时只展示 `react/`。允许列出 `compose` 和 `compose/internal`，拒绝 `compose_extra` 及 `schema/../internal`。先检查原始路径段，再访问 GitHub，返回时按授权过滤直接子项后再排序和截断。
+
+<a name="d02-allow-sort"></a>
+
+#### 排序已经能发现重叠，前缀树解决什么问题？
+
+**已实现**　[LoadLock](../internal/source/github/lock.go#L75) 将每个仓库的授权单独交给 [sortAllow](../internal/source/github/allow.go#L18)。按原顺序找到第一条格式错误，只对它之前的合法规则排序。目录保留末尾的 `/`，所有后代构成紧跟它的连续区间，重复项也会相邻。因此只需检查排序副本中的相邻项就能发现冲突。原切片仍用于返回清单和继承入库范围。
+
+**报哪两条**　原始输入为 `["a/z.go","a/b.go","a/"]`。排序后 `a/` 紧邻 `a/b.go`，对应原下标 2 和 1。按清单顺序，第三条覆盖的最早一项却是下标 0。只在发现重叠时才按原顺序向[路径段前缀树](../internal/source/github/allow.go#L66)插入。插入第一条时 `a/` 节点记下 0，第二条共用节点并保留 0，第三条在已有子项的节点结束，报告 0 和 2。若先有父目录，插入后代时遇到旧叶子就能报错。文件 `a` 和目录 `a/` 走不同的边。
+
+**怎样复用排序结果**　授权互不重叠时，若某个目录覆盖目标，它和目标之间的任何其他授权也必在该目录内，已被前一步拒绝。因此 [covers](../internal/source/github/allow.go#L49) 对显式入库规则二分查找，精确命中就通过，否则只检查插入点前一条。省略 `index_include` 仍然复制原清单。只在清单加载期间使用这份索引。见 [ADR-015](DECISIONS.md#adr-015)。
+
+**源码对照**　WeKnora `3d8a8142` 的 GitLab 连接器在 [parseConfig](https://github.com/Tencent/WeKnora/blob/3d8a814284a4622f48c9353df37044d3c8265142/internal/datasource/connector/gitlab/types.go#L58-L68) 里先去除首尾斜杠，再用 [collapsePaths](https://github.com/Tencent/WeKnora/blob/3d8a814284a4622f48c9353df37044d3c8265142/internal/datasource/connector/gitlab/types.go#L90-L115) 排序、查已保留的祖先、跳过重复选择。注释点明 [docs-old 会排在 docs 和 docs/sub 之间](https://github.com/Tencent/WeKnora/blob/3d8a814284a4622f48c9353df37044d3c8265142/internal/datasource/connector/gitlab/overlapping_paths_test.go#L48)，所以要沿父目录逐层查表。RepoPilot 保留 `/` 后顺序变成 `docs-old/`、`docs/`、`docs/sub/`，相邻检查成立。发现冲突时要求配置者修正。
+
+**参考边界**　Eino `2a53e467` 的 [LsInfo](https://github.com/cloudwego/eino/blob/2a53e467b071335fc9010f829f7a9aae76743668/adk/filesystem/backend_inmemory.go#L63-L129) 用 `path+"/"` 筛选内存路径，提取直接子项后排序。开发参考 eino-ext `03db0f5c` 的 [Local.GlobInfo](https://github.com/cloudwego/eino-ext/blob/03db0f5c5bdf69f798db7ca6418fa499cf86a228/adk/backend/local/local.go#L835-L879) 遍历本地目录，计算相对路径、匹配模式后再排序。两者排序的是结果。清单按需建树定位原始冲突由 RepoPilot 自行设计。
+
+<a name="d02-allow-cost"></a>
+
+#### 校验快 38 倍、查询快 26 倍，一次清单加载能快多少？
+
+**正确答案**　先看每个基准计时的工作量。[校验基准](../internal/source/github/allow_test.go#L104)每次处理一整份授权，包含构造排序副本或从头建树。[查询基准](../internal/source/github/allow_test.go#L187)在计时前准备好索引，每次只查一个可命中的目标。估算这两步的合计耗时，可以用「一次校验耗时 + 查询次数 × 平均单次查询耗时」，再比较新旧总耗时。
+
+**注意事项**　[正式清单](../repos.lock)中，Eino 省略 `index_include`，[indexRules](../internal/source/github/lock.go#L88) 直接复制授权，查找 0 次。WeKnora 显式列出 3 项，查找 3 次。两仓分别只有 6、5 条授权，不能套用 [1,024 条合成规则的查询耗时](#d02-allow-bench)。评估真实加载时间还须包含文件读取、JSON 解码等工作，目前没有整次加载的加速数据。
+
+<a name="d02-resident-index"></a>
+
+#### 10 万条规则、每秒 5 万次路径检查、每小时更新一次，服务端如何选索引？
+
+**正确答案 · 场景推演**　按稳定流量算，每次构建后能复用 1.8 亿次。沿用目录保留斜杠且授权互不重叠的约束，可以先用常驻的只读有序切片。二分约需 17 次比较，精确查找未命中时检查前一项。路径段 Trie 走到授权目录即可提前通过，在[本次合成输入](#d02-resident-bench)上查询更快。若实际负载的尾延迟或 CPU 开销受此限制，再比较两者的并发吞吐、P99、常驻内存、GC 和换版峰值。
+
+**注意事项**　更新频率低，适合在后台构建并验证完整新版本，再用 Go 的 `atomic.Pointer` 一次发布。请求开始时只加载一次快照，保证路径判断和返回过滤使用同一份权限。更新失败不能发布半份规则，旧权限能否继续生效要看撤权时限。此处只讨论服务端选型，当前 CLI 仍按 [ADR-015](DECISIONS.md#adr-015) 在清单加载期间使用排序副本。
 
 <a name="d02-principles"></a>
 
@@ -173,6 +204,22 @@ FR01 仓库范围 · P0 · 2026-12-28 · [D02 计划](feishu/TECHNICAL_PLAN.md#c
 
 **已用于清单**　`flow_extra/` 以 `flow` 开头，却不在 `flow/` 下。目录规则末尾的斜杠决定了匹配边界。文件 `main.go` 和 `main.go.bak` 也应分别授权。比较前须验证规则格式，遇到 `..` 等非法路径段先拒绝。清单规则之间的覆盖判断不能直接用于未校验的模型实参。见[冲突与相似名称测试](../internal/source/github/lock_test.go#L65)。
 
+<a name="d02-p13"></a>
+
+#### D02-P13 · 优化前先列出调用方能观察到的行为，包括先报告哪一条错误。
+
+**已验证**　批量校验要同时保留输入顺序、首个错误和原始下标。对 `["z/","z/file","../bad"]`，先报最后一条格式错误会掩盖前两条重叠。现在只检查首个格式错误之前的重叠，冲突时再按原顺序建树。额外成本集中在无效配置上。[反例测试](../internal/source/github/lock_test.go#L101)还覆盖两组独立冲突，防止字典序靠前的冲突抢先报出。
+
+<a name="d02-p14"></a>
+
+#### D02-P14 · 选择数据结构时，把构建成本、查询次数和失败位置一起算进去。
+
+**已实测**　清单加载一次，检查几条入库规则就可以丢弃索引。1,024 条合成授权用排序副本只需一次堆分配，每次从头建前缀树需要 1,141 次。当前只在需要定位重叠时建树。大清单提早冲突时，旧版可以更快返回。若以后同一份授权要服务大量在线查询，应按真实命中分布重测构建、复用和内存占用。见[分场景基准](#d02-allow-bench)。
+
+**估算方法**　把各环节的单次耗时乘以实际执行次数，再相加。单独给出的加速倍数不能相乘。见[清单加载成本问答](#d02-allow-cost)。
+
+**服务端推演**　比较常驻索引要分开测构建和查询。把单次节省换算到实际流量下，再决定是否值得增加实现和内存成本。按[混合查询基准](#d02-resident-bench)估算，Trie 每次少用 79.3 ns，每秒 5 万次只节省约 3.97 ms 的单核时间。这个估算无法证明并发请求的 P99 已经达标。
+
 <a name="d02-tests"></a>
 
 ### 验收证据
@@ -209,11 +256,39 @@ FR01 仓库范围 · P0 · 2026-12-28 · [D02 计划](feishu/TECHNICAL_PLAN.md#c
 
 **授权讨论 · 基线 `416aeed`**　用 `lark-cli` 回读方案修订 151。用 `go test -overlay` 在 `internal/source/github` 临时复用 [loadTestLock](../internal/source/github/lock_test.go#L23) 核对五种配置。父子两条规则互换顺序时均允许 `flow/other/` 入库，单独保留 `flow/xx/` 后拒绝该项。单文件 `flow/xx` 不覆盖 `flow/xx/child.go`。并列的 `compose/` 和 `schema/` 各自覆盖其下文件。五例记录了修改前的行为，临时文件已清理。
 
-**同仓授权冲突检查 · 起点 `416aeed`**　保留此前未提交的设计问答。先在旧实现运行新增测试，6 个重叠用例都未拒绝冲突，第二个仓库配置冲突时 `doctor` 仍请求了本地模拟服务。改为在 [LoadLock](../internal/source/github/lock.go#L74) 中先校验同仓读取范围，再解析入库范围。复跑 `go test -count=1 -run '^(TestLoadLock.*|TestProjectLock|TestDoctorInvalidLock)$' ./internal/source/github ./cmd/repopilot` 通过。正式清单未改，重复文件、重复目录、父子目录及目录与文件互换顺序均被拒绝。相似前缀、同级目录与跨仓同名仍可用。[命令测试](../cmd/repopilot/doctor_test.go#L38)确认退出 2、无标准输出、错误脱敏且没有模型请求。
+**同仓授权冲突检查 · `416aeed` → `ab91a36`**　保留此前未提交的设计问答。先在旧实现运行新增测试，6 个重叠用例都未拒绝冲突，第二个仓库配置冲突时 `doctor` 仍请求了本地模拟服务。改为在 [LoadLock](../internal/source/github/lock.go#L74) 中先校验同仓读取范围，再解析入库范围。复跑 `go test -count=1 -run '^(TestLoadLock.*|TestProjectLock|TestDoctorInvalidLock)$' ./internal/source/github ./cmd/repopilot` 通过。正式清单未改，重复文件、重复目录、父子目录及目录与文件互换顺序均被拒绝。相似前缀、同级目录与跨仓同名仍可用。[命令测试](../cmd/repopilot/doctor_test.go#L38)确认退出 2、无标准输出、错误脱敏且没有模型请求。
 
 **故障注入与回归**　用 `go test -overlay` 分别临时去掉目录末尾斜杠、取消反向比较、让文件也按前缀匹配。相似目录、父目录在后、文件名前缀相同的用例分别检出错误。恢复原实现后专项复测通过。设置 `GOPROXY=off RP_LIVE=0`，`make verify`、`go test -count=1 ./...`、`go test -race -count=1 ./...`、`go vet ./...`、`go build ./...`、`go mod verify` 均通过。`internal/source/github` 语句覆盖率 100%。尚未检查运行时授权、真实 GitHub 调用或回放。
 
 **文档同步**　更新 [README 配置说明](../README.md#L42)和 [ADR-014](DECISIONS.md#adr-014)。用 `lark-cli` 从修订 151 起逐段修改飞书技术方案的授权规则、D02 实现和验收，逐次回读，修订 154 的三段与[本地方案](feishu/TECHNICAL_PLAN.md#L358)一致。协作手册仍是修订 29。
+
+<a name="d02-allow-bench"></a>
+
+**授权校验优化 · 起点 `ab91a36`**　先在逐对检查版本上确认[首个错误的五个用例](../internal/source/github/lock_test.go#L101)，再改用[排序和前缀树](#d02-allow-sort)。[对照测试](../internal/source/github/allow_test.go#L30)把 12 种输入组合成 1,728 组三元组，各自再加 8 条无关授权，连同空清单和单条规则共 3,458 例，核对错误、下标及原顺序。[入库测试](../internal/source/github/allow_test.go#L87)用 1,024 个目录的 3,072 个目标对照二分和顺序查找，含精确命中、目录下通配文件和相似前缀拒绝。
+
+**故障注入**　用 `go test -overlay` 临时替换四处行为。改报排序后的下标、提前返回格式错误、二分只接受精确命中、忽略后写的父目录，分别有 2、1、3、1 个断言检出问题。删除临时文件后，`go test -count=1 -run '^(Test.*Allow.*|TestLoadLock.*|TestProjectLock|TestDoctorInvalidLock)$' ./internal/source/github ./cmd/repopilot` 通过。
+
+**基准**　Apple M1 Pro、Go 1.27.4，`go test -run '^$' -bench '^(BenchmarkValidateAllow|BenchmarkAllowLookup|BenchmarkAllowConflict)$' -benchmem -benchtime=200ms -count=3 -cpu=1 ./internal/source/github`。分两次运行[合法输入和查询](../internal/source/github/allow_test.go#L104)及[冲突输入](../internal/source/github/allow_test.go#L160)。表中为每次校验一份合法授权的耗时中位数，单位 ns。前两行用正式清单，其余目录按固定种子打乱。最后一列为单独建树的备选实现。
+
+| 授权输入 | 逐对比较 | 排序后相邻检查 | 每次建前缀树 |
+| --- | ---: | ---: | ---: |
+| Eino 6 条 | 287.0 | 298.8 | 704.4 |
+| WeKnora 5 条 | 274.2 | 284.2 | 1,000 |
+| 合成 32 条 | 6,344 | 2,719 | 4,737 |
+| 合成 128 条 | 84,921 | 12,100 | 22,753 |
+| 合成 1,024 条 | 5,124,707 | 133,543 | 182,464 |
+
+**成本与限制**　最初复制排序对两份正式清单各多一次堆分配。给副本预留 8 个位置后，实测均为 0 次堆分配，耗时仍多约 10–12 ns。1,024 条时排序分配 18,432 B 一次，单独建树分配 125,136 B 共 1,141 次。[查询基准](../internal/source/github/allow_test.go#L187)轮换 1,024 个均能命中的目标，已有索引时每次从顺序查找 1,822 ns 降到二分 70.93 ns。这里只测内存计算，不能推算整个 CLI 的提速。
+
+**失败成本**　同样 1,024 条，若第 2 条就冲突，逐对检查可立即报错，耗时 233 ns，先排序再建树需 128,446 ns。若最后一条冲突，耗时分别为 5,044,570 ns 和 274,106 ns，后者需约 144 KB 临时分配。当前优先优化大批合法规则，接受无效输入可能花费更多时间和内存。见 [ADR-015](DECISIONS.md#adr-015)。
+
+**离线回归**　设置 `GOPROXY=off RP_LIVE=0`，五个包的 `go test -count=1 ./...`、`go test -race -count=1 ./...`、`go vet ./...`、`go build ./...`、`go mod verify` 和 `make verify` 通过。GitHub 源包语句覆盖率 98.8%，未触发排序判定冲突但前缀树无法定位的防御分支。用 `lark-cli` 核对方案修订 154 和手册修订 29。本步未改变配置、接口或授权语义，未改飞书或正式清单。运行时 Scope、GitHub 真实调用和脱敏回放待验。
+
+<a name="d02-resident-bench"></a>
+
+**常驻索引对照 · 临时实验**　在本仓库通过 `go test -overlay` 给 [allowTrie](../internal/source/github/allow.go#L61) 临时增加只读查询，按保留斜杠的路径段查子节点，遇到已授权叶子通过，缺失或仅到达内部节点拒绝。对照 [sortedAllow.covers](../internal/source/github/allow.go#L49)。用 [shuffledDirs(100000)](../internal/source/github/allow_test.go#L117) 生成 10 万条三层目录授权。命中目标追加 `child/data.go`，拒绝目标在最后一级目录名后加 `_other` 再追加相同文件。每组查询先逐条核对两种实现，再分别计时。
+
+**测量边界**　Apple M1 Pro、Go 1.27.4，`-benchtime=500ms -count=5 -cpu=1 -benchmem`，取中位数。按有序切片和 Trie 的顺序，含格式校验的构建分别为 20.82 和 20.19 ms，分配 1,605,632 和 8,588,896 B。构建分配量不等于常驻内存。预建后全命中查询分别为 181.5 和 90.56 ns，全拒绝为 178.2 和 78.50 ns，每 5 条中第 1 条拒绝、其余命中为 194.7 和 115.4 ns，查询均无堆分配。临时实验代码未落入仓库，未测并发服务、热更新、真实路径分布或尾延迟。见[服务端选型讨论](#d02-resident-index)。
 
 <a name="d02-learning"></a>
 
