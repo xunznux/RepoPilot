@@ -19,10 +19,11 @@ type listTreeAccess struct {
 	Children []string // 仅部分可见时使用。候选按名称排序去重，目录保留末尾的 /。
 }
 
-// checkListTreePermission 判断能否列出目标目录 target，以及本层哪些直接子项可见。
-// 用完整的请求路径和已校验的单仓授权规则判断权限，仅在生成本层候选时提取相对路径的首段。
-// 例如只授权 flow/agent/react/ 时，列出 flow 得到 accessPartial，候选只有 agent/。
-// 直接请求 flow/agent/react 则得到 accessFull。每次查询都使用原始 allow，不能用候选替代。
+// checkListTreePermission
+// 输入：allow 是已校验的单仓任务授权，target 是解码后的完整请求路径，根目录用 "." 表示。
+// 输出：listTreeAccess.Mode 为拒绝、部分可见或完整可见。仅部分可见时返回本层候选 Children。
+// 逻辑简述：用完整路径匹配原始授权。授权目录及后代完整可见，祖先目录仅展示相对路径首段，非法或无关路径拒绝。
+// case：只授权 flow/agent/react/ 时，列出 flow 得到 accessPartial 和 ["agent/"]，列出 flow/agent/react 得到 accessFull。
 func checkListTreePermission(allow []string, target string) listTreeAccess {
 	// 根目录用空前缀匹配规则。其他路径先检查原文，Clean 会抹掉 .. 等跳转。
 	prefix := ""
@@ -58,11 +59,11 @@ func checkListTreePermission(allow []string, target string) listTreeAccess {
 	return listTreeAccess{Mode: accessPartial, Children: slices.Compact(children)}
 }
 
-// allowsChild 判断数据源返回的单个直接子项能否在本次列举中展示。
-// a.Mode 是当前目录的访问范围，name 是不含 / 的子项名称，mode 是该子项的 Go 文件类型标志。
-// 例如列出 flow 时，若候选只有 agent/，则展示目录 agent，隐藏同名普通文件。
-// 展示目录名不代表授权读取其内容。进入该目录时须用原始授权重新调用 checkListTreePermission。
-// 数据源须显式转换 Git 条目类型，不能把 Git 的原始 mode 直接强转为 fs.FileMode。
+// allowsChild
+// 输入：a.Mode 是本层访问范围，name 是不含 / 的子项名，mode 是数据源从 Git 类型显式转换得到的 fs.FileMode。
+// 输出：允许在当前层展示该项时返回 true，否则返回 false。展示目录名不会授予读取目录内容的权限。
+// 逻辑简述：先排除非法名称、链接和特殊类型。完整可见时放行，部分可见时按名称和类型二分查找 a.Children，未知状态拒绝。
+// case：列出 flow 时若候选只有 agent/，则放行目录 agent，隐藏同名普通文件。进入该目录时要用原始授权重新判断。
 func (a listTreeAccess) allowsChild(name string, mode fs.FileMode) bool {
 	// 即使完整授权，也只展示安全的单段文件名或目录名，排除链接及其他特殊类型。
 	if !validTreePath(name) || strings.Contains(name, "/") {
@@ -86,7 +87,11 @@ func (a listTreeAccess) allowsChild(name string, mode fs.FileMode) bool {
 	}
 }
 
-// Git 路径以 / 分段。根目录的特殊写法 . 仅在请求入口处理。
+// validTreePath
+// 输入：name 是待检查的相对 Git 路径。
+// 输出：路径符合工具的格式要求时返回 true，否则返回 false。
+// 逻辑简述：按 / 检查原始路径段，拒绝空段、点段、上级跳转和禁用字符。根目录 "." 由请求入口单独处理。
+// case：xx/yy 通过，xx/../yy 被拒绝。检查直接子项时还须排除含 / 的名称。
 func validTreePath(name string) bool {
 	return name != "." && fs.ValidPath(name) && !strings.ContainsAny(name, "\\:\x00\r\n")
 }

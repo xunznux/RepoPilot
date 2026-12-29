@@ -11,7 +11,11 @@ type listTreeArgs struct {
 	Path string `json:"path"`
 }
 
-// parseListTreeArgs 只检查实参格式。保留解码后的路径原样，供后续按 Scope 检查访问权限。
+// parseListTreeArgs
+// 输入：raw 是 list_tree 的原始 JSON 字节。
+// 输出：成功返回 listTreeArgs 和 nil，失败返回零值和 errInvalidListTreeArgs。
+// 逻辑简述：严格解码唯一的非空字符串字段 path，拒绝重复键、错误大小写和额外字段。保留解码后的路径原文供权限检查。
+// case：{"path":"xx/../yy"} 能通过格式检查，随后由目录权限检查拒绝。
 func parseListTreeArgs(raw []byte) (listTreeArgs, error) {
 	var args listTreeArgs
 	// v2 默认拒绝重复键并区分字段大小写，额外字段仍需显式拒绝。

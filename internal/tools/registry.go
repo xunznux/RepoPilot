@@ -27,12 +27,19 @@ type Registry struct {
 	specs []core.ToolSpec
 }
 
-// NewRegistry 创建空的工具注册表。
+// NewRegistry
+// 输入：无。
+// 输出：可立即注册工具的空表 *Registry。
+// 逻辑简述：返回零值注册表，首次成功注册时才分配名称映射。
 func NewRegistry() *Registry {
 	return &Registry{}
 }
 
-// Register 以工具自身声明的名称注册，失败时保留原有映射和声明顺序。
+// Register
+// 输入：tool 是待注册的 core.Tool 实例。
+// 输出：成功返回 nil，工具无效或重名时分别返回包装了 ErrInvalidTool 或 ErrDuplicateTool 的错误。
+// 逻辑简述：检查空值，读取一次 Spec，按原名查重。检查通过后才写入名称映射并按顺序追加声明。
+// case：先后注册两个名为 list_tree 的工具，第二次失败，查找仍返回第一个实例。
 func (r *Registry) Register(tool core.Tool) error {
 	if isNilTool(tool) {
 		return fmt.Errorf("%w：工具不能为空", ErrInvalidTool)
@@ -56,7 +63,10 @@ func (r *Registry) Register(tool core.Tool) error {
 	return nil
 }
 
-// Lookup 按原名精确查找。调用方仍需检查本轮候选范围和访问权限。
+// Lookup
+// 输入：name 是请求调用的工具名。
+// 输出：命中时返回已注册的 core.Tool 和 nil，未命中返回 nil 和 ErrUnknownTool。
+// 逻辑简述：按原名精确查表，不执行工具。调用方仍须确认本轮候选范围，工具执行时再检查资源权限。
 func (r *Registry) Lookup(name string) (core.Tool, error) {
 	tool, ok := r.tools[name]
 	if !ok {
@@ -66,11 +76,19 @@ func (r *Registry) Lookup(name string) (core.Tool, error) {
 	return tool, nil
 }
 
-// Specs 返回按注册顺序排列的声明副本。与 core.WithTools 一致，嵌套的 Params 按只读共享。
+// Specs
+// 输入：无显式参数，使用注册表中保存的声明。
+// 输出：按注册顺序排列的 []core.ToolSpec。
+// 逻辑简述：复制外层切片以隔离调用方的增删和排序，嵌套的 Params 仍按只读方式共享。
 func (r *Registry) Specs() []core.ToolSpec {
 	return slices.Clone(r.specs)
 }
 
+// isNilTool
+// 输入：tool 是待检查的 core.Tool 接口值。
+// 输出：接口本身或其持有的动态值为 nil 时返回 true，否则返回 false。
+// 逻辑简述：先识别空接口，再仅对允许为 nil 的类型调用反射的 IsNil。
+// case：将 (*ListTree)(nil) 赋给 core.Tool 后，接口不等于 nil，本函数仍返回 true。
 func isNilTool(tool core.Tool) bool {
 	// 接口装入空指针后仍不等于 nil。在调用 Spec 前排除空值，避免解引用时崩溃。
 	v := reflect.ValueOf(tool)

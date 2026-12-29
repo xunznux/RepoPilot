@@ -23,8 +23,11 @@ type ListTree struct {
 	readDir ReadDirFunc
 }
 
-// NewListTree 接收从已校验的 repos.lock 转换来的仓库清单和读目录方法。
-// 复制读取授权，避免调用方修改切片时连带改变工具的权限上限。
+// NewListTree
+// 输入：locked 是已校验的仓库清单，readDir 是读取一层目录的函数。
+// 输出：可供多个任务复用的 *ListTree。
+// 逻辑简述：复制仓库名、提交 SHA 和 Allow 作为权限上限，保存 readDir。构造时不读取目录，任务范围由 Execute 逐次接收。
+// case：若 readDir 为 nil，执行时仍先检查参数和权限，通过后才返回 UNAVAILABLE。
 func NewListTree(locked []core.Repo, readDir ReadDirFunc) *ListTree {
 	t := &ListTree{readDir: readDir}
 	for _, repo := range locked {
@@ -35,7 +38,11 @@ func NewListTree(locked []core.Repo, readDir ReadDirFunc) *ListTree {
 	return t
 }
 
-// ListTreeSpec 供 doctor 和执行工具共用。只探测模型协议时无需装配数据源。
+// ListTreeSpec
+// 输入：无。
+// 输出：doctor 与列目录工具共用的 core.ToolSpec。
+// 逻辑简述：声明工具名 list_tree、用途和唯一必填参数 path。仓库与版本由应用在执行时绑定。
+// case：根目录请求为 {"path":"."}。
 func ListTreeSpec() core.ToolSpec {
 	return core.ToolSpec{
 		Name:        "list_tree",
@@ -46,6 +53,10 @@ func ListTreeSpec() core.ToolSpec {
 	}
 }
 
+// Spec
+// 输入：无显式参数。
+// 输出：供注册表登记的 core.ToolSpec。
+// 逻辑简述：调用 ListTreeSpec 生成声明，无需访问实例的授权清单或目录数据。
 func (*ListTree) Spec() core.ToolSpec { return ListTreeSpec() }
 
 /*
@@ -71,7 +82,12 @@ readDir(ctx, repo, sha, path)   读取数据                  ctx, "cloudwego/ei
     ▼
 ToolResult                                                ["agent/"] → Code="OK", Evidence[0]={Path:"flow", Text:"agent/", …}
 */
-// Execute 对直接调用和注册表查回的工具执行相同检查。参数和权限错误在读取之前返回。
+
+// Execute
+// 输入：ctx 控制取消和截止时间，scope 指定单仓任务范围，raw 是待校验的原始 JSON。
+// 输出：返回 core.ToolResult 和 error。调用方取消或截止时返回零值和上下文错误，error 为 nil 时仍须检查 Code 和 Truncated。
+// 逻辑简述：解析实参，核对授权上限与目标目录，读取一层后过滤子项并生成证据。直调和查表调用共用此入口。
+// case：缺少 path 返回 BAD_ARGS，越界路径返回 FORBIDDEN，两种情况都不会调用数据源。
 func (t *ListTree) Execute(ctx context.Context, scope core.Scope, raw json.RawMessage) (core.ToolResult, error) {
 	if err := ctx.Err(); err != nil {
 		return core.ToolResult{}, err
@@ -105,8 +121,11 @@ func (t *ListTree) Execute(ctx context.Context, scope core.Scope, raw json.RawMe
 	return treeResult(repo, args.Path, access, listing), nil
 }
 
-// allowsRepo 用锁清单约束任务范围。允许把 compose/ 收窄到 compose/sub/，不能反向扩大。
-// IndexInclude 只决定哪些文件入库，不能用它授予或撤销读取权限。
+// allowsRepo
+// 输入：repo 是本次任务指定的仓库、提交和读取授权。
+// 输出：仓库名和提交 SHA 匹配、Allow 非空且每条规则均合法并受清单覆盖时返回 true，否则返回 false。
+// 逻辑简述：先查找锁定版本，再逐条检查任务授权。IndexInclude 只控制入库，模型请求的 path 另由 checkListTreePermission 检查。
+// case：清单允许 compose/ 时，可收窄到 compose/sub/，但 compose/../private/ 会被拒绝。
 func (t *ListTree) allowsRepo(repo core.Repo) bool {
 	if repo.Name == "" || repo.SHA == "" || len(repo.Allow) == 0 {
 		return false
@@ -131,7 +150,11 @@ func (t *ListTree) allowsRepo(repo core.Repo) bool {
 	return false
 }
 
-// treeReadFailure 只公开固定提示。即使数据源同时返回部分条目，也不能把它们作为成功证据。
+// treeReadFailure
+// 输入：读目录失败时返回的非空错误 err。
+// 输出：取消时返回零值和 context.Canceled，其余情况返回带错误码的 core.ToolResult 和 nil。
+// 逻辑简述：优先处理取消，权限拒绝、超时和其他错误分别转成 FORBIDDEN、TIMEOUT 和 UNAVAILABLE，不回显底层原文。
+// case：同时包含权限拒绝和超时时返回 FORBIDDEN，单独超时才返回可重试的 TIMEOUT。
 func treeReadFailure(err error) (core.ToolResult, error) {
 	switch {
 	case errors.Is(err, context.Canceled):
@@ -146,7 +169,11 @@ func treeReadFailure(err error) (core.ToolResult, error) {
 	}
 }
 
-// treeResult 只从实际返回的直接子项生成证据。候选列表不能证明相应目录存在。
+// treeResult
+// 输入：repo 是任务仓库，dir 是请求目录，access 是本层权限，listing 是数据源返回的直接子项和截断标记。
+// 输出：返回 core.ToolResult，包含状态、截断标记和可见项证据。证据用提交 SHA 和 dir 定位。
+// 逻辑简述：只过滤实际返回的条目，给目录名补上 /，按可见路径排序去重后最多保留 100 项，同时保留上游截断标记。
+// case：无可见项且响应完整时返回 EMPTY。若上游已截断，返回 UNAVAILABLE 并保留 Truncated=true。
 func treeResult(repo core.Repo, dir string, access listTreeAccess, listing core.TreeListing) core.ToolResult {
 	var names []string
 	for _, entry := range listing.Entries {

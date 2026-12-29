@@ -10,11 +10,20 @@ import (
 // sortedAllow 仅在加载当前仓库时使用。原始顺序仍用于返回清单和继承 index_include。
 type sortedAllow []string
 
+// validateAllow
+// 输入：allow 是单个仓库的原始读取授权列表。
+// 输出：成功返回可供入库规则查询的 sortedAllow，列表为空、格式非法或规则重叠时返回 nil 和错误。
+// 逻辑简述：为 sortAllow 提供独立缓冲区，在副本上排序，保留清单原顺序。
 func validateAllow(allow []string) (sortedAllow, error) {
 	// 现有两份授权各有 5～6 条。预留 8 个位置供小清单排序，更多规则由 append 扩容。
 	return sortAllow(allow, make([]string, 0, 8))
 }
 
+// sortAllow
+// 输入：allow 是原始授权，buf 是与 allow 不共享底层数组的临时切片。
+// 输出：成功返回可能复用 buf 的有序切片，失败返回 nil 和按原始顺序定位的首个错误。
+// 逻辑简述：找到首个格式错误，对此前的合法规则复制排序，再检查相邻项。发现重叠时按清单原顺序还原冲突下标。
+// case：输入 ["z/", "z/a.go", "../bad"] 时，先报告前两条规则重叠。
 func sortAllow(allow, buf []string) (sortedAllow, error) {
 	if len(allow) == 0 {
 		return nil, errors.New("allow 不能为空")
@@ -44,14 +53,21 @@ func sortAllow(allow, buf []string) (sortedAllow, error) {
 	return ordered, nil
 }
 
-// covers 只接收已验证格式的入库规则。授权互不重叠，匹配的目录与目标之间
-// 不可能夹着另一条授权，所以精确查找未命中时只需检查插入点的前一项。
+// covers
+// 输入：a 是有序且互不重叠的读取授权，rule 是已通过格式检查的入库规则。
+// 输出：读取授权覆盖 rule 时返回 true，否则返回 false。
+// 逻辑简述：二分查找精确匹配。若未命中，因授权互不重叠，只有插入点前一项可能是覆盖目标的目录。
+// case：授权 compose/ 可覆盖 compose/tool*.go。
 func (a sortedAllow) covers(rule string) bool {
 	i, exact := slices.BinarySearch(a, rule)
 	return exact || i > 0 && ruleCovers(a[i-1], rule)
 }
 
-// 文件只认全名。目录规则保留末尾的 /，所以 flow/ 不会覆盖 flow_extra/。
+// ruleCovers
+// 输入：allowed 是一条读取授权，rule 是待匹配规则，两者均已校验格式。
+// 输出：allowed 覆盖 rule 时返回 true，否则返回 false。
+// 逻辑简述：文件按完整名称匹配，目录按保留末尾 / 的前缀匹配。
+// case：flow/ 覆盖 flow/agent/，不覆盖 flow_extra/。
 func ruleCovers(allowed, rule string) bool {
 	return allowed == rule || strings.HasSuffix(allowed, "/") && strings.HasPrefix(rule, allowed)
 }
@@ -63,8 +79,11 @@ type allowTrie struct {
 	children map[string]*allowTrie
 }
 
-// insert 按清单原顺序插入规则。发生重叠时返回被撞规则的最早下标和 true，
-// 遇到首个冲突即停止；无冲突返回 (0, false)，此时下标 0 无含义。
+// insert
+// 输入：node 是前缀树根节点，rule 是按清单顺序插入的授权规则，index 是它的原始下标。
+// 输出：冲突时返回与当前规则重叠的最早下标和 true。成功返回 (0, false)，此时下标无含义。
+// 逻辑简述：按路径段查找或创建节点，保留首次经过的下标。遇到重复规则或父子覆盖时立即停止。
+// case：依次插入 a/z.go、a/b.go 和 a/，第三次返回 (0, true)。
 func (node *allowTrie) insert(rule string, index int) (int, bool) {
 	for len(rule) > 0 {
 		// 把 / 留在目录段内，单文件 a 和目录 a/ 走不同的边。
@@ -96,7 +115,10 @@ func (node *allowTrie) insert(rule string, index int) (int, bool) {
 	return 0, false
 }
 
-// 正常加载时无需建树。仅在确认重叠后，按原顺序找出首次冲突的两个下标。
+// allowOverlapError
+// 输入：allow 是已确认存在重叠的原始授权列表。
+// 输出：返回包含首对冲突下标的错误，不回显具体路径。
+// 逻辑简述：按清单顺序向前缀树插入规则，遇到首对冲突即返回。无法还原下标时仍返回重叠错误。
 func allowOverlapError(allow []string) error {
 	var root allowTrie
 	for i, rule := range allow {
