@@ -1,8 +1,8 @@
 # RepoPilot 开发记录
 
-**当前进度**　[D02 · 实现工具契约和注册表](#d02) · `IN_PROGRESS` · FR01 · 路线 A · `feat/d02-tool-registry` 从 `main` 的 `17d1f08` 开出。[Tool 契约](../internal/core/tool_execution.go#L9)已提交为 `fe4dc87`。[Registry](../internal/tools/registry.go#L25) 已通过包外测试，尚无生产工具实现。
+**当前进度**　[D02 · 实现工具契约和注册表](#d02) · `IN_PROGRESS` · FR01 · 路线 A · `feat/d02-tool-registry` 从 `main` 的 `17d1f08` 开出。[Tool 契约](../internal/core/tool_execution.go#L9)已提交为 `fe4dc87`，[Registry](../internal/tools/registry.go#L25) 已提交为 `1838599`。[list_tree 实参解析](#d02-args)已实现，尚未接入工具执行入口。
 
-**最近验证**　[D02 离线测试和回归](#d02-tests)通过。重名注册失败后仍执行原工具，声明按注册顺序返回，装配后并发读取通过竞态检查。尚未调用 GitHub 或录制回放。D01 已合入 `main`，25/25 完成。[doctor 真实联调](#d01-live-probes)仅证明当时的清单和模型探测通过。
+**最近验证**　[解析器的 27 个子用例及离线回归](#d02-args-tests)通过。分别模拟忽略额外字段、跳过空值检查和返回部分结果，测试均检出错误。尚未验收路径授权、GitHub 真实调用或脱敏回放。D01 已合入 `main`，25/25 完成。[doctor 真实联调](#d01-live-probes)仅证明当时的清单和模型探测通过。
 
 **学习材料**　[D01 章导读](architecture/v0.1/D01/README.md) · [第二项参数截断的处理](architecture/v0.1/D01/05-response.md#batch) · [本章复盘与练习](architecture/v0.1/D01/review.md)。已对照 [D00 工程准备](#d00)、[D01 实现与变更](#d01-changes) 和[工程决策](DECISIONS.md)复核原因与影响。更多厂商的接入取舍见[多厂商设计时机](#d01-provider-design)。
 
@@ -10,13 +10,13 @@
 
 **专题博客**　按新版 blog-series 重写 [D01 · 模型说要查目录，程序拿到了什么？](blog/repopilot/d01.html)。已核对[离线网页和六幅图](#d01-blog-revision)，未发布。
 
-**下一步**　在 `internal/tools` 校验 `list_tree` 的 JSON 实参。以 `{"path":"."}` 为正常输入，验证缺少 `path`、类型错误和额外字段都在访问数据前被拒绝。路径授权另按 `Scope` 检查。
+**下一步**　推演 `list_tree` 的 `Scope` 授权规则。以 Eino 的 `allow` 为例，区分根目录可列出的子项、允许进入的子目录和必须拒绝的越界路径，先写清每种输入的预期结果。
 
 **阻塞**　当前无阻塞。D02 真实验收需访问 GitHub 公开 API，可先匿名请求。工具执行无需模型或本地索引。
 
 | 开发日 | 状态 | 设计思想与原则 | 快速定位 |
 | --- | --- | --- | --- |
-| [D02 · 实现工具契约和注册表](#d02) | IN_PROGRESS | [名称、结果和授权来源](#d02-principles) | [设计问答](#d02-qa) · [验收证据](#d02-tests) · [自测](#d02-learning) |
+| [D02 · 实现工具契约和注册表](#d02) | IN_PROGRESS | [工具契约与注册](#d02-principles) · [校验位置](#d02-p06) · [抽象时机](#d02-p07) | [设计问答](#d02-qa) · [验收证据](#d02-tests) · [自测](#d02-learning) |
 | [D01 · 锁定仓库与模型协议](#d01) | DONE | [架构演进、协议与验证](#d01-principles) | [设计与选型](#d01-design) · [设计问答](#d01-qa) · [多厂商取舍](#d01-provider-design) · [实现与变更](#d01-changes) · [验收证据](#d01-tests) · [问题与改进](#d01-fixes) · [自测](#d01-learning) · [日终复盘](#d01-review) |
 | [D00 · 工程准备](#d00) | DONE | [可复现性与证据边界](#d00-principles) | [验收证据](#d00-tests) · [问题与改进](#d00-fixes) · [日终复盘](#d00-review) |
 
@@ -34,7 +34,8 @@ FR01 仓库范围 · P0 · 2026-12-28 · [D02 计划](feishu/TECHNICAL_PLAN.md#c
 
 - [x] 复用 [ToolSpec](../internal/core/tool.go#L12)，定义工具声明与执行契约。
 - [x] 按名称注册、查找工具。拒绝未知工具和重复注册，核对原实现未被覆盖。
-- [ ] 校验实参与应用绑定的范围。缺少路径、额外字段和越界路径均失败，GitHub 请求数为零。
+- [x] 严格解析 `list_tree` 的原始 JSON，只接受非空字符串 `path`，拒绝重复键和额外字段。
+- [ ] 在 `Execute` 中接入解析器和 `Scope` 校验。缺少路径、额外字段和越界路径均失败，GitHub 请求数为零。
 - [ ] 用锁定提交解析根树 SHA，非递归列出授权子项，按路径排序，最多 100 项并标记截断。
 - [ ] 真实调用返回根目录中的 `compose`，保留一次脱敏响应，另做离线回放和异常测试。
 - [ ] 本人独立讲解从工具名到 Go 方法的调用过程、权限边界和失败用例。
@@ -64,6 +65,20 @@ FR01 仓库范围 · P0 · 2026-12-28 · [D02 计划](feishu/TECHNICAL_PLAN.md#c
 **已实现**　装配时把同一次 `Spec()` 返回的名称用于 `map[string]core.Tool` 查找，把声明按注册顺序存入 `[]core.ToolSpec`。最初考虑只保存名称切片，这会让每轮请求都重新读取声明。现在即使测试替身后来变更描述，[Specs](../internal/tools/registry.go#L70) 交给 `WithTools` 的仍是注册时的描述。返回时复制外层切片，嵌套的 `Params` 只读共享。收到调用后，[Lookup](../internal/tools/registry.go#L60) 按原名精确取回对象，未知名称返回 `ErrUnknownTool`。见 [ADR-012](DECISIONS.md#adr-012)。
 
 **取舍**　Go 的 map 遍历顺序没有保证。WeKnora `3d8a8142` 的 [functionDefinitions](https://github.com/Tencent/WeKnora/blob/3d8a814284a4622f48c9353df37044d3c8265142/internal/agent/tools/registry.go#L139-L174) 按名称排序，注释说明稳定的请求前缀有利于缓存。RepoPilot 的 [toTools](../internal/model/tool.go#L24) 按已有声明顺序筛选，装配方固定注册顺序即可稳定展示。D02 的工具集在启动时确定。注销可能使已发出的声明失去对应对象，优先级也无法决定一个指定名称该执行谁。若以后需要热更新，再验证已发声明与在途调用如何共用同一版本。
+
+<a name="d02-args"></a>
+
+#### 已声明参数规则，为什么还要在具体工具中校验？
+
+**解析已实现，执行待接入**　D01 的[模型适配器](../internal/model/response.go#L126)只确认实参是 JSON 对象，保留调用原文。D02 还要支持直接调用 [Tool.Execute](../internal/core/tool_execution.go#L13)，这条路径可以绕过模型和注册表。[parseListTreeArgs](../internal/tools/list_tree_args.go#L15) 只接受必填的非空字符串 `path`。后续由 `Execute` 调用解析器，把参数错误映射为 `BAD_ARGS`，按应用绑定的 `Scope` 拒绝越权并返回 `FORBIDDEN`。两类失败都要验证 GitHub 请求数为零。
+
+**参考与取舍**　Eino `2a53e467` 的 [InvokableRun](https://github.com/cloudwego/eino/blob/2a53e467b071335fc9010f829f7a9aae76743668/components/tool/utils/invokable_func.go#L174-L197) 默认解码到类型参数指定的 Go 类型，再调用绑定函数。这段代码没有逐项执行声明中的 Schema 约束。eino-ext `03db0f5c` 的 [NewTool](https://github.com/cloudwego/eino-ext/blob/03db0f5c5bdf69f798db7ca6418fa499cf86a228/components/tool/wikipedia/wikipedia.go#L67-L80) 将具体方法 `w.Search` 交给该类包装器。WeKnora `3d8a8142` 的 [ToolRegistry.execute](https://github.com/Tencent/WeKnora/blob/3d8a814284a4622f48c9353df37044d3c8265142/internal/agent/tools/registry.go#L221-L245) 统一安排执行，调用自定义校验或通用 Schema 校验，[列目录工具](https://github.com/Tencent/WeKnora/blob/3d8a814284a4622f48c9353df37044d3c8265142/internal/agent/tools/sandbox_ls.go#L166-L190)仍要结合工作区检查目标。RepoPilot 的 [Lookup](../internal/tools/registry.go#L59) 只查对象。先在工具内落实规则，第二个工具出现相同解码要求时，再评估提取公共函数，复测两者对重复键和额外字段的处理。
+
+#### 为什么要在 Go 解码成功后再检查 Path？
+
+**已实现并复测**　沿用 [LoadLock](../internal/source/github/lock.go#L50) 用过的 `encoding/json/v2`。它默认拒绝重复键、区分大小写，但仍需显式开启 `RejectUnknownMembers(true)`。对于全新的结构体，`{}`、`null`、`{"path":null}` 和 `{"path":""}` 都能解码完毕并留下空字符串。四种输入均违反同一个非空要求，因此检查 `Path == ""` 就够了。将来若允许空字符串且要求区分缺失和显式空值，需重新选择字段表示。见 [ADR-013](DECISIONS.md#adr-013)。
+
+**选型差异**　WeKnora `3d8a8142` 的 [castValue](https://github.com/Tencent/WeKnora/blob/3d8a814284a4622f48c9353df37044d3c8265142/internal/agent/tools/param_cast.go#L166-L180) 可将数字转为字符串，[ValidateParams](https://github.com/Tencent/WeKnora/blob/3d8a814284a4622f48c9353df37044d3c8265142/internal/agent/tools/param_validate.go#L67-L72) 的注释说明会容忍模型多传的字段。RepoPilot 按 [D02 验收约定](feishu/TECHNICAL_PLAN.md#L824)拒绝额外字段，并按 [D01 声明](../cmd/repopilot/doctor.go#L76)区分字符串 `"123"` 与数字 `123`。模型传错时需修正实参，应用不会替它猜测目录名。
 
 <a name="d02-principles"></a>
 
@@ -99,6 +114,34 @@ FR01 仓库范围 · P0 · 2026-12-28 · [D02 计划](feishu/TECHNICAL_PLAN.md#c
 
 **已验证**　重名注册即使返回预期错误且声明只有一份，也可能改写了执行对象。让两个替身返回不同标记，再按真实调用路径查找、执行并核对次数，能检出这种错误。测试只依赖公开行为，代价是要准备可区分的替身。见[故障注入结果](#d02-tests)。
 
+<a name="d02-p06"></a>
+
+#### D02-P06 · 必需的校验应该放在所有调用路径都会经过的位置。
+
+**讨论建议**　先列出访问数据的所有入口，再逐条检查能否绕过校验。模型发起的调用会经过 `Registry.Lookup`，Go 调用方也能直接向 [Tool.Execute](../internal/core/tool_execution.go#L13) 传入 `{}`。只在注册表检查，第二条路径就会漏掉缺少 `path` 的错误。因此建议由 `list_tree` 的 `Execute` 保证读取前完成实参和权限检查。具体检查可以委托给辅助函数。
+
+**怎样检验**　分别在查表后和直接调用时传入 `{}`，两次都应返回 `BAD_ARGS`，GitHub 请求数均为零。声明和执行逻辑分开维护，修改字段时要对照同一组输入复查两者。当前只有[工具替身](../internal/core/tool_execution_test.go#L95)验证了直接调用的错误结果。见 [D01-P04](#d01-p04) 与[实参校验职责](#d02-args)。
+
+<a name="d02-p07"></a>
+
+#### D02-P07 · 等第二个工具出现相同的解码需求时，再提取公共函数，避免过早抽象。
+
+**已采用**　D02 只计划实现 `list_tree`，先用私有函数 [parseListTreeArgs](../internal/tools/list_tree_args.go#L15) 处理它的实参。现在设计通用解析器，容易把“根目录用点号表示”这样的目录规则带给其他工具。暂缓提取的代价是后续可能要迁移两个调用点和对应测试。见 [D01-P02 · 用真实差异决定抽象时机](#d01-p02)。
+
+**何时提取**　第二个工具出现时，先比较两者对相同输入的预期行为。假如 `read_file` 也需要拒绝重复键和未知字段，就可以共用严格解码函数。两个工具都接收 `path`，但 `.` 能表示要列出的根目录，却不能指定要读取的文件。各自保留路径语义，提取前后用两组用例确认共同规则和差异都得到保留。见[工具参数约定](feishu/TECHNICAL_PLAN.md#L604)。
+
+<a name="d02-p08"></a>
+
+#### D02-P08 · 解码成功后仍要检查业务约束，解码失败时要丢弃部分结果。
+
+**已验证**　`{}` 能解码成功，却没有给出目录。反过来，`{"path":".","sha":"main"}` 会在读到 `sha` 时报错，此时 `Path` 可能已经是 `.`。解析器只在全部检查通过后交出参数，其余情况返回零值和固定的字段提示。代价是调用方看不到底层解码细节，收益是不会误用半份参数或回显未经信任的字段。见[故障注入](#d02-args-tests)。
+
+<a name="d02-p09"></a>
+
+#### D02-P09 · 验证一条拒绝规则时，让输入满足其余条件。
+
+**已验证**　单测 `{"limit":10}` 时，即使解码器忽略了额外字段，缺少 `path` 仍会让测试通过。改用 [`{"path":".","limit":10}`](../internal/tools/list_tree_args_test.go#L55)，关闭未知字段检查就会使测试失败。单独验证每条规则后，再用多处错误的输入检查失败顺序或信息泄露。见[故障注入](#d02-args-tests)。
+
 <a name="d02-tests"></a>
 
 ### 验收证据
@@ -121,6 +164,16 @@ FR01 仓库范围 · P0 · 2026-12-28 · [D02 计划](feishu/TECHNICAL_PLAN.md#c
 
 **注册表离线回归**　设置 `GOPROXY=off RP_LIVE=0`，`make verify`、`go test -race -count=10 ./internal/tools`、五个包的 `go test -count=1 ./...` 和 `go test -race -count=1 ./...`、`go vet ./...`、`go build ./...` 与 `go mod verify` 通过。并发测试只覆盖串行装配后的读取与副本修改。本步未接入实际工具，参数校验、路径权限、真实 GitHub 调用和脱敏回放均待完成。
 
+**参数校验讨论 · 基线 `1838599`**　离线复测 `go test -count=1 -run '^(TestFromToolCalls|TestToolContractFailures|TestListTreeToolSpec)$' ./internal/model ./internal/core` 通过。[模型响应测试](../internal/model/response_test.go#L207)保留了 `list_tree` 额外的 `limit` 字段，[工具替身测试](../internal/core/tool_execution_test.go#L95)拒绝了缺少路径的 `{}`。两项分别验证协议解析和替身行为，实际工具拒绝额外字段仍待验证。
+
+<a name="d02-args-tests"></a>
+
+**严格解析 · 起点 `1838599`**　保留之前未提交的设计问答和原则，新增 [解析器](../internal/tools/list_tree_args.go) 与[专项测试](../internal/tools/list_tree_args_test.go)，补充本记录和 [ADR-013](DECISIONS.md#adr-013)。用 `lark-cli` 核对飞书方案修订 151、手册修订 29，D02 拒绝额外字段的要求与本地一致。先跑测试确认缺少解析器，补齐后 `go test -count=1 -run '^TestParseListTreeArgs' ./internal/tools` 通过，含 6 个保留路径的用例和 21 个拒绝用例。
+
+**故障注入**　用 `go test -overlay` 临时改变三处行为。忽略未知字段时 4 例失败，跳过空值检查时 4 例失败，解码报错后仍交出部分结果时 8 例失败。临时文件已清理，原实现复测通过。测试范围限于解析器，保留 `other/../compose` 原文是为了后续识别跳转，尚未授权访问该路径。
+
+**离线回归**　设置 `GOPROXY=off RP_LIVE=0`，`go test -cover -count=1 ./internal/tools` 语句覆盖率 100%。D01 声明、工具调用解析和 D02 工具替身的专项复测通过。五个包的 `go test -count=1 ./...`、`go test -race -count=1 ./...`、`go vet ./...`、`go build ./...`、`go mod verify` 与 `make verify` 通过。未执行真实联调或脱敏回放。
+
 <a name="d02-learning"></a>
 
 ### 学习与自测
@@ -129,7 +182,7 @@ FR01 仓库范围 · P0 · 2026-12-28 · [D02 计划](feishu/TECHNICAL_PLAN.md#c
 
 **正确答案**　按[方案接口](feishu/TECHNICAL_PLAN.md#chapter-02)，`Spec` 返回名称、说明和参数定义。调用方按名称查找工具，将可取消的上下文、应用绑定的 `Scope` 和本次 JSON 实参交给 `Execute`，取得 `ToolResult` 和错误。调用 ID 留在外层，供 D03 关联结果。
 
-**注意事项**　`{"path":"."}` 仅指定根目录，仓库、提交和读取范围来自应用。声明只描述参数规则，执行前仍需校验实参。
+**注意事项**　`{"path":"."}` 仅指定根目录，仓库、提交和读取范围来自应用。工具入口要保证实参符合声明，通用解码逻辑可以共享。按 Eino 当前[锁清单](../repos.lock#L7)，`{"path":"internal"}` 满足非空字符串要求，仍超出可读范围。要分别验证参数错误和越权两种结果。
 
 #### 2. 注册表最少需要什么能力，怎样证明重名没有覆盖原工具？
 
