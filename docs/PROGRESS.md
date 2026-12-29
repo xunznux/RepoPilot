@@ -1,8 +1,8 @@
 # RepoPilot 开发记录
 
-**当前进度**　[D02 · 实现工具契约和注册表](#d02) · `IN_PROGRESS` · FR01 · 路线 A · `feat/d02-tool-registry` 从 `main` 的 `17d1f08` 开出。[Tool 契约](../internal/core/tool_execution.go#L9)和包外测试已完成，尚无生产工具实现。
+**当前进度**　[D02 · 实现工具契约和注册表](#d02) · `IN_PROGRESS` · FR01 · 路线 A · `feat/d02-tool-registry` 从 `main` 的 `17d1f08` 开出。[Tool 契约](../internal/core/tool_execution.go#L9)已提交为 `fe4dc87`。[Registry](../internal/tools/registry.go#L25) 已通过包外测试，尚无生产工具实现。
 
-**最近验证**　[D02 离线契约测试和回归](#d02-tests)通过，含两份模拟提交、缺少路径和已取消的上下文。尚未调用 GitHub 或录制回放。D01 已合入 `main`，25/25 完成。[doctor 真实联调](#d01-live-probes)仅证明当时的清单和模型探测通过。
+**最近验证**　[D02 离线测试和回归](#d02-tests)通过。重名注册失败后仍执行原工具，声明按注册顺序返回，装配后并发读取通过竞态检查。尚未调用 GitHub 或录制回放。D01 已合入 `main`，25/25 完成。[doctor 真实联调](#d01-live-probes)仅证明当时的清单和模型探测通过。
 
 **学习材料**　[D01 章导读](architecture/v0.1/D01/README.md) · [第二项参数截断的处理](architecture/v0.1/D01/05-response.md#batch) · [本章复盘与练习](architecture/v0.1/D01/review.md)。已对照 [D00 工程准备](#d00)、[D01 实现与变更](#d01-changes) 和[工程决策](DECISIONS.md)复核原因与影响。更多厂商的接入取舍见[多厂商设计时机](#d01-provider-design)。
 
@@ -10,7 +10,7 @@
 
 **专题博客**　按新版 blog-series 重写 [D01 · 模型说要查目录，程序拿到了什么？](blog/repopilot/d01.html)。已核对[离线网页和六幅图](#d01-blog-revision)，未发布。
 
-**下一步**　在 `internal/tools` 实现 Registry 的按名注册和查找。用两个同名工具验证第二次注册失败后仍能取回原实现，未知名称应明确报错。
+**下一步**　在 `internal/tools` 校验 `list_tree` 的 JSON 实参。以 `{"path":"."}` 为正常输入，验证缺少 `path`、类型错误和额外字段都在访问数据前被拒绝。路径授权另按 `Scope` 检查。
 
 **阻塞**　当前无阻塞。D02 真实验收需访问 GitHub 公开 API，可先匿名请求。工具执行无需模型或本地索引。
 
@@ -33,7 +33,7 @@ FR01 仓库范围 · P0 · 2026-12-28 · [D02 计划](feishu/TECHNICAL_PLAN.md#c
 **目标**　脱离模型和本地索引，直接调用 `list_tree` 读取 Eino 锁定提交的根目录。范围包括 `internal/core`、`internal/tools`、`internal/source/github` 及相关测试和脱敏回放。D03 再做消息循环，D04 再扩充快照与文件操作。
 
 - [x] 复用 [ToolSpec](../internal/core/tool.go#L12)，定义工具声明与执行契约。
-- [ ] 按名称注册、查找工具。拒绝未知工具和重复注册，核对原实现未被覆盖。
+- [x] 按名称注册、查找工具。拒绝未知工具和重复注册，核对原实现未被覆盖。
 - [ ] 校验实参与应用绑定的范围。缺少路径、额外字段和越界路径均失败，GitHub 请求数为零。
 - [ ] 用锁定提交解析根树 SHA，非递归列出授权子项，按路径排序，最多 100 项并标记截断。
 - [ ] 真实调用返回根目录中的 `compose`，保留一次脱敏响应，另做离线回放和异常测试。
@@ -45,11 +45,11 @@ FR01 仓库范围 · P0 · 2026-12-28 · [D02 计划](feishu/TECHNICAL_PLAN.md#c
 
 #### 注册应该属于单个工具还是注册表？
 
-**方案与建议，待实现**　应用装配时选择工具，注册表读取 `Spec().Name` 并维护名称到执行对象的映射。工具可以提供把自己注册到某张表的便捷方法，但仍需由这张表统一检查重名。当前没有工具需要自定义注册流程，要求每个实现都依赖注册表会增加耦合。若以后需要成组装配插件，再评估独立装配函数，并验证同名冲突时原工具仍可用。
+**已实现**　应用装配时选择工具，[Register](../internal/tools/registry.go#L36) 读取 `Spec().Name` 并维护名称到执行对象的映射。只有注册表掌握这张表中已占用的名字。当前没有工具需要自定义注册流程，要求每个实现都依赖注册表会增加耦合。若以后需要成组装配插件，再评估独立装配函数。
 
-**反例**　先登记 A，再登记同名的 B。直接赋值会让 B 替换 A。此时若从表中生成声明，模型只看到一个名字，[D01 的 ResolveOptions](../internal/core/model.go#L88) 查不出覆盖。D02 应在写入前拒绝 B，测试还要查回并执行 A。两次调用同一工具则合法，调用编号由外层关联。
+**反例**　先登记 A，再登记同名的 B。直接赋值会让 B 替换 A。此时若从表中生成声明，模型只看到一个名字，[D01 的 ResolveOptions](../internal/core/model.go#L88) 查不出覆盖。[重名测试](../internal/tools/registry_test.go#L27)验证 B 注册失败，按名称查回并执行时只有 A 被调用。两次调用同一工具则合法，调用编号由外层关联。
 
-**源码依据**　Eino `2a53e467` 的 [BaseTool 与 InvokableTool](https://github.com/cloudwego/eino/blob/2a53e467b071335fc9010f829f7a9aae76743668/components/tool/interface.go#L25-L46) 分别提供声明和执行能力，[工具节点](https://github.com/cloudwego/eino/blob/2a53e467b071335fc9010f829f7a9aae76743668/compose/tool_node.go#L925-L944)按函数名找入口。eino-ext `03db0f5c5bdf69f798db7ca6418fa499cf86a228` 的 [NewTool](https://github.com/cloudwego/eino-ext/blob/03db0f5c5bdf69f798db7ca6418fa499cf86a228/components/tool/wikipedia/wikipedia.go#L67-L90) 将公开名和方法值 `w.Search` 绑定，仅作开发参考。WeKnora `3d8a8142` 的 [registerTool](https://github.com/Tencent/WeKnora/blob/3d8a814284a4622f48c9353df37044d3c8265142/internal/agent/tools/registry.go#L57-L82) 为防止同名覆盖而告警并保留原对象。RepoPilot 计划再向装配方显式返回错误。
+**源码依据**　Eino `2a53e467` 的 [convTools](https://github.com/cloudwego/eino/blob/2a53e467b071335fc9010f829f7a9aae76743668/compose/tool_node.go#L663-L670) 用同一下标保存工具信息和多种执行入口，[工具节点](https://github.com/cloudwego/eino/blob/2a53e467b071335fc9010f829f7a9aae76743668/compose/tool_node.go#L925-L944)按函数名找到下标后取入口。eino-ext `03db0f5c5bdf69f798db7ca6418fa499cf86a228` 的 [NewTool](https://github.com/cloudwego/eino-ext/blob/03db0f5c5bdf69f798db7ca6418fa499cf86a228/components/tool/wikipedia/wikipedia.go#L67-L90) 将公开名和方法值 `w.Search` 绑定，仅作开发参考。WeKnora `3d8a8142` 的 [registerTool](https://github.com/Tencent/WeKnora/blob/3d8a814284a4622f48c9353df37044d3c8265142/internal/agent/tools/registry.go#L57-L82) 为防止同名覆盖而告警并保留原对象。RepoPilot 只有一种执行入口，直接保存 `core.Tool`，重名时向装配方返回 `ErrDuplicateTool`。
 
 #### 为什么用 ToolResult 表示工具执行结果？
 
@@ -61,9 +61,9 @@ FR01 仓库范围 · P0 · 2026-12-28 · [D02 计划](feishu/TECHNICAL_PLAN.md#c
 
 #### 注册表如何同时支持模型选工具和应用找实现？
 
-**设计建议，待实现**　装配时通过 `Register` 把 `Spec().Name` 映射到 `core.Tool`。发请求前，`Specs` 提供稳定的声明列表。收到调用后，`Lookup` 用函数名取回同一个对象。Go 的 map 遍历顺序没有保证，建议用 `map[string]core.Tool` 查找，另用名称切片保留注册顺序。只有注册成功才追加名称，避免冲突后多发一份声明。
+**已实现**　装配时把同一次 `Spec()` 返回的名称用于 `map[string]core.Tool` 查找，把声明按注册顺序存入 `[]core.ToolSpec`。最初考虑只保存名称切片，这会让每轮请求都重新读取声明。现在即使测试替身后来变更描述，[Specs](../internal/tools/registry.go#L70) 交给 `WithTools` 的仍是注册时的描述。返回时复制外层切片，嵌套的 `Params` 只读共享。收到调用后，[Lookup](../internal/tools/registry.go#L60) 按原名精确取回对象，未知名称返回 `ErrUnknownTool`。见 [ADR-012](DECISIONS.md#adr-012)。
 
-**取舍**　WeKnora `3d8a8142` 的 [functionDefinitions](https://github.com/Tencent/WeKnora/blob/3d8a814284a4622f48c9353df37044d3c8265142/internal/agent/tools/registry.go#L139-L168) 按名称排序，注释说明稳定的请求前缀有利于缓存。RepoPilot 的 [toTools](../internal/model/tool.go#L24) 按已有声明顺序筛选。保留注册顺序可让装配方决定展示顺序，代价是要维护名称切片。D02 的工具集在启动时确定。若以后需要热更新，再验证已发声明与在途调用如何共用同一版本。候选选择、执行调度和后端回退各有不同的决策依据，当前没有注册优先级的需求。
+**取舍**　Go 的 map 遍历顺序没有保证。WeKnora `3d8a8142` 的 [functionDefinitions](https://github.com/Tencent/WeKnora/blob/3d8a814284a4622f48c9353df37044d3c8265142/internal/agent/tools/registry.go#L139-L174) 按名称排序，注释说明稳定的请求前缀有利于缓存。RepoPilot 的 [toTools](../internal/model/tool.go#L24) 按已有声明顺序筛选，装配方固定注册顺序即可稳定展示。D02 的工具集在启动时确定。注销可能使已发出的声明失去对应对象，优先级也无法决定一个指定名称该执行谁。若以后需要热更新，再验证已发声明与在途调用如何共用同一版本。
 
 <a name="d02-principles"></a>
 
@@ -73,7 +73,7 @@ FR01 仓库范围 · P0 · 2026-12-28 · [D02 计划](feishu/TECHNICAL_PLAN.md#c
 
 #### D02-P01 · 由持有完整集合的一方在写入前检查唯一性
 
-**讨论建议**　同一工具可出现在两张独立的表里。同一张表内的名字发生冲突时，单个工具看不到另一项，覆盖后又失去了比较依据。将检查集中在注册入口，需要所有写入都经过该入口。每轮请求的候选名单仍由模型选项层独立检查。见[重名反例](#d02-qa)。
+**已采用并验证**　同一工具可出现在两张独立的表里。同一张表内的名字发生冲突时，单个工具看不到另一项，覆盖后又失去了比较依据。[注册入口](../internal/tools/registry.go#L46)先查重，再同时维护映射和声明。每轮请求的候选名单仍由模型选项层独立检查。见[重名反例](#d02-qa)。
 
 <a name="d02-p02"></a>
 
@@ -91,7 +91,13 @@ FR01 仓库范围 · P0 · 2026-12-28 · [D02 计划](feishu/TECHNICAL_PLAN.md#c
 
 #### D02-P04 · 区分稳定的展示顺序和执行优先级
 
-**讨论建议**　[候选顺序用例](../internal/model/tool_test.go#L41)先指定 `search_code` 再指定 `list_tree`，发出的声明仍是 `list_tree` 在前。模型若点名 `search_code`，执行方应查找该名字，不能改用排在前面的工具。此用例只验证请求组装，注册表查找仍待测试。
+**已采用并验证**　[候选顺序用例](../internal/model/tool_test.go#L41)先指定 `search_code` 再指定 `list_tree`，发出的声明仍是 `list_tree` 在前。[注册表用例](../internal/tools/registry_test.go#L114)先注册 `read_file` 再注册 `list_tree`，声明顺序不变，查找 `list_tree` 仍取回第二个对象。展示顺序由装配方控制，执行对象由名称决定。
+
+<a name="d02-p05"></a>
+
+#### D02-P05 · 验证写入失败后仍能观察到原有行为
+
+**已验证**　重名注册即使返回预期错误且声明只有一份，也可能改写了执行对象。让两个替身返回不同标记，再按真实调用路径查找、执行并核对次数，能检出这种错误。测试只依赖公开行为，代价是要准备可区分的替身。见[故障注入结果](#d02-tests)。
 
 <a name="d02-tests"></a>
 
@@ -99,15 +105,21 @@ FR01 仓库范围 · P0 · 2026-12-28 · [D02 计划](feishu/TECHNICAL_PLAN.md#c
 
 **开工基线**　飞书技术方案修订 150、手册修订 29 与本地一致。方案中 D01 仍未勾选，按[任务清单](#d01)、[真实联调](#d01-live-probes)和合并后复测确认前置能力。`17d1f08` 的产品代码、依赖和锁清单与 `192b08d` 一致。
 
-**离线**　`GOPROXY=off RP_LIVE=0 make verify` 通过。用 `go test -count=1 -run '^(TestListTreeToolSpec|TestProbeNamedToolReply|TestResolveOptions.*)$' ./internal/core ./cmd/repopilot` 复测既有声明、请求选项和按名探测通过。D02 契约、注册表、真实 GitHub 调用与回放均未测。
+**开工离线复测**　`GOPROXY=off RP_LIVE=0 make verify` 通过。用 `go test -count=1 -run '^(TestListTreeToolSpec|TestProbeNamedToolReply|TestResolveOptions.*)$' ./internal/core ./cmd/repopilot` 复测既有声明、请求选项和按名探测通过。此时尚未实现 D02 契约和注册表。
 
 **工具结果改名**　用 `lark-cli` 回读飞书修订 151，对照修订 150，`Execute` 签名、结果结构体和错误信封三处仅类型名改变。已同步本地方案。
 
-**工具契约 · 起点 `17d1f08`**　新增 [Tool、ToolResult](../internal/core/tool_execution.go)、[Scope、Repo](../internal/core/scope.go) 和 [Evidence](../internal/core/evidence.go)。先运行包外测试，编译器报告缺少这五个类型。补齐后运行 `go test -count=1 -v -run '^(TestToolContract.*|TestListTreeToolSpec|TestToolCallArguments)$' ./internal/core` 通过。测试工具的声明能传给 D01 的 `WithTools`，解析后仍要求 `path`。两次传入相同的根目录实参，返回证据分别带有应用给定的模拟 SHA。
+**工具契约 · `17d1f08` → `fe4dc87`**　新增 [Tool、ToolResult](../internal/core/tool_execution.go)、[Scope、Repo](../internal/core/scope.go) 和 [Evidence](../internal/core/evidence.go)。先运行包外测试，编译器报告缺少这五个类型。补齐后运行 `go test -count=1 -v -run '^(TestToolContract.*|TestListTreeToolSpec|TestToolCallArguments)$' ./internal/core` 通过。测试工具的声明能传给 D01 的 `WithTools`，解析后仍要求 `path`。两次传入相同的根目录实参，返回证据分别带有应用给定的模拟 SHA。
 
 **失败用例与边界**　[测试替身](../internal/core/tool_execution_test.go#L91)收到 `{}` 时返回 `BAD_ARGS`、空证据和 nil 错误。调用前已取消时返回零值结果与 `context.Canceled`。例中的 `compose/` 来自固定样例。尚未验证实际参数校验、权限、在途取消、真实 GitHub 读取与脱敏回放。
 
 **离线回归**　设置 `GOPROXY=off RP_LIVE=0`，`make verify`、四个包的 `go test -count=1 ./...` 和 `go test -race -count=1 ./...`、`go vet ./...`、`go build ./...` 与 `go mod verify` 通过。无新增依赖。
+
+**注册表 · 起点 `fe4dc87`**　新增 [Registry](../internal/tools/registry.go) 和[包外测试](../internal/tools/registry_test.go)，更新本记录和 [ADR-012](DECISIONS.md#adr-012)。用 `lark-cli` 核对方案修订 151、手册修订 29，均与本地一致。实现前测试因缺少非测试 Go 文件而失败。实现后 `go test -count=1 -cover -run '^TestRegistry' ./internal/tools` 六项通过，该包语句覆盖率 100%。覆盖重名、无效工具（含接口内的空指针）、零值、未知名称、声明顺序与副本、并发读取。
+
+**故障注入**　用 `go test -overlay` 分别临时引入两处错误。重名时覆盖映射并仍然返回错误，[重名测试](../internal/tools/registry_test.go#L27)发现原工具与新工具的执行次数从预期的 1/0 变为 0/1。直接返回内部切片时，调用方修改了下一次请求所用的声明，[声明测试](../internal/tools/registry_test.go#L114)也按预期失败。两种改动均未写入工作区，正常实现复测通过。
+
+**注册表离线回归**　设置 `GOPROXY=off RP_LIVE=0`，`make verify`、`go test -race -count=10 ./internal/tools`、五个包的 `go test -count=1 ./...` 和 `go test -race -count=1 ./...`、`go vet ./...`、`go build ./...` 与 `go mod verify` 通过。并发测试只覆盖串行装配后的读取与副本修改。本步未接入实际工具，参数校验、路径权限、真实 GitHub 调用和脱敏回放均待完成。
 
 <a name="d02-learning"></a>
 
@@ -123,7 +135,7 @@ FR01 仓库范围 · P0 · 2026-12-28 · [D02 计划](feishu/TECHNICAL_PLAN.md#c
 
 **正确答案**　直接调用需要按名称注册和查找。接入模型时还需要取得工具声明。让两个同名工具返回不同标记，检查第二次注册明确失败，声明只出现一次。再用该名字查找和执行，应得到第一个标记，第二个工具的执行次数为零。
 
-**注意事项**　只检查表长度为 1，无法区分保留原对象与覆盖原对象。某一轮只开放部分工具，可按请求筛选声明并在执行前核对权限。直接注销会影响共用注册表的其他请求。此处为待验证的设计。
+**注意事项**　只检查表长度为 1，无法区分保留原对象与覆盖原对象。[重名反例](#d02-tests)已验证。某一轮只开放部分工具，可按请求筛选声明，直接注销会影响共用注册表的其他请求。查找成功只证明工具已注册，执行前的候选范围和权限检查仍待接入。
 
 <a name="d01"></a>
 
