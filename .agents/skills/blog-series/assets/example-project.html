@@ -1,0 +1,77 @@
+<p>刚接手一个开源项目，你想找到安装说明。代码助手显示“自检通过”，说明文件找到了吗？</p>
+<p><mark>还不知道。助手收到了模型提出的查询请求，手里还没有文件清单。</mark>这款助手想帮开发者核对某个版本的代码怎么用。要让它替你翻文件，先得确认模型能按要求提出查询。</p>
+
+<h2 id="project-overview">一次自检，为什么先问好</h2>
+<p>本机先核对连接设置和允许查看的项目清单。清单有误就停下。通过后，自检程序依次发出两个预先写好的问题。沿虚线看两次分别收回了什么。</p>
+<figure data-architecture="overview">
+  <div class="diagram">
+    <div class="exchange">
+      <div class="box"><strong>你的电脑</strong><small>启动自检，核对设置和清单</small></div>
+      <div class="box"><strong>模型服务</strong><small>按每次收到的要求回复</small></div>
+      <div class="send">① 请简短问好</div>
+      <div class="reply">送回一句问候</div>
+      <div class="send">② 问候检查通过，再请模型查询根目录</div>
+      <div class="reply">送回一份列目录的请求</div>
+    </div>
+    <div class="ok">③ 本机核对请求，通过后写出自检报告</div>
+    <div class="warn">自检到此结束。没有打开项目目录，也没有把文件名交给模型。</div>
+  </div>
+  <figcaption>两次提问彼此独立。第二次发问时，程序没有附上刚才的问候。</figcaption>
+</figure>
+<p><a href="#check">第一问先试普通对话</a>。回复如果只有空白，就不会发出第二问。假如问候正常，第二问却只收到一句“我去看看”，就知道模型能回话，却没有按要求提出查询。</p>
+
+<h2 id="project-request">谁告诉模型要怎么查</h2>
+<p>根目录就是存放项目文件的最外层。第②步，程序指定模型用“列目录”这个工具。谁负责传话，谁记得最初的要求？</p>
+<figure data-architecture="calls">
+  <div class="diagram">
+    <div class="box"><strong>本机的自检程序</strong><small>选定“列目录”，记住这个名字</small></div>
+    <div class="down">↓ 请本机的收发程序代为提问</div>
+    <div class="exchange">
+      <div class="box"><strong>收发程序</strong><small>把三件事合在一起</small></div>
+      <div class="box"><strong>模型服务</strong><small>选工具，填写查询位置</small></div>
+      <div class="send">查根目录，位置必填，指定用“列目录”</div>
+      <div class="reply">交回选中的工具名、查询编号和填写的内容</div>
+    </div>
+    <div class="down">↓ 收发程序逐项读完，把整组查询交还自检程序</div>
+    <div class="box"><strong>③ 自检程序</strong><small>逐项对照原要求，检查工具名、编号和填写格式。全部通过才报告成功。</small></div>
+  </div>
+  <figcaption>给模型的三项要求只发一次。选对工具和真的用它查过目录，是两回事。</figcaption>
+</figure>
+<p>如果只给一个工具让模型任选，它也可能选中“列目录”。光看回复就分不清程序有没有点名。要确认这一点，得看<a href="#outbound">本机发出的那份要求</a>。</p>
+
+<h2 id="project-queries">一条回复里有两项查询</h2>
+<p>假设模型在第二次回复里提出，想查根目录和里面的文档目录。两项都叫“列目录”，本机靠什么认出第二项？</p>
+<figure data-architecture="flow">
+  <div class="diagram">
+    <div class="label">模型的一条回复 · 举例</div>
+    <div class="pair">
+      <div class="box"><strong>第一项 · 列目录</strong><small>根目录，带第一项的编号</small></div>
+      <div class="box"><strong>第二项 · 列目录</strong><small>文档目录，带另一个编号</small></div>
+    </div>
+    <div class="down">↓ 收发程序按原顺序读出两项，分别保留编号</div>
+    <div class="box"><strong>自检程序收到一整组</strong><small>第一项的编号仍跟着根目录，第二项的编号仍跟着文档目录。</small></div>
+    <div class="down">↓ 两项都通过检查</div>
+    <div class="ok">报告列出检查结论、模型和项目版本，省去查询编号和位置。</div>
+  </div>
+  <figcaption>两项查询都来自第②步的同一条回复。这里没有发出两次目录查询。</figcaption>
+</figure>
+<p>等以后能真正查询时，即使文档目录的结果先回来，带上第二项的编号，就能认出它属于哪一项。可以对照<a href="#identity">编号和位置怎样一起保留下来</a>。</p>
+
+<h2 id="project-failure">第二项有错，第一项还能交出去吗</h2>
+<p>从完整回复出发，每次只改第二项。一次删掉填写内容的后半截，另一次只把工具名换成“读文件”。假设其他检查都通过，第③步能收到什么？</p>
+<figure data-architecture="decision">
+  <div class="diagram">
+    <div class="fork">
+      <div class="box"><strong>收发程序</strong><small>两项的填写内容都能读完整吗？</small></div>
+      <div class="warn"><strong>不能 · 第二项只剩半截</strong><br>停止。自检程序只收到错误，连第一项也拿不到。</div>
+      <div class="down">↓ 能，把两项一起交回</div>
+      <div class="box"><strong>自检程序</strong><small>两项选的都是“列目录”吗？</small></div>
+      <div class="warn"><strong>不是 · 第二项选了“读文件”</strong><br>两项都已收到。自检程序报出第二项选错工具，停止。</div>
+      <div class="down">↓ 是，两项都选对</div>
+      <div class="ok">写出自检通过的报告</div>
+    </div>
+  </div>
+  <figcaption>“读文件”这个名字能读懂。要判断它选错了，还得和提问时指定的名字对照。</figcaption>
+</figure>
+<p>如果只交出第一项，接手的程序就会以为根目录是唯一要查的地方。万一说明恰好在文档目录里，就会漏查。为了避免这个误会，第二项读不完整时，程序放弃整组。两次失败可以分别追到<a href="#reject">最先发现错误的地方</a>。</p>
+<p>如果第二项交回一张完整的空表呢？空表能读完。其他条件都满足时，这一版自检仍会通过，因为它还没检查位置有没有填。要找到安装说明，还得核对查询位置和权限，再读回那个版本的文件清单。</p>

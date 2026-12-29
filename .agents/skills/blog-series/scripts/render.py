@@ -1,4 +1,4 @@
-"""将人工编排的中文博客片段装进单文件模板。只用 Python 标准库。"""
+"""把项目图解和技术视图装进同一份离线博客，也可单独检查旧稿。只用 Python 标准库。"""
 
 import argparse
 import base64
@@ -23,6 +23,7 @@ ARCHITECTURE = {
     "calls": "方法调用", "decision": "决策分支",
 }
 LEGACY_VIEWS = ("types", "flow", "calls")
+PROJECT_VIEWS = ("overview", "calls", "flow", "decision")
 # 只拦常见的误粘贴。人工仍要复读正文、元数据和图片。
 PRIVATE = re.compile(
     r"file:/{2}|/(?:Users|home|private/tmp)/|[A-Z]:\\Users\\|"
@@ -76,23 +77,27 @@ def render_toc(headings, prefix=""):
 class Article(HTMLParser):
     """重建有限的正文标记，不把原稿中的脚本或任意属性带进页面。"""
 
-    def __init__(self, images, full_article=False):
+    def __init__(self, images, full_article=False, *, project=False):
         super().__init__()
         self.images = images
         self.full_article = full_article
+        self.project = project
         self.stack, self.out, self.words, self.headings = [], [], [], []
         self.parents = []
         self.heading = None
-        self.ids, self.links = set(), set()
+        self.ids, self.links = set(), {}
         self.covered = set()
         self.views = set()
         self.has_graphic = self.has_caption = self.caption_seen = False
         self.diagram_depth = 0
 
     def handle_starttag(self, tag, attrs):
-        ensure(tag in TAGS and self.heading is None, f"不支持此处的 <{tag}>，目录标题只用文字")
+        ensure(tag in TAGS and self.heading is None, f"不支持此处的 <{tag}>，标题只用文字")
         a = dict(attrs)
         ensure(len(a) == len(attrs), "属性重名")
+        if self.project:
+            ensure("symbol" not in (a.get("class") or "").split(),
+                   "项目图解请用职责和动作标注节点，源码标识放到技术视图")
         if tag == "figure":
             ensure("figure" not in self.stack, "请将图分开放置")
         if tag == "figcaption" and self.views:
@@ -110,8 +115,10 @@ class Article(HTMLParser):
                        "架构图标记可选 " + "、".join(ARCHITECTURE) + "，以空格分开")
                 self.has_graphic = self.has_caption = self.caption_seen = False
             elif k == "href" and tag == "a":
-                ensure(value.startswith("#"), "正文只链接本篇锚点")
-                self.links.add(value[1:])
+                ensure(re.fullmatch(r"#[a-z][a-z0-9-]*", value),
+                       f"正文第 {self.getpos()[0]} 行只允许链接本篇的有效锚点")
+                # 总图常先链接到后面的实现。等全文读完再判断，保留首次引用的行号。
+                self.links.setdefault(value[1:], self.getpos()[0])
             elif k in ("src", "alt") and tag == "img":
                 continue
             elif k in ("fill", "stroke"):
@@ -134,12 +141,16 @@ class Article(HTMLParser):
             ensure(depth > 0 or "id" in a, "h2 需带稳定的语义 id")
             # 遇到同级标题就结束上一段。无锚点的小标题不进目录，也不能借用上一节的父级。
             del self.parents[depth:]
-            if "id" in a:
+            # 不进目录的标题也必须是非空纯文字。只有带锚点的标题可作为目录父项。
+            self.heading = Heading(a.get("id", ""))
+            if self.heading.key:
                 ensure(not depth or self.parents[-1] is not None, "进入目录的小标题需要上级标题也带 id")
-                self.heading = Heading(a["id"])
                 siblings = self.parents[-1].children if depth else self.headings
                 siblings.append(self.heading)
-            self.parents.append(self.heading)
+            self.parents.append(self.heading if self.heading.key else None)
+        if tag == "div" and "table-scroll" in a.get("class", "").split():
+            # 禁用脚本或使用复杂表头时，宽表仍可通过键盘聚焦并横向滚动。
+            a["tabindex"] = "0"
         if tag == "a":
             ensure("href" in a, "链接缺少目标")
         if tag == "img":
@@ -160,7 +171,7 @@ class Article(HTMLParser):
     def handle_endtag(self, tag):
         ensure(self.stack and tag == self.stack.pop(), f"未配对的结束标签 </{tag}>")
         if tag in HEADING_DEPTH and self.heading is not None:
-            ensure(self.heading.title.strip(), "目录标题不能为空")
+            ensure(self.heading.title.strip(), "标题不能为空")
             self.heading = None
         if self.diagram_depth > len(self.stack):
             self.diagram_depth = 0
@@ -183,34 +194,91 @@ class Article(HTMLParser):
             elif self.diagram_depth:
                 self.has_graphic = True
 
-    def finish(self):
+    def finish(self, other_ids=None):
         self.close()
         ensure(not self.stack, "存在未闭合的标签")
-        ensure(self.links <= self.ids, "正文含失效锚点")
+        targets = self.ids if other_ids is None else self.ids | other_ids
+        for key, line in self.links.items():
+            ensure(key in targets, f"正文第 {line} 行含失效锚点 #{key}")
+        if other_ids is not None:
+            ensure(other_ids.intersection(self.links), "请在正文中链接到另一视图的对应步骤")
         ensure(self.headings, "缺少有效的二级标题")
-        # 可由多幅图共同覆盖。这里只查漏项，关系是否属实还需对照原稿和实现。
+        # 两个视图各自验收。这里只查漏项，关系是否属实还需对照原稿和实现。
         required = ARCHITECTURE if self.full_article else LEGACY_VIEWS
+        if self.project:
+            required = PROJECT_VIEWS
         missing = [ARCHITECTURE[key] for key in required if key not in self.covered]
-        ensure(not missing, "请在正文补齐技术架构图并标注 data-architecture，缺少" + "、".join(missing))
+        ensure(not missing, "请在正文补齐图解并标注 data-architecture，缺少" + "、".join(missing))
         return "".join(self.out)
+
+
+def reading_minutes(article):
+    words = "".join(article.words)
+    ensure(words.strip() and not PRIVATE.search(words), "请检查空白内容、内部信息或代码块")
+    # 阅读时间只作提示，按每分钟约 300 个非空白字符估算。
+    return max(1, (len(re.sub(r"\s+", "", words)) + 299) // 300)
 
 
 def render(args):
     template = TEMPLATE.read_text(encoding="utf-8")
-    article = Article(args.images, getattr(args, "full_article", False))
-    article.feed(args.body.read_text(encoding="utf-8"))
-    body = article.finish()
-    reserved = set(re.findall(r'\bid="([^"]+)"', template))
-    ensure(reserved.isdisjoint(article.ids), "正文锚点与模板冲突")
-    words = "".join(article.words)
-    for field in (args.title, args.topic, args.description, words):
+    for field in (args.title, args.topic, args.description):
         ensure(field.strip() and not PRIVATE.search(field), "请检查空白内容、内部信息或代码块")
-    toc = render_toc(article.headings)
-    # 阅读时间只作提示，按每分钟约 300 个非空白字符估算。
-    minutes = max(1, (len(re.sub(r"\s+", "", words)) + 299) // 300)
+    project = getattr(args, "project_body", None)
+    full = getattr(args, "full_article", False)
+    ensure(project or args.body, "请提供 --project-body 或 --body")
+    ensure(not project or full, "项目图解需要 --full-article")
+    sources = []
+    if project:
+        sources.append(("project", "项目图解", project))
+    if args.body:
+        sources.append(("technical", "技术视图", args.body))
+    dual = len(sources) == 2
+
+    # 保留原页的正文锚点。两个视图共享地址栏，先读完双方再检查跨视图引用。
+    reserved = set(re.findall(r'\bid="([^"]+)"', template))
+    if dual:
+        reserved.update({"view-project", "view-technical", "reader-project", "reader-technical"})
+    pages = {}
+    ids = set()
+    for key, label, source in sources:
+        article = Article(args.images, full, project=key == "project")
+        try:
+            article.feed(source.read_text(encoding="utf-8"))
+            ensure(reserved.isdisjoint(article.ids), "正文锚点与模板冲突")
+            ensure(ids.isdisjoint(article.ids), "两个视图的正文锚点不能重名")
+        except ValueError as exc:
+            raise ValueError(f"{label} · {exc}") from exc
+        ids.update(article.ids)
+        pages[key] = article
+
+    body = toc = minutes = skip = switch = back = end = ""
+    for key, label, _ in sources:
+        article = pages[key]
+        try:
+            content = article.finish(ids - article.ids if dual else None)
+            duration = reading_minutes(article)
+        except ValueError as exc:
+            raise ValueError(f"{label} · {exc}") from exc
+        target = f"reader-{key}" if dual else "reader:body"
+        attr = f' data-pane="{key}"' if dual else ""
+        skip += f'<a class="skip"{attr} href="#{target}">跳至正文</a>'
+        # 切换视图落在篇首，保留标题和移动端目录。跳至正文才越过它们。
+        top = f"view-{key}" if dual else "top"
+        anchor = f' id="{top}"' if dual else ""
+        if dual:
+            switch += f'<a href="#{top}" aria-controls="{target}">{label}</a>'
+        minutes += f'<span{attr}{anchor}>约 {duration} 分钟</span>'
+        back += f'<a class="back"{attr} href="#{top}">↑　回到篇首</a>'
+        end += f'<a{attr} href="#{top}">回到篇首 ↑</a>'
+        toc += f'<div{attr}>{render_toc(article.headings)}</div>'
+        body += (f'<article id="{target}"{attr} aria-label="{label}" tabindex="-1">\n'
+                 f'{content}\n</article>\n')
+    if dual:
+        switch = f'<div class="modes" role="navigation" aria-label="阅读视图">{switch}</div>'
     parts = dict(day=args.day, title=escape(args.title), topic=escape(args.topic),
                  logo=embed(TEMPLATE.parent, "repopilot.png"),
-                 description=escape(args.description), minutes=str(minutes), toc=toc, body=body)
+                 description=escape(args.description), minutes=minutes, toc=toc, body=body,
+                 skip=skip, switch=switch, back=back, end=end)
     return re.sub(r"\{\{(\w+)\}\}", lambda m: parts[m[1]], template)
 
 
@@ -218,16 +286,24 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("day", "topic", "title", "description"):
         parser.add_argument("--" + name, required=True)
-    parser.add_argument("--body", required=True, type=Path, help="已编排的临时 HTML 片段")
+    parser.add_argument("--body", type=Path, help="技术视图的 HTML 片段，兼容原单视图正文")
+    parser.add_argument("--project-body", type=Path, help="项目图解需加 --full-article，同传 --body 时生成双视图")
     parser.add_argument("--images", type=Path, help="本次确认可公开的配图目录")
     parser.add_argument("--full-article", action="store_true",
                         help="完整博客需在折叠区外画清项目全貌、结构、数据流、调用和决策。省略时兼容旧片段")
-    parser.add_argument("--out", type=Path, required=True, help="新建 .html 文件，不覆盖已有网页")
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--check", action="store_true", help="只检查结构、引用和图片文件，不写网页")
+    mode.add_argument("--out", type=Path, help="新建 .html 文件，不覆盖已有网页")
     args = parser.parse_args()
     try:
         ensure(re.fullmatch(r"D\d{2}(?:-D\d{2})?", args.day), "开发日格式如 D01 或 D01-D07")
-        ensure(args.out.suffix.lower() == ".html", "仅输出 HTML")
+        if args.out:
+            ensure(args.out.suffix.lower() == ".html", "仅输出 HTML")
+        # 预检也走一次完整渲染，包括图片内嵌和模板锚点冲突检查。
         page = render(args)
+        if args.check:
+            print("正文结构、页内引用与图片文件检查通过，未写入 HTML。")
+            return
         args.out.parent.mkdir(parents=True, exist_ok=True)
         with args.out.open("x", encoding="utf-8") as dest:
             dest.write(page)

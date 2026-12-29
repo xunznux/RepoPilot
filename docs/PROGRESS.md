@@ -8,7 +8,7 @@
 
 **图文报告**　按新版 Skill [重写 D01 报告和六个技术小节](#d01-report-revision)。从[项目架构图](architecture/v0.1/D01/README.md#architecture)定位各层职责，或在[单页报告](architecture/v0.1/D01/review.md)中对照同一正常输入的三种变化。保留[此前的审稿记录](#d01-skill-checks)，产品验收不变。
 
-**专题博客**　按新版 blog-series 重写 [D01 · 模型说要查目录，程序拿到了什么？](blog/repopilot/d01.html)。已核对[离线网页和六幅图](#d01-blog-revision)，未发布。
+**专题博客**　D02 [根目录有 25 项，怎么只剩 6 项？](blog/repopilot/d02.html) · [技术视图](blog/repopilot/d02.html#view-technical) · [权限切换回放与网页验收](#d02-blog)。D01 [项目图解](blog/repopilot/d01.html) · [技术视图](blog/repopilot/d01.html#view-technical) · [双视图改版与复验](#d02-blog-views) · [上版记录](#d01-blog-revision)。两篇均未发布。
 
 **下一步**　本人独立讲解一个根目录调用。给出 `list_tree` 和 `{"path":"."}`，从注册表查找到权限过滤和证据返回，说明一个在 HTTP 之前被拒绝的反例。见[自测题](#d02-learning)。
 
@@ -805,6 +805,22 @@ Lock → 第二次查表
 **报告生成后的复查 · 起点 `5614c5d`**　D02 报告的链接能打开、页面能渲染，仍有结论漏写前提。此次只维护 [stage-review](../.agents/skills/stage-review/SKILL.md) 和[终稿复查规则](../.agents/skills/stage-review/references/review.md#final-review)。正文、配图与导航全部写完后，单独从最终文件反查源码和测试，逐篇检查 Markdown 渲染，在授权范围内修正并复验。只审稿仍保持只读。
 
 **专项验证**　临时样稿中的源码引用指向相邻分支、表格多余单元格消失、下一节被折叠，均在独立试审中被发现。仅修正临时样稿，重新打开并用 cmark-gfm 与 markdown-it-py 核对通过。两份 Skill 文档的 27 处链接、`quick_validate.py` 和离线 `make verify` 通过。未用新版流程重新生成整章，未重跑真实联调。
+
+<a name="d02-blog-views"></a>
+
+**博客双视图 · 起点 `e85e8e5`**　上一版 D01 把查目录的过程和 Go 方法交替讲解。想了解项目的人得先读方法名，查实现的人又很难沿同一次调用看清接口、接收者和返回值。对照本地 `../Skills/repo-blog`（`2fd4019` 加工作区改动），将分开讲任务与实现、逐条核对图中关系、先试读成品再反查证据的做法写入 [blog-series](../.agents/skills/blog-series/SKILL.md)。保留单文件离线阅读，新增独立目录、阅读时长、双向跳转和不写文件的预检。两边需要分别审图，改一处判断也要回看另一边的例子。
+
+**D01 改写**　按[当时的自检流程](architecture/v0.1/D01/review.md)和 `192b08d` 的实现，沿同一次模拟回复编排两组各五幅图。[项目图解](blog/repopilot/d01.html#project-reply)用甲、乙表示同名查询，[技术视图](blog/repopilot/d01.html#call-id)追踪 `call_007`、`call_008` 如何进入一条消息。试读发现“说清了想查哪里”超出了自检能证明的范围。改用[空参数表仍可通过](blog/repopilot/d01.html#arguments)说明只能确认提出了请求，另说明真实转换先拒绝 `null`，直接返回固定消息的测试才会走到调用方的判空。未把 D02 的执行、权限过滤和缓存画进 D01。
+
+**专项验证**　[渲染器测试](../.agents/skills/blog-series/scripts/test_render.py) 14 项、Skill 校验、两种 Markdown 渲染和 36 处本地引用通过。离线 Chrome 用 320–1360 像素间 11 种宽度核对正式页，另在 320 和 1360 像素禁用脚本。复验 8 个旧正文锚点、7 组双向定位、目录、刷新与后退、键盘、图表、明暗和字号。示例页也通过桌面与窄屏检查。模型、自检及核心包离线测试和 `make verify` 通过。未用实体手机或其他浏览器，未重跑外部联调。未修改 D02 报告及产品代码，FR01 状态不变。
+
+<a name="d02-blog"></a>
+
+**D02 双视图博客 · 起点 `e85e8e5`**　按工作区待修订的 D02 学习报告和 `5614c5d` 的产品代码，从 Eino 锁定提交的根目录有没有 `compose/` 展开。[项目图解](blog/repopilot/d02.html#project-route)追踪读取前的权限、两次 GitHub 请求和逐项过滤。[技术视图](blog/repopilot/d02.html#dispatch)把同一查询对应到 Go 的接口分派、方法值、两张缓存表与[目录证据](blog/repopilot/d02.html#evidence)。[模型回填](blog/repopilot/d02.html#reply)只作 D03 推演。已对照实现核查原报告的八处审稿意见，此次仅改写博客，原报告仍待修订。参考 Eino `2a53e467` 的工具节点、eino-ext `03db0f5c` 的 Wikipedia 工具和 WeKnora `3d8a8142` 的注册表。
+
+**补充回放 · 两种授权交替查同一根目录**　此前的[子目录实验](#d02-cache-tests)不能直接证明根目录的结果。临时用 `go test -overlay` 扩展[脱敏回放](../internal/source/github/tree_acceptance_test.go#L31)，固定 Eino 提交、同一读取器、注册表与工具，依次用清单六条授权、仅 `flow/agent/react/`、恢复六条授权查询 `.`。每轮三份结果均为 `OK`，各含一条未截断的根目录证据。逐项核对得 6 项、仅 `flow/`、原 6 项，新增本地匿名 GET 分别为 2、0、0。随后窄授权查 `flow/retriever` 返回 `FORBIDDEN`，无证据、无新增 GET。第三次用来排除第二次过滤破坏共享树的情况。临时用例 `TestD02BlogReplayScopeABA` 通过 `-race -count=20`，属于串行回放，与[两个同权限并发调用](blog/repopilot/d02.html#reply)分开计数。
+
+**交付验证**　[正式 HTML](blog/repopilot/d02.html)含项目图解 7 幅、技术视图 8 幅。预检、7 组双向定位和 49 处页内链接通过。离线 Chrome 在 320–1360 像素间的 11 种宽度复核图表、目录、键盘、字号和明暗模式，另验 320 与 1360 像素禁用脚本、深层链接刷新与后退。终稿复查修正了路径反例、超时来源、多提交测试前提和加载者取消的判断顺序。工具与 GitHub 包竞态测试、根目录回放及 `make verify` 通过。未在实体手机或其他浏览器测试，未发布。真实 GitHub 查询沿用[此前验收](#d02-live)，本次离线运行跳过联网用例。
 
 <a name="d01"></a>
 
