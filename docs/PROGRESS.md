@@ -800,6 +800,12 @@ Lock → 第二次查表
 
 **注意事项**　只检查表长度为 1，无法区分保留原对象与覆盖原对象。[重名反例](#d02-tests)已验证。某一轮只开放部分工具，可按请求筛选声明，直接注销会影响共用注册表的其他请求。查找成功只证明工具已注册。`list_tree` 已检查单仓权限，D03 调用方仍要检查本轮是否开放该工具。
 
+<a name="d02-report-checks"></a>
+
+**报告生成后的复查 · 起点 `5614c5d`**　D02 报告的链接能打开、页面能渲染，仍有结论漏写前提。此次只维护 [stage-review](../.agents/skills/stage-review/SKILL.md) 和[终稿复查规则](../.agents/skills/stage-review/references/review.md#final-review)。正文、配图与导航全部写完后，单独从最终文件反查源码和测试，逐篇检查 Markdown 渲染，在授权范围内修正并复验。只审稿仍保持只读。
+
+**专项验证**　临时样稿中的源码引用指向相邻分支、表格多余单元格消失、下一节被折叠，均在独立试审中被发现。仅修正临时样稿，重新打开并用 cmark-gfm 与 markdown-it-py 核对通过。两份 Skill 文档的 27 处链接、`quick_validate.py` 和离线 `make verify` 通过。未用新版流程重新生成整章，未重跑真实联调。
+
 <a name="d01"></a>
 
 ## D01 · 锁定仓库与模型协议
