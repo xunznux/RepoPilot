@@ -4,7 +4,7 @@
 
 **D01 已完成。** `doctor` 已通过本地仓库清单检查，真实模型也通过了普通文本和按名调用 `list_tree` 两项探测。第二份配置只用本地 HTTP 模拟验证。`doctor` 仅检查调用请求，不执行工具。详见[验收记录](docs/PROGRESS.md#d01-live-probes)。
 
-**D02 进行中。** [list_tree](docs/PROGRESS.md#d02-cache-tests) 已用本地 HTTP 服务验证根目录、子目录和目录树缓存。同一读取器复用已校验的完整目录树，每次按本次授权筛选直接子项。GitHub 真实调用与脱敏回放待验，CLI 仍只提供 `doctor` 探测。
+**D02 进行中。** `list_tree` 已通过 Eino 锁定提交的 [GitHub 根目录真实验收](docs/PROGRESS.md#d02-live)和[脱敏回放](docs/PROGRESS.md#d02-replay)。子目录查询和[目录树缓存](docs/PROGRESS.md#d02-cache-tests)已用本地 HTTP 服务验证。工具仍通过 Go 测试直接调用，CLI 只提供 `doctor` 探测。
 
 [工程学习笔记](docs/architecture/README.md) · [D01 从查询根目录读懂工具调用](docs/architecture/v0.1/D01/README.md) · [本章复盘与闭卷练习](docs/architecture/v0.1/D01/review.md)
 
@@ -22,8 +22,22 @@ make verify
 ```
 
 - `setup` 检查工具及当前模块，预期显示 `xunznux.top/repopilot`。目录检查失败时用 `go env GOMOD` 核对路径。
-- `verify` 检查协作文件、锁清单基本结构、已暂存和未暂存的 Git 差异，调用 `make test`。已有 Go 包时执行 `go test ./...`，失败会中止检查。`[no test files]` 表示该包尚无测试文件。
+- `verify` 检查协作文件、锁清单基本结构、已暂存和未暂存的 Git 差异，调用 `make test`。已有 Go 包时执行 `RP_LIVE=0 go test ./...`，失败会中止检查。`[no test files]` 表示该包尚无测试文件。
 - `make doctor` 仅离线检查 D01 三个环境变量是否非空。缺少时列出变量名并非零退出，不影响 D00。即使返回成功也不能证明模型支持工具调用。
+
+## D02 根目录验收
+
+从仓库根目录运行，均无需模型、索引和 GitHub 凭据。两种测试都从 [repos.lock](repos.lock) 取得 Eino 的提交与读取范围，注册并查找 `list_tree`，执行 `{"path":"."}`。预期仅返回一条未截断的根目录证据，提交号与清单一致，可见项为 `README.md`、`adk/`、`components/`、`compose/`、`flow/`、`schema/`。
+
+```sh
+# 离线回放。仅请求本地测试服务，make verify 也包含这项检查。
+RP_LIVE=0 go test -count=1 -v -run '^TestListTreeReplay$' ./internal/source/github
+
+# 真实验收。新建读取器，向 api.github.com 匿名请求提交和根树。
+RP_LIVE=1 go test -count=1 -v -run '^TestListTreeLive$' ./internal/source/github
+```
+
+真实测试默认显示 `SKIP`。`-count=1` 避免复用上一次测试结果。显式开启后，超时、限流或证据不符会使测试失败，不会自动回退到回放。两种测试均不改写[脱敏样本](testdata/github/)。变更锁定提交或授权时，需重新核对预期可见项和样本版本。
 
 ## 开发配置
 
@@ -49,7 +63,7 @@ D01 需要 `RP_CHAT_BASE_URL`、`RP_CHAT_MODEL`、`RP_CHAT_KEY`。所选服务�
 
 基地址填写可信服务的 HTTP(S) 地址，例如 `https://example.invalid/compatible-mode/v1`，远程服务建议使用 HTTPS。保留服务商的路径前缀，去掉末尾的 `/chat/completions`，不要包含用户名、密码、查询参数或片段。[模型构造函数](internal/model/client.go) 只使用显式传入的配置，不继承 `OPENAI_*`。请求不跟随重定向，请填写最终服务的基地址。
 
-GitHub 公开读取可先匿名，限流时等待重置或使用只读 `RP_GITHUB_TOKEN`。D10 再准备 Embedding、PostgreSQL 16 和 pgvector。
+D02 的 GitHub 读取只使用匿名请求，尚未接入 `RP_GITHUB_TOKEN`。遇到限流时等待额度恢复后再做真实验收。D10 再准备 Embedding、PostgreSQL 16 和 pgvector。
 
 ## 交付路线
 

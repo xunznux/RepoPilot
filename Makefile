@@ -3,7 +3,7 @@
 help:
 	@echo 'setup   检查本地工具与 Go Module'
 	@echo 'doctor  检查 D01 环境变量是否齐全（离线）'
-	@echo 'test    运行 Go 测试，无包时明确跳过'
+	@echo 'test    运行离线 Go 测试，无包时明确跳过'
 	@echo 'verify  检查工程文件、锁清单、Git 差异和 Go 测试'
 
 setup:
@@ -23,12 +23,13 @@ doctor: setup
 	done; \
 	test "$$missing" = 0 && echo '变量已设置，未请求模型'
 
+# verify 复用此目标。即使终端导出了 RP_LIVE=1，本地回归也不应发起真实请求。
 test:
 	@packages=$$(go list ./...) || exit 1; \
 	if test -z "$$packages"; then \
 		echo 'SKIP 无 Go 包，未执行 go test'; \
 	else \
-		go test ./...; \
+		RP_LIVE=0 go test ./...; \
 	fi
 
 verify: setup test
