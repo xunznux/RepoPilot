@@ -9,6 +9,7 @@ import (
 
 	"xunznux.top/repopilot/internal/core"
 	"xunznux.top/repopilot/internal/source/github"
+	"xunznux.top/repopilot/internal/tools"
 )
 
 // doctorReport 仅列出允许展示的字段，避免序列化模型回复正文、调用参数或配置。
@@ -73,13 +74,7 @@ func probeText(ctx context.Context, chat core.Model) (string, error) {
 
 // probeNamedTool 只检查服务端返回的调用请求，不执行工具，也不回填结果。
 func probeNamedTool(ctx context.Context, chat core.Model) (string, error) {
-	listTree := core.ToolSpec{
-		Name:        "list_tree",
-		Description: "列出当前授权仓库中指定目录的直接子项，根目录使用点号。",
-		Params: core.NewParamsOneOfByParams(map[string]*core.ParameterInfo{
-			"path": {Type: core.TypeString, MinLength: 1, Required: true},
-		}),
-	}
+	listTree := tools.ListTreeSpec()
 	// 仅声明一个工具时 required 也可能得到相同回复，必须显式点名才能探测该能力。
 	reply, err := chat.Generate(ctx,
 		[]core.Message{{Role: core.RoleUser, Content: "请查询仓库根目录。"}},
