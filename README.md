@@ -38,7 +38,9 @@ D01 需要 `RP_CHAT_BASE_URL`、`RP_CHAT_MODEL`、`RP_CHAT_KEY`。所选服务�
 3. 用一条独立消息请求查询根目录，声明并按名指定 `list_tree`。要求至少一个调用，逐项检查函数名、非空调用 ID 和可解码为 JSON 对象的参数。清单内容不会发送给模型，探测期间不执行工具。
 
 - 缺失、空串和纯空白都视为未配置。一次列出所有缺失变量名，程序退出码为 `2`。配置齐全但格式无效时也返回 `2`，提示错误字段，隐藏输入值。
-- 清单缺失或无效时退出 `2`，不请求模型。版本 1 要求 Eino 和 WeKnora 各出现一次，接受清单内的仓库名及对应的 GitHub HTTPS 仓库地址。SHA 必须是 40 位小写十六进制。目录以 `/` 结尾，文件按完整路径授权。`index_include` 省略时继承 `allow`，空数组表示不索引。索引规则只允许在文件名使用 `*`，不得超出读取范围。
+- 清单缺失或无效时退出 `2`，不请求模型。版本 1 要求 Eino 和 WeKnora 各出现一次，接受清单内的仓库名及对应的 GitHub HTTPS 仓库地址。SHA 必须是 40 位小写十六进制。
+- 同一仓库的 `allow` 规则不能重复或互相覆盖。目录以 `/` 结尾，文件按完整路径授权。例如 `flow/` 和 `flow/xx/` 只能保留需要的一条，`flow/` 和 `flow_extra/` 可以并列。不同仓库可以分别授权 `README.md`。
+- `index_include` 省略时继承 `allow`，空数组表示不索引。索引规则只允许在文件名使用 `*`，不得超出读取范围。
 - 任一请求失败、回复截断、普通问候意外返回调用或按名探测仅返回文本时，程序退出 `3`。按 Ctrl+C 中断探测时退出 `4`。错误写入标准错误流，标明失败阶段，不回显正文、调用 ID 或参数。
 - 全部通过时退出 `0`。标准输出只有一份 JSON，`status` 为 `ok`，`repos` 依照清单顺序列出仓库名和完整 SHA。`model_id` 和 `tool_model_id` 分别来自两次响应，`text_available` 和 `named_tool_available` 均为 `true`。`disabled_capabilities` 中的 `tool_execution` 表示本阶段尚未启用工具执行。
 - `go run` 在子程序非零退出时会显示 `exit status N`。脚本如需直接读取程序退出码，请先执行 `go build -o ./bin/repopilot ./cmd/repopilot`，再运行 `./bin/repopilot doctor`。

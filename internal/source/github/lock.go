@@ -71,6 +71,10 @@ func LoadLock(dir string) ([]Repository, error) {
 		if !fullSHA.MatchString(entry.SHA) {
 			return nil, fmt.Errorf("repos.lock 的 repos[%d].sha 应为 40 位小写十六进制提交号", i)
 		}
+		// 先校验读取范围，省略 index_include 或显式关闭索引时也不能跳过。
+		if err := validateAllow(entry.Allow); err != nil {
+			return nil, fmt.Errorf("repos.lock 的 repos[%d].%w", i, err)
+		}
 		include, err := entry.indexRules()
 		if err != nil {
 			return nil, fmt.Errorf("repos.lock 的 repos[%d].%w", i, err)
@@ -80,15 +84,31 @@ func LoadLock(dir string) ([]Repository, error) {
 	return repos, nil
 }
 
-func (e lockEntry) indexRules() ([]string, error) {
-	if len(e.Allow) == 0 {
-		return nil, errors.New("allow 不能为空")
+func validateAllow(allow []string) error {
+	if len(allow) == 0 {
+		return errors.New("allow 不能为空")
 	}
-	for i, rule := range e.Allow {
+	for i, rule := range allow {
 		if !validRule(rule) || strings.Contains(rule, "*") {
-			return nil, fmt.Errorf("allow[%d] 应为相对文件或目录路径", i)
+			return fmt.Errorf("allow[%d] 应为相对文件或目录路径", i)
+		}
+		// 父目录可能后出现。双向检查同仓规则，保留原下标，不替配置者猜测授权范围。
+		for j, prev := range allow[:i] {
+			if ruleCovers(prev, rule) || ruleCovers(rule, prev) {
+				return fmt.Errorf("allow[%d] 与 allow[%d] 重叠，请只保留需要的授权范围", j, i)
+			}
 		}
 	}
+	return nil
+}
+
+// ruleCovers 判断读取规则能否覆盖另一条清单规则。文件只认全名，目录保留末尾的 /，
+// 因而 flow/ 覆盖 flow/xx/ 和 flow/a.go，但不会覆盖 flow_extra/。
+func ruleCovers(allowed, rule string) bool {
+	return allowed == rule || strings.HasSuffix(allowed, "/") && strings.HasPrefix(rule, allowed)
+}
+
+func (e lockEntry) indexRules() ([]string, error) {
 	// 省略表示继承，[] 明确关闭索引。拒绝 null，避免把无效配置解释成扩大授权。
 	if e.IndexInclude == nil {
 		return slices.Clone(e.Allow), nil
@@ -102,9 +122,9 @@ func (e lockEntry) indexRules() ([]string, error) {
 		if !validRule(rule) || strings.Contains(dir, "*") {
 			return nil, fmt.Errorf("index_include[%d] 路径无效，仅文件名允许 *", i)
 		}
-		// 目录按含末尾 / 的前缀判断，避免把 agent_extra/ 算进 agent/。文件必须完全相同。
+		// 入库范围可以比读取范围更窄，只检查 allow 能否覆盖本条入库规则。
 		if !slices.ContainsFunc(e.Allow, func(allowed string) bool {
-			return rule == allowed || strings.HasSuffix(allowed, "/") && strings.HasPrefix(rule, allowed)
+			return ruleCovers(allowed, rule)
 		}) {
 			return nil, fmt.Errorf("index_include[%d] 超出 allow 范围", i)
 		}
