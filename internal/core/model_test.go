@@ -21,9 +21,9 @@ func TestResolveOptions(t *testing.T) {
 	forceSubset := WithToolChoice(ToolChoiceForced, names...)
 
 	for _, tc := range []struct {
-		name string
-		opts []Option
-		want Options
+		name string   // 工具选择和候选名单的组合场景。
+		opts []Option // 按顺序传给 ResolveOptions 的配置操作。
+		want Options  // 所有操作生效后期望得到的完整请求配置。
 	}{
 		{"普通文本", nil, Options{ToolChoice: ToolChoiceAuto}},
 		{"指定函数", []Option{list, force}, named},

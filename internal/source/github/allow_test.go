@@ -69,8 +69,8 @@ func TestSortedAllowCovers(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, tc := range []struct {
-		rule string
-		want bool
+		rule string // 待检查的入库规则。
+		want bool   // 预期读取授权是否覆盖该规则。
 	}{
 		{"0.go", false}, {"a.go", true}, {"a.go/more", false},
 		{"docs", false}, {"docs/", true}, {"docs/sub/*.go", true},
@@ -125,8 +125,8 @@ func shuffledDirs(n int) []string {
 
 func benchmarkAllow(b *testing.B, name string, allow []string) {
 	for _, tc := range []struct {
-		name  string
-		check func([]string) error
+		name  string               // pairs 逐对检查，sort 排序后检查相邻项，trie 按路径段建树。
+		check func([]string) error // 受测的授权校验方法，合法清单应返回 nil。
 	}{
 		{"pairs", validateAllowPairs},
 		{"sort", func(rules []string) error {
@@ -163,8 +163,8 @@ func BenchmarkAllowConflict(b *testing.B) {
 		allow := shuffledDirs(1024)
 		allow[pos] = allow[0] + "child/"
 		for _, tc := range []struct {
-			name  string
-			check func([]string) error
+			name  string               // pairs 逐对检查，sort-trie 排序查重后用前缀树定位冲突。
+			check func([]string) error // 受测的授权校验方法，必须检出构造的重叠。
 		}{
 			{"pairs", validateAllowPairs},
 			{"sort-trie", func(rules []string) error {
@@ -196,8 +196,8 @@ func BenchmarkAllowLookup(b *testing.B) {
 		queries[i] = dir + "search*.go"
 	}
 	for _, tc := range []struct {
-		name   string
-		covers func(string) bool
+		name   string            // scan 顺序扫描，binary 在有序规则中二分查找。
+		covers func(string) bool // 判断一条入库规则是否在读取范围内。
 	}{
 		{"scan", func(rule string) bool {
 			return slices.ContainsFunc(allow, func(a string) bool { return ruleCovers(a, rule) })

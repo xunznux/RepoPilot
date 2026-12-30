@@ -10,8 +10,8 @@ const maxCachedObjects = 64
 
 // treeKey 的 sha 标识一棵树。提交到根树的映射另用 Revision，避免混用两类 SHA。
 type treeKey struct {
-	repo string
-	sha  string
+	repo string // 仓库全名，隔离不同仓库中 SHA 相同的对象。
+	sha  string // 根树或子树的对象 SHA，同仓多个提交可以共享。
 }
 
 // cachedRoot
@@ -41,8 +41,8 @@ func (r *TreeReader) cachedTree(ctx context.Context, repo, sha string) (gitTree,
 // objectCache 供 roots 和 trees 复用同一套逻辑，两张表各有自己的 Mutex 和容量上限。
 // 锁保护查表、登记和收尾，网络请求和等待都在锁外。当前并发预算下保留简单的互斥锁，选型见 ADR-019。
 type objectCache[K comparable, V any] struct {
-	mu    sync.Mutex
-	items map[K]*objectEntry[V]
+	mu    sync.Mutex            // 保护条目查询、登记与移除，加载和等待期间不持有锁。
+	items map[K]*objectEntry[V] // 按键保存进行中的加载和可复用的已完成结果。
 }
 
 // objectEntry 代表一次加载。只有登记该条目的调用能写入结果并关闭 ready。

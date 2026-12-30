@@ -19,8 +19,8 @@ type ReadDirFunc func(ctx context.Context, repo, sha, dir string) (core.TreeList
 // ListTree 持有应用装配时的授权上限。每次调用由 Scope 选择一个仓库及本次可读范围。
 // 若多个任务并发使用同一实例，注入的读目录方法也须支持并发。
 type ListTree struct {
-	locked  []core.Repo
-	readDir ReadDirFunc
+	locked  []core.Repo // 装配时复制的仓库名、提交和读取授权，限定每次调用可申请的范围。
+	readDir ReadDirFunc // 通过权限检查后读取一层目录，未配置时返回 UNAVAILABLE。
 }
 
 // NewListTree

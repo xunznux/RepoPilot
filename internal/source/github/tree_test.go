@@ -83,7 +83,10 @@ func TestTreeReaderListRoot(t *testing.T) {
 	})
 	tool := tools.NewListTree(locked, reader.ReadDir)
 	scope := core.Scope{Repos: []core.Repo{repo}}
-	for _, tc := range []struct{ raw, code string }{
+	for _, tc := range []struct {
+		raw  string // 传给 list_tree 的原始 JSON 实参。
+		code string // 联网前预期返回的状态，BAD_ARGS 表示参数无效，FORBIDDEN 表示拒绝访问。
+	}{
 		{`{}`, "BAD_ARGS"},
 		{`{"path":".","sha":"main"}`, "BAD_ARGS"},
 		{`{"path":"compose/../private"}`, "FORBIDDEN"},
@@ -116,7 +119,9 @@ func TestTreeReaderBindsRevision(t *testing.T) {
 	})
 	repos[0].Allow[0] = "private/"
 	for _, tc := range []struct {
-		name, sha, dir string
+		name string // 直接传给读取器的仓库全名。
+		sha  string // 待核对的提交标识，包含错误提交或分支名。
+		dir  string // 请求的目录原文，用于检验路径和授权边界。
 	}{
 		{repos[1].Repo, repos[0].SHA, "."},
 		{repos[0].Repo, repos[1].SHA, "."},
@@ -151,8 +156,10 @@ func TestTreeReaderInvalidResponse(t *testing.T) {
 		return strings.Replace(emptyTree, "[]", items, 1)
 	}
 	for _, tc := range []struct {
-		name, first, second string
-		wantCalls           int32
+		name      string // 提交或目录树的响应异常场景。
+		first     string // 模拟提交查询的响应体。
+		second    string // 模拟根树查询的响应体，提交无效时不应读到。
+		wantCalls int32  // 预期请求次数，1 表示提交阶段停止，2 表示根树阶段停止。
 	}{
 		{"提交不匹配", commitJSON(testItemSHA), "", 1},
 		{"非法根树标识", strings.Replace(commit, testRootSHA, "../private", 1), "", 1},
@@ -213,9 +220,9 @@ func TestTreeReaderHTTPFailure(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, tc := range []struct {
-		status int
-		limit  bool
-		want   error
+		status int   // 模拟 HTTP 状态，401 未认证、403 拒绝访问、429 限流、504 网关超时、307 临时重定向、503 服务不可用。
+		limit  bool  // 是否设置剩余额度为零的响应头，用于区分 403 限流与权限不足。
+		want   error // 读取器应保留的错误类别。
 	}{
 		{401, false, fs.ErrPermission},
 		{403, false, fs.ErrPermission},
@@ -252,8 +259,9 @@ func TestTreeReaderHTTPFailure(t *testing.T) {
 
 func TestTreeReaderModes(t *testing.T) {
 	for _, tc := range []struct {
-		kind, mode string
-		want       fs.FileMode
+		kind string      // Git 对象类型，tree 为目录，blob 为文件或链接，commit 为子模块。
+		mode string      // Git 模式，040000 目录、100644 普通文件、100755 可执行文件、120000 符号链接、160000 子模块。
+		want fs.FileMode // Go 映射值，ModeDir 目录、0644 普通文件、0755 可执行文件、ModeSymlink 链接、ModeIrregular 子模块。
 	}{
 		{"tree", "040000", fs.ModeDir},
 		{"blob", "100644", 0644},
@@ -311,7 +319,10 @@ func TestTreeReaderBodyLimit(t *testing.T) {
 
 func TestTreeReaderTransportError(t *testing.T) {
 	timeout := &net.DNSError{Name: "private", IsTimeout: true}
-	for _, tc := range []struct{ cause, want error }{
+	for _, tc := range []struct {
+		cause error // 模拟底层传输错误，可能包含不应回显的信息。
+		want  error // 预期归类为截止超时、调用取消或一般请求失败。
+	}{
 		{timeout, context.DeadlineExceeded},
 		{fmt.Errorf("private: %w", context.Canceled), context.Canceled},
 		{io.ErrUnexpectedEOF, errTreeRequest},

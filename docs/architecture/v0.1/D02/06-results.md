@@ -10,7 +10,7 @@
 
 ## 从返回值里能读出什么？
 
-如果写过 Go 的 HTTP handler，你可能习惯先判断 `err != nil`。这里还要再看一眼 [ToolResult.Code](../../../../internal/core/tool_execution.go#L21)。比如模型漏掉 `path` 时，[Execute](../../../../internal/tools/list_tree.go#L91) 已经能明确解释失败，返回 `BAD_ARGS`、修正提示和 nil 错误。调用方却仍然没有目录可用。
+如果写过 Go 的 HTTP handler，你可能习惯先判断 `err != nil`。这里还要再看一眼 [ToolResult.Code](../../../../internal/core/tool_execution.go#L24)。比如模型漏掉 `path` 时，[Execute](../../../../internal/tools/list_tree.go#L91) 已经能明确解释失败，返回 `BAD_ARGS`、修正提示和 nil 错误。调用方却仍然没有目录可用。
 
 先沿成功路径读一遍。真实验收通过注册表查到工具，传入[清单中的全部读取授权](../../../../internal/source/github/tree_acceptance_test.go#L98-L109)和根目录参数。[treeResult](../../../../internal/tools/list_tree.go#L177) 从 25 个真实条目中筛出 6 个可见项，按路径排序、去重，把下列名称用换行符连起来，放入**一条**证据的 `Text`。下表按[共同断言](../../../../internal/source/github/tree_acceptance_test.go#L109)和返回结构整理，SHA 只展示前八位。
 
@@ -39,13 +39,13 @@
 
 ![两次调用使用 Eino 的六条授权，共用两次 GET，各自得到一份 ToolResult。D03 计划保留助手消息，按 call_001、call_002 回填两条工具消息后再请求模型。](assets/results.png)
 
-编号始终由持有[原始调用列表](../../../../internal/core/message.go#L63)的外层保管。[Tool.Execute](../../../../internal/core/tool_execution.go#L9) 只接收上下文、权限和实参，脱离模型也能使用。缓存索引里同样没有调用编号。同一个键谁先登记谁就负责加载，先拿到提交的调用也可能在读取根树时成为等待者。
+编号始终由持有[原始调用列表](../../../../internal/core/message.go#L64)的外层保管。[Tool.Execute](../../../../internal/core/tool_execution.go#L9) 只接收上下文、权限和实参，脱离模型也能使用。缓存索引里同样没有调用编号。同一个键谁先登记谁就负责加载，先拿到提交的调用也可能在读取根树时成为等待者。
 
 [两次并发查询实验](../../../PROGRESS.md#d02-shared-root)让两个 `Execute` 共用空缓存。先暂停提交响应，等另一个调用拿到同一个未完成条目，再放行。读根树时重复这个动作。两处暂停时分别累计 1 次、2 次 GET，两个调用都还没完成。最终两份结果逐份核对，均为 `OK`、未截断、提交相同且各有上述 6 项。这个本地回放通过了 20 轮竞态检测，全程没有创建工具消息。
 
-按 [D03 计划](../../../feishu/TECHNICAL_PLAN.md#L828)，外层要先保留这条助手消息，校验全轮 ID，执行时带着原下标收集结果，再按[原请求顺序](../../../feishu/TECHNICAL_PLAN.md#L615)追加两条 `RoleTool` 消息。第二条的 [ToolCallID](../../../../internal/core/message.go#L64) 应为 `call_002`，`Content` 承载第二次执行的结果正文。
+按 [D03 计划](../../../feishu/TECHNICAL_PLAN.md#L828)，外层要先保留这条助手消息，校验全轮 ID，执行时带着原下标收集结果，再按[原请求顺序](../../../feishu/TECHNICAL_PLAN.md#L615)追加两条 `RoleTool` 消息。第二条的 [ToolCallID](../../../../internal/core/message.go#L65) 应为 `call_002`，`Content` 承载第二次执行的结果正文。
 
-D01 的 [toToolResultMessage](../../../../internal/model/message.go#L114) 能把正文和非空编号编码到请求中。[转换测试](../../../../internal/model/message_test.go#L231)还检查了 `007` 的两个前导零。但两条消息互换编号也可能各自编码成功。跨消息是否配对正确，得由循环检查。
+D01 的 [toToolResultMessage](../../../../internal/model/message.go#L114) 能把正文和非空编号编码到请求中。[转换测试](../../../../internal/model/message_test.go#L236)还检查了 `007` 的两个前导零。但两条消息互换编号也可能各自编码成功。跨消息是否配对正确，得由循环检查。
 
 这就是 [D02-P02](../../../PROGRESS.md#d02-p02) 和 [D02-P21](../../../PROGRESS.md#d02-p21) 的交点。工具名选择实现，缓存键识别可共享的只读数据，调用 ID 指向一次请求。把这三个问题分开，就能在减少网络访问的同时保留两份答复。
 

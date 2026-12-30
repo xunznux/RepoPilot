@@ -41,7 +41,7 @@ reply, err := chat.Generate(ctx,
 
 ### 服务端实际能收到什么
 
-下面是[本地 HTTP 模拟服务](../../../../cmd/repopilot/doctor_test.go#L80)逐字段检查的第二个请求体，`chat-alias` 是测试别名。先看 `tools` 中的 `name`，再看最下面的 `tool_choice`。只有第一处附带参数规则。
+下面是[本地 HTTP 模拟服务](../../../../cmd/repopilot/doctor_test.go#L82)逐字段检查的第二个请求体，`chat-alias` 是测试别名。先看 `tools` 中的 `name`，再看最下面的 `tool_choice`。只有第一处附带参数规则。
 
 ```json
 {

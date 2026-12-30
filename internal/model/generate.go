@@ -14,8 +14,8 @@ import (
 
 // chatModel 只保存可复用的模型配置和 SDK 服务。本轮消息与工具策略随 Generate 传入。
 type chatModel struct {
-	modelID     string
-	completions openai.ChatCompletionService
+	modelID     string                       // 写入每次请求的模型名或别名，实际响应的模型 ID 可能不同。
+	completions openai.ChatCompletionService // 绑定当前服务地址、凭据和 HTTP 客户端的 SDK 调用入口。
 }
 
 var _ core.Model = (*chatModel)(nil)
@@ -43,7 +43,7 @@ func (m *chatModel) Generate(ctx context.Context, messages []core.Message, opts 
 
 // requestError 保留错误链供 errors.Is/As 分类，展示时避免输出 URL、响应头或服务端原文。
 type requestError struct {
-	cause error
+	cause error // SDK 返回的原始错误，供调用方沿错误链判断原因，展示时只取安全摘要。
 }
 
 func (e *requestError) Error() string {

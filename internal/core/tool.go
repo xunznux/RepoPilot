@@ -11,8 +11,8 @@ import (
 
 // ToolSpec 描述可供模型选择的工具。实际调用参数保存在 FunctionCall.Arguments 中。
 type ToolSpec struct {
-	Name        string
-	Description string
+	Name        string       // 工具的唯一注册名，模型通过 FunctionCall.Name 指定它。
+	Description string       // 向模型说明工具用途、适用条件和输入约定。
 	Params      *ParamsOneOf // nil 表示工具无需参数。
 }
 
@@ -32,7 +32,8 @@ const (
 // ParameterInfo 用简写方式描述工具参数中的对象字段或数组元素。
 // 对象和数组可以递归嵌套。简写无法表达的约束可通过完整的 JSON Schema 声明。
 type ParameterInfo struct {
-	// Type 指定当前字段或数组元素的 JSON 类型，决定可使用哪些约束。
+	// Type 指定字段或数组元素的类型。object 表示对象，array 表示数组，string 表示字符串，
+	// integer 表示整数，number 表示数值（含整数），boolean 表示布尔值，null 表示空值。
 	Type DataType
 	// Desc 向模型说明参数的用途和取值含义，例如“根目录用点号表示”。
 	Desc string
@@ -50,8 +51,8 @@ type ParameterInfo struct {
 
 // ParamsOneOf 通过两个构造函数选择一种参数描述方式，适配器统一调用 ToJSONSchema。
 type ParamsOneOf struct {
-	params map[string]*ParameterInfo
-	schema *jsonschema.Schema
+	params map[string]*ParameterInfo // 简写形式，按参数名保存字段定义，由 ToJSONSchema 递归转换。
+	schema *jsonschema.Schema        // 完整的对象 Schema，与 params 二选一。校验顶层类型后按只读方式使用。
 }
 
 // NewParamsOneOfByParams 接收字段定义。构造后应将参数树视为只读。

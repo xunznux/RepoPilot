@@ -31,7 +31,7 @@ func TestNewChatModelIsolation(t *testing.T) {
 				t.Errorf("%s 的认证信息或请求头未隔离", alias)
 			}
 			var body struct {
-				Model string `json:"model"`
+				Model string `json:"model"` // 本地服务收到的模型名，用于核对请求是否使用该实例的别名。
 			}
 			if err := json.NewDecoder(r.Body).Decode(&body); err != nil || body.Model != alias {
 				t.Errorf("%s 收到的请求模型不匹配", alias)
@@ -65,8 +65,8 @@ func TestNewChatModelIsolation(t *testing.T) {
 	}
 	var wg sync.WaitGroup
 	for _, tc := range []struct {
-		model core.Model
-		want  string
+		model core.Model // 使用独立配置发起请求的模型实例。
+		want  string     // 对应服务应在响应中返回的实际模型 ID。
 	}{{first, "actual-a"}, {second, "actual-b"}} {
 		wg.Go(func() {
 			got, err := tc.model.Generate(t.Context(), []core.Message{{Role: core.RoleUser, Content: "问好"}})
@@ -81,7 +81,10 @@ func TestNewChatModelIsolation(t *testing.T) {
 func TestNewChatModelInvalidConfig(t *testing.T) {
 	const base = "https://example.invalid/v1"
 	for _, tc := range []struct {
-		name, baseURL, modelID, key string
+		name    string // 配置校验场景。
+		baseURL string // 待校验的服务基地址。
+		modelID string // 请求使用的模型名，覆盖空白输入。
+		key     string // 模拟鉴权值，用于检查空白字符和错误回显。
 	}{
 		{"空地址", "  ", "model", "local-test"},
 		{"相对地址", "/v1", "model", "local-test"},

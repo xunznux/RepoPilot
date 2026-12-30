@@ -13,7 +13,11 @@ func TestDoctorMissingConfig(t *testing.T) {
 	t.Setenv("OPENAI_BASE_URL", "https://example.invalid")
 	t.Setenv("OPENAI_MODEL", "unrelated-model")
 	for _, tc := range []struct {
-		name, baseURL, modelID, key, want string
+		name    string // 缺少配置项的测试场景。
+		baseURL string // 模拟的模型服务地址。
+		modelID string // 模拟的模型名或别名。
+		key     string // 测试用凭据占位值，用于检查空串或空白字符。
+		want    string // 应按顺序列出缺失变量名的完整提示。
 	}{
 		{"全部为空", "", "", "", "缺少 RP_CHAT_BASE_URL、RP_CHAT_MODEL、RP_CHAT_KEY\n"},
 		{"地址与凭据为空白", "\t", "local-model", " \n", "缺少 RP_CHAT_BASE_URL、RP_CHAT_KEY\n"},

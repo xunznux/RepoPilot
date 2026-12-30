@@ -15,9 +15,9 @@ func TestToToolChoice(t *testing.T) {
 	both := core.WithTools([]core.ToolSpec{{Name: "list_tree"}, {Name: "read_file"}})
 	forbid := core.WithToolChoice(core.ToolChoiceForbidden)
 	for _, tc := range []struct {
-		name string
-		opts []core.Option
-		want any // nil 表示请求中必须省略 tool_choice。
+		name string        // 工具策略到协议字段的映射场景。
+		opts []core.Option // 工具声明与核心策略，auto 自选，forced 强制调用，forbidden 禁止调用。
+		want any           // 预期的 tool_choice，auto 自选，required 至少调用一个，none 禁止调用，function 对象指定函数，nil 省略字段。
 	}{
 		{"普通文本", nil, nil},
 		{"无工具且禁止调用", []core.Option{forbid}, nil},
@@ -46,10 +46,10 @@ func TestNamedToolChoice(t *testing.T) {
 	list := core.WithTools([]core.ToolSpec{{Name: "list_tree"}})
 	both := core.WithTools([]core.ToolSpec{{Name: "list_tree"}, {Name: "read_file"}})
 	for _, tc := range []struct {
-		name     string
-		tools    core.Option
-		choice   core.Option
-		wantName string // 空字符串表示本分支不适用。
+		name     string      // 按名强制调用的判断场景。
+		tools    core.Option // 声明本次请求可用的工具。
+		choice   core.Option // 设置核心策略和候选名，只有 forced 且显式指定一个名称才按名强制调用。
+		wantName string      // 期望强制调用的函数名，空字符串表示本分支不适用。
 	}{
 		{"按名强制调用", list, core.WithToolChoice(core.ToolChoiceForced, "list_tree"), "list_tree"},
 		{"指定第二个工具", both, core.WithToolChoice(core.ToolChoiceForced, "read_file"), "read_file"},
@@ -86,9 +86,9 @@ func TestSDKToolChoiceJSON(t *testing.T) {
 		openai.ChatCompletionNamedToolChoiceFunctionParam{Name: "list_tree"},
 	)
 	for _, tc := range []struct {
-		name   string
-		choice openai.ChatCompletionToolChoiceOptionUnionParam
-		want   any // 未设置时字段应完全省略。
+		name   string                                          // SDK 联合类型的编码场景。
+		choice openai.ChatCompletionToolChoiceOptionUnionParam // 本组使用零值、required 强制调用或 function 按名指定函数。
+		want   any                                             // 期望的 tool_choice 字符串或对象，nil 表示省略字段。
 	}{
 		{name: "省略"},
 		{

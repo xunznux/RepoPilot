@@ -17,7 +17,7 @@ import (
 type ChatConfig struct {
 	BaseURL string // 可信的兼容服务基地址，SDK 会追加 /chat/completions。
 	ModelID string // 请求使用的模型名或别名，实际返回的 ID 见 ResponseMeta。
-	APIKey  string `json:"-"`
+	APIKey  string `json:"-"` // 仅供当前模型服务鉴权，禁止记录或序列化到 JSON。
 }
 
 // ErrInvalidChatConfig 表示客户端配置有误，尚未访问模型服务。

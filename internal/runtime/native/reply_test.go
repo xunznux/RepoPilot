@@ -17,10 +17,12 @@ func TestClassifyReply(t *testing.T) {
 	}}
 
 	for _, tc := range []struct {
-		name, reason, content string
-		calls                 []core.ToolCall
-		want                  replyKind
-		wantErr               error
+		name    string          // 本例验证的结束原因、正文和调用列表组合。
+		reason  string          // stop 正常停止，tool_calls 请求工具，length 截断，content_filter 内容过滤，空值和未知值均无效。
+		content string          // 模型返回的正文，可能只是调用工具前的说明。
+		calls   []core.ToolCall // 模型本轮请求的工具调用，nil 表示没有调用。
+		want    replyKind       // 预期分支，replyRejected 拒绝回复，replyToolCalls 待校验调用，replyAnswerCandidate 待核验答案。
+		wantErr error           // 预期错误，nil 表示通过，errInvalidReply 回复无效，errReplyTruncated 截断，errReplyFiltered 被过滤。
 	}{
 		{"调用前有说明", "tool_calls", "我先查看目录。", calls, replyToolCalls, nil},
 		{"调用没有正文", "tool_calls", "", calls, replyToolCalls, nil},
@@ -55,8 +57,8 @@ func TestClassifyReply(t *testing.T) {
 func TestClassifyReplyInvalidMessage(t *testing.T) {
 	meta := &core.ResponseMeta{FinishReason: "stop"}
 	for _, tc := range []struct {
-		name  string
-		reply core.Message
+		name  string       // 助手消息违反的约定。
+		reply core.Message // 角色、结果编号或元数据不符合要求的消息。
 	}{
 		{"缺少元数据", core.Message{Role: core.RoleAssistant, Content: "正文"}},
 		{"角色错误", core.Message{Role: core.RoleUser, Content: "正文", ResponseMeta: meta}},
@@ -83,9 +85,9 @@ func TestClassifyReplyGenerateError(t *testing.T) {
 		ResponseMeta: &core.ResponseMeta{FinishReason: "tool_calls"},
 	}
 	for _, tc := range []struct {
-		name  string
-		reply core.Message
-		cause error
+		name  string       // 生成失败时同时返回的消息类型及失败原因。
+		reply core.Message // 伴随错误返回的消息，即使正文或调用完整也应拒绝。
+		cause error        // 需要在错误链中保留的底层原因，包括服务失败、取消和超时。
 	}{
 		{"请求失败且消息为空", core.Message{}, errors.New("模型服务不可用")},
 		{"取消但带有正文", answer, context.Canceled},

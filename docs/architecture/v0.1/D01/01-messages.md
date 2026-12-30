@@ -31,7 +31,7 @@ HTTP 响应包含一条由模型发出的消息，协议称它为助手消息。
 
 ![助手的 core.Message 包含两个 ToolCall，各自有 ID 和 FunctionCall。示意工具结果用单个 ToolCallID 关联 call_008。ResponseMeta 及其用量均可选](assets/message-structure.png)
 
-[响应转换](../../../../internal/model/response.go#L38)创建一条 [core.Message](../../../../internal/core/message.go#L57)。`ToolCalls` 是切片，`ToolCalls[1].ID` 为 `"call_008"`。同一项的 `Function` 是一个 `FunctionCall`，里面装 `Name` 和参数字节 `Arguments`。`ResponseMeta` 可选，记录服务报告的模型标识、结束原因和可选用量，供本地判断。
+[响应转换](../../../../internal/model/response.go#L38)创建一条 [core.Message](../../../../internal/core/message.go#L58)。`ToolCalls` 是切片，`ToolCalls[1].ID` 为 `"call_008"`。同一项的 `Function` 是一个 `FunctionCall`，里面装 `Name` 和参数字节 `Arguments`。`ResponseMeta` 可选，记录服务报告的模型标识、结束原因和可选用量，供本地判断。
 
 把一项调用和一份结果分开看，就能知道为什么助手有列表，结果只需要一个编号。假设程序以后拿到了第二份结果，它会另建一条 `RoleTool` 消息，把 `ToolCallID` 设为 `"call_008"`。结果正文可以为空。结果即使先到，仍能找到它属于哪项请求。真正处理重复编号、缺失结果和跨轮配对的循环留到 D03。
 
@@ -45,7 +45,7 @@ Eino 的 [ToolCall 和 FunctionCall](https://github.com/cloudwego/eino/blob/2a53
 
 ## 把同一条调用写回历史，哪些值必须原样回来？
 
-现在**单独换一组输入**，专门观察编号会不会丢掉前导零。上例的 `call_008` 带字母，不容易暴露把编号当数字的错误。这里两项的 ID 是 `"call_b"` 和 `"007"`，第二项的路径还含有引号。这组[局部转换测试](../../../../internal/model/response_test.go#L207)直接拿 SDK 已解码的列表开始，只构造下一轮的历史消息。
+现在**单独换一组输入**，专门观察编号会不会丢掉前导零。上例的 `call_008` 带字母，不容易暴露把编号当数字的错误。这里两项的 ID 是 `"call_b"` 和 `"007"`，第二项的路径还含有引号。这组[局部转换测试](../../../../internal/model/response_test.go#L217)直接拿 SDK 已解码的列表开始，只构造下一轮的历史消息。
 
 沿着图中“第二项 ID”这一列从上往下看，再看最右侧的参数类型。哪一个在三行里始终没有变化？
 

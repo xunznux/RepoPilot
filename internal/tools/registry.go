@@ -23,8 +23,8 @@ var (
 // Registry 按名称查找工具，按注册顺序提供声明。零值可用，首次注册后不要复制。
 // 装配阶段串行注册，完成后可并发调用 Lookup 和 Specs。注册期间不能并发读写。
 type Registry struct {
-	tools map[string]core.Tool
-	specs []core.ToolSpec
+	tools map[string]core.Tool // 用注册时的工具名精确查找执行对象。
+	specs []core.ToolSpec      // 按注册顺序保存声明，供调用方选择本轮向模型开放的工具。
 }
 
 // NewRegistry

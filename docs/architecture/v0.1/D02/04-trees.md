@@ -69,7 +69,7 @@ RepoPilot 也把单层读取交给后端。为了让读者以后还能回到同�
 
 整条路径共用 15 秒期限。[getJSON](../../../../internal/source/github/tree.go#L244) 只接收 HTTP 200 且不超过 8 MiB 的 JSON。请求统一由固定的 GitHub API 地址构造，忽略响应里的 URL，[禁止跟随重定向](../../../../internal/source/github/tree.go#L49)。一次外部响应能提供下一棵树的编号，不能指定程序去访问其他主机。
 
-即使同为 HTTP 403，也要先看剩余额度是否为零，或有没有 `Retry-After`。出现这两种信号之一，读取器把它归为限流，[工具](../../../../internal/tools/list_tree.go#L158)返回 `UNAVAILABLE`。普通 403 按权限拒绝处理，工具返回 `FORBIDDEN`。[本地测试](../../../../internal/source/github/tree_test.go#L210)对比了普通 403 和剩余额度为零的 403，真实验收没有触发限流。
+即使同为 HTTP 403，也要先看剩余额度是否为零，或有没有 `Retry-After`。出现这两种信号之一，读取器把它归为限流，[工具](../../../../internal/tools/list_tree.go#L158)返回 `UNAVAILABLE`。普通 403 按权限拒绝处理，工具返回 `FORBIDDEN`。[本地测试](../../../../internal/source/github/tree_test.go#L217)对比了普通 403 和剩余额度为零的 403，真实验收没有触发限流。
 
 <a name="truncation"></a>
 
@@ -77,7 +77,7 @@ RepoPilot 也把单层读取交给后端。为了让读者以后还能回到同�
 
 判断依据是这一层接下来要做什么。[ReadDir 的循环](../../../../internal/source/github/tree.go#L77) 先看是否已到目标。若还要选下一棵树，截断就意味着无法排除后面的同名冲突。即使已经看见 `agent`，也在第三次 GET 处停止，只返回截断标记。工具给出 `UNAVAILABLE`，不会把祖先条目当成目标证据。代价是某些实际可达的目录也会暂时查不到。
 
-若已到目标，[listing](../../../../internal/source/github/tree.go#L191) 只带回名称、Go 文件类型和截断标记。工具可以展示其中已确认且有权看到的项目。[子目录模拟用例](../../../../internal/source/github/tree_path_test.go#L53)的第五次响应只交出 `callback.go`，结果为 `OK` 且 `Truncated=true`。证据路径仍是完整的 `flow/agent/react`，版本仍是最初的提交。能确认这个文件存在，其他文件是否存在还不能下结论。见 [D02-P19](../../../PROGRESS.md#d02-p19)。
+若已到目标，[listing](../../../../internal/source/github/tree.go#L191) 只带回名称、Go 文件类型和截断标记。工具可以展示其中已确认且有权看到的项目。[子目录模拟用例](../../../../internal/source/github/tree_path_test.go#L56)的第五次响应只交出 `callback.go`，结果为 `OK` 且 `Truncated=true`。证据路径仍是完整的 `flow/agent/react`，版本仍是最初的提交。能确认这个文件存在，其他文件是否存在还不能下结论。见 [D02-P19](../../../PROGRESS.md#d02-p19)。
 
 ## 纸上预测
 
@@ -88,7 +88,7 @@ RepoPilot 也把单层读取交给后端。为了让读者以后还能回到同�
 
 两次都在第四次 GET 停止。前者还要依据这层选择子树，返回 `UNAVAILABLE`，没有证据。后者已经到达目标层，可以交出 `react/`，状态为 `OK`。两者都保留 `Truncated=true`。只核对请求次数发现不了把两种情况混在一起的错误。
 
-这四次 GET 是按题中路径推演的。[祖先截断且已见同名目录的测试](../../../../internal/source/github/tree_path_test.go#L121)用的是更短的 `schema/sub`。第三次 GET 读到的 `schema` 树已有 `sub`，但树被截断。[测试断言](../../../../internal/source/github/tree_path_test.go#L154-L157)要求在第三次就停止，不能再读 `sub`。
+这四次 GET 是按题中路径推演的。[祖先截断且已见同名目录的测试](../../../../internal/source/github/tree_path_test.go#L127)用的是更短的 `schema/sub`。第三次 GET 读到的 `schema` 树已有 `sub`，但树被截断。[测试断言](../../../../internal/source/github/tree_path_test.go#L160-L163)要求在第三次就停止，不能再读 `sub`。
 
 </details>
 

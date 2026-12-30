@@ -20,7 +20,7 @@
 
 **调用方做了两次选择。** [lockedEino](../../../../internal/source/github/tree_acceptance_test.go#L79) 从清单选定 `cloudwego/eino` 的版本和读取上限。[checkEinoRoot](../../../../internal/source/github/tree_acceptance_test.go#L98) 绑定本次任务的读取范围，再按名字取回工具。查到对象后就离开了注册表，执行时由 Go 根据接口值里的具体类型进入 `(*ListTree).Execute`。
 
-**工具做两次权限判断。** 在读取之前，`internal/tools` 决定能否列举这个目录。读取之后，它决定能展示哪些文件名。中间调用的 `reader.ReadDir` 是装配时传入的方法值，已经绑定了具体读取器。工具只认识 [ReadDirFunc](../../../../internal/tools/list_tree.go#L17) 和 [TreeListing](../../../../internal/core/tree.go#L13)。查询 GitHub、识别文件类型和缓存都由 `internal/source/github` 负责。
+**工具做两次权限判断。** 在读取之前，`internal/tools` 决定能否列举这个目录。读取之后，它决定能展示哪些文件名。中间调用的 `reader.ReadDir` 是装配时传入的方法值，已经绑定了具体读取器。工具只认识 [ReadDirFunc](../../../../internal/tools/list_tree.go#L17) 和 [TreeListing](../../../../internal/core/tree.go#L15)。查询 GitHub、识别文件类型和缓存都由 `internal/source/github` 负责。
 
 <a name="sequence"></a>
 
@@ -95,7 +95,7 @@ schema/
 
 ![从用户提问到回复的设计时序。应用请求模型，保留含 call_001 的助手消息，调用 D02 的受限目录工具，追加对应的工具消息后再请求模型，拿到最终回答再交还用户。完整循环尚未接入。](assets/roundtrip.png)
 
-第 ⑤ 步返回的 [ToolResult](../../../../internal/core/tool_execution.go#L20) 没有调用 ID。应用要把原 [ToolCall.ID](../../../../internal/core/message.go#L29) 填到结果消息的 [ToolCallID](../../../../internal/core/message.go#L64)。例如第 ⑦ 步的历史按顺序包含用户的提问、带 `call_001` 的助手调用、带相同 `ToolCallID` 的工具回复。模型据此可以回答“在 Eino 提交 `2a53e467…` 的根目录下找到了 `compose/`”。这是示意答复。同一轮两个请求即使共用一次目录加载，仍要各自交回结果。D01 已有[消息转换](../../../../internal/model/message.go#L114)，D02 验证了工具执行，**把两端串成一次真实用户问答还要等 [D03](../../../feishu/TECHNICAL_PLAN.md#L828)**。
+第 ⑤ 步返回的 [ToolResult](../../../../internal/core/tool_execution.go#L20) 没有调用 ID。应用要把原 [ToolCall.ID](../../../../internal/core/message.go#L29) 填到结果消息的 [ToolCallID](../../../../internal/core/message.go#L65)。例如第 ⑦ 步的历史按顺序包含用户的提问、带 `call_001` 的助手调用、带相同 `ToolCallID` 的工具回复。模型据此可以回答“在 Eino 提交 `2a53e467…` 的根目录下找到了 `compose/`”。这是示意答复。同一轮两个请求即使共用一次目录加载，仍要各自交回结果。D01 已有[消息转换](../../../../internal/model/message.go#L114)，D02 验证了工具执行，**把两端串成一次真实用户问答还要等 [D03](../../../feishu/TECHNICAL_PLAN.md#L828)**。
 
 <a name="sections"></a>
 

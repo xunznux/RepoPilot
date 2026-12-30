@@ -52,7 +52,7 @@ RepoPilot 是一个 Go 命令行程序。运行 `go run ./cmd/repopilot doctor` 
 
 ![buildRequest 解析本轮选项，分别经 toMessages、toTools、toToolChoice 把用户消息、函数声明和点名对象写入同一个请求](assets/request-assembly.png)
 
-这是[本地模拟服务](../../../../cmd/repopilot/doctor_test.go#L80)收到的第二份请求。`chat-alias` 是配置的模型别名。第一处名字在 `tools`，告诉模型有什么可用、怎样传参。第二处在 `tool_choice`，告诉模型本次必须选谁。
+这是[本地模拟服务](../../../../cmd/repopilot/doctor_test.go#L82)收到的第二份请求。`chat-alias` 是配置的模型别名。第一处名字在 `tools`，告诉模型有什么可用、怎样传参。第二处在 `tool_choice`，告诉模型本次必须选谁。
 
 ```json
 {
@@ -81,7 +81,7 @@ RepoPilot 是一个 Go 命令行程序。运行 `go run ./cmd/repopilot doctor` 
 
 工具作者可以用字段名作键，写一张 `map[string]*ParameterInfo`。例如键是 `"path"`，值里的 `Type`、`MinLength`、`Required` 分别表示字符串、至少一个字符和必填。转换时递归生成对象规则，按名称排列必填项，拒绝把长度限制写给整数等错误，也阻止定义循环引用。遇到简写表达不了的约束，可以直接提供完整 Schema，顶层须为对象，是否禁止额外字段由作者写明。
 
-两种写法都从 [ToJSONSchema](../../../../internal/core/tool.go#L72) 取得定义，沿用 Eino 的 [ParamsOneOf](https://github.com/cloudwego/eino/blob/2a53e467b071335fc9010f829f7a9aae76743668/schema/tool.go#L250-L334) 设计。核心用独立的 JSON Schema 基础库，无需引入 Agent 框架。[ADR-005](../../../DECISIONS.md#adr-005) 选择多维护一次转换，换来 Go 对约束名和类型的检查。拼错 `MinLength` 会编译失败，写错字符串键 `"path"` 仍需要从实际请求里发现。
+两种写法都从 [ToJSONSchema](../../../../internal/core/tool.go#L73) 取得定义，沿用 Eino 的 [ParamsOneOf](https://github.com/cloudwego/eino/blob/2a53e467b071335fc9010f829f7a9aae76743668/schema/tool.go#L250-L334) 设计。核心用独立的 JSON Schema 基础库，无需引入 Agent 框架。[ADR-005](../../../DECISIONS.md#adr-005) 选择多维护一次转换，换来 Go 对约束名和类型的检查。拼错 `MinLength` 会编译失败，写错字符串键 `"path"` 仍需要从实际请求里发现。
 
 还有一层容易忽略的转换。SDK 要求一张通用字段表。开发时用大整数 `9007199254740993` 做过对照，转成 `float64` 会损失精度，保留成 `json.Number` 又被 openai-go v3.111.0 加了引号。适配器现在只拆开 Schema 最外层，用 `json.RawMessage` 保存每个值的原始 JSON，付出一次额外编解码，最终数字仍然精确且没有引号。
 
@@ -145,7 +145,7 @@ SDK 在基地址后追加 `/chat/completions`。每次发送最多等待 30 秒�
 
 ### 编号看起来像数字，能转成整数吗？
 
-另换一组[仅做列表转换的输入](../../../../internal/model/response_test.go#L207)。原来的 `call_008` 带字母，很难暴露误转数字的问题。现在让第二项叫 `"007"`。沿[往返图](assets/id-roundtrip.png)竖着看第二项的编号，再看旁边的实参表示。
+另换一组[仅做列表转换的输入](../../../../internal/model/response_test.go#L217)。原来的 `call_008` 带字母，很难暴露误转数字的问题。现在让第二项叫 `"007"`。沿[往返图](assets/id-roundtrip.png)竖着看第二项的编号，再看旁边的实参表示。
 
 ![独立转换样例中，第二项字符串编号 007 始终保留前导零。参数从 SDK 字符串变成核心 JSON 字节，写回历史时再转为字符串](assets/id-roundtrip.png)
 

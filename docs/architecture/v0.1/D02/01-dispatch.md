@@ -35,7 +35,7 @@ Eino 的检查器识别到工具调用后，[分支才转到工具节点](https:
 | 准备给模型看的工具清单 | 按注册顺序追加到 `[]core.ToolSpec` | `Specs()` 返回切片副本，能交给 `WithTools`，嵌套参数定义只读共享 |
 | 处理点名调用 | 用 `map[string]core.Tool` 把名称关联到对象 | `Lookup("list_tree")` 返回工具，拼成 `LIST_TREE` 则返回 `ErrUnknownTool`，到此停止 |
 
-直接遍历 Go 的 map 无法保证顺序。只存名字再逐次调用 `Spec()` 又可能把后改的描述发出去。现在多留一份注册时的声明，装配方就能控制展示顺序。[逆字典序测试](../../../../internal/tools/registry_test.go#L114)先登记两个替身 `read_file`、`list_tree`，即使前者排第一，按名查找仍取回第二个。展示顺序和执行选择各有依据，见 [D02-P04](../../../PROGRESS.md#d02-p04) 与 [ADR-012](../../../DECISIONS.md#adr-012)。
+直接遍历 Go 的 map 无法保证顺序。只存名字再逐次调用 `Spec()` 又可能把后改的描述发出去。现在多留一份注册时的声明，装配方就能控制展示顺序。[逆字典序测试](../../../../internal/tools/registry_test.go#L116)先登记两个替身 `read_file`、`list_tree`，即使前者排第一，按名查找仍取回第二个。展示顺序和执行选择各有依据，见 [D02-P04](../../../PROGRESS.md#d02-p04) 与 [ADR-012](../../../DECISIONS.md#adr-012)。
 
 <a name="binding"></a>
 

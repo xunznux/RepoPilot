@@ -21,10 +21,10 @@ func TestValidateToolCallIDs(t *testing.T) {
 	other := core.ToolCall{ID: "call_001", Function: core.FunctionCall{Name: "private_tool", Arguments: []byte(`{"path":"private_path"}`)}}
 
 	for _, tc := range []struct {
-		name      string
-		calls     []core.ToolCall
-		wantErr   error
-		positions []string
+		name      string          // 本例要验证的同轮编号组合。
+		calls     []core.ToolCall // 一条助手消息中的全部工具请求，保留原顺序。
+		wantErr   error           // 预期错误，nil 表示通过，errMissingToolCallID 缺号，errDuplicateToolCallID 同轮重号。
+		positions []string        // 错误中应指出的调用下标，重号时包括首次出现的位置。
 	}{
 		{"单次调用", []core.ToolCall{rootCall("call_001")}, nil, nil},
 		{"同名异参不同编号", []core.ToolCall{rootCall("call_002"), schema}, nil, nil},
@@ -73,10 +73,10 @@ func TestTaskCallIDsAcceptBatch(t *testing.T) {
 	schema := core.ToolCall{ID: "call_001", Function: core.FunctionCall{Name: "list_tree", Arguments: []byte(`{"path":"schema"}`)}}
 
 	for _, tc := range []struct {
-		name     string
-		calls    []core.ToolCall
-		wantErr  error
-		position string
+		name     string          // 本例要验证的冲突位置或错误优先级。
+		calls    []core.ToolCall // 在已有两轮历史的任务中申请登记的新一批调用。
+		wantErr  error           // 预期错误，errMissingToolCallID 缺号，errDuplicateToolCallID 同轮重号，errReusedToolCallID 跨轮重号。
+		position string          // 错误中应指出的本轮调用下标。
 	}{
 		{"跨轮同名同参", []core.ToolCall{rootCall("call_003")}, errReusedToolCallID, "tool_calls[0]"},
 		{"隔轮异参且第二项冲突", []core.ToolCall{rootCall("call_004"), schema}, errReusedToolCallID, "tool_calls[1]"},
@@ -119,8 +119,8 @@ func TestTaskCallIDsAcceptBatch(t *testing.T) {
 func TestTaskCallIDsPreserveOriginalID(t *testing.T) {
 	var ids taskCallIDs
 	for _, tc := range []struct {
-		id      string
-		wantErr error
+		id      string // 保留首尾空格的原始调用编号。
+		wantErr error  // nil 表示首次接纳，errReusedToolCallID 表示与历史编号完全相同。
 	}{
 		{" a ", nil},
 		{"a", nil},

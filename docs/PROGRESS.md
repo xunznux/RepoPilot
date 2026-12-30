@@ -1,6 +1,6 @@
 # RepoPilot 开发记录
 
-**当前进度**　[D03 · 手写最小 ReAct 循环](#d03) · `IN_PROGRESS` · FR03、FR07 · `feat/d03-react-loop` 从已合入 D02 的 `main`（`ad8b1a3`）开出。[单轮模型响应分类](#d03-branch)已提交为 `2933cb2`，[同轮 ID 校验](#d03-call-ids)为 `917495e`，[任务级跨轮查重](#d03-id-scope)为 `06396e0`。[单条工具消息转换](#d03-tool-message)已实现并单测。尚未接入循环，CLI 只支持 `doctor`。
+**当前进度**　[D03 · 手写最小 ReAct 循环](#d03) · `IN_PROGRESS` · FR03、FR07 · `feat/d03-react-loop` 从已合入 D02 的 `main`（`ad8b1a3`）开出。[单轮模型响应分类](#d03-branch)已提交为 `2933cb2`，[同轮 ID 校验](#d03-call-ids)为 `917495e`，[任务级跨轮查重](#d03-id-scope)为 `06396e0`，[单条工具消息转换](#d03-tool-message)为 `3f10970`。尚未接入循环，CLI 只支持 `doctor`。
 
 **最近验证**　[工具结果转换与本地 HTTP 检查](#d03-tool-message-tests)通过。成功与参数错误各核对一次 SDK 请求，检出九种临时错误实现。六个包离线竞态检查、`go vet` 和 `make verify` 通过。D03 端到端回放和真实模型闭环均未验收。
 
@@ -107,7 +107,7 @@ flowchart TD
     I -->|其他或缺失| E
 ```
 
-**沿案例读图**　助手说“我先查看目录。”，同时请求 `call_001 → list_tree({"path":"."})`，结束原因为 `tool_calls`。此时正文只是行动说明，返回 `replyToolCalls`，下一步校验调用。若助手以 `stop` 结束、没有调用且正文写着“根目录下有 compose/”，则返回 `replyAnswerCandidate`。两个分支的错误均为 `nil`，后者仍要核对格式与证据。直接猜中路径无法通过验收。见[两类有效输入](../internal/runtime/native/reply_test.go#L25)。
+**沿案例读图**　助手说“我先查看目录。”，同时请求 `call_001 → list_tree({"path":"."})`，结束原因为 `tool_calls`。此时正文只是行动说明，返回 `replyToolCalls`，下一步校验调用。若助手以 `stop` 结束、没有调用且正文写着“根目录下有 compose/”，则返回 `replyAnswerCandidate`。两个分支的错误均为 `nil`，后者仍要核对格式与证据。直接猜中路径无法通过验收。见[两类有效输入](../internal/runtime/native/reply_test.go#L27)。
 
 <a name="d03-reply-errors"></a>
 
@@ -117,13 +117,13 @@ flowchart TD
 
 | 触发条件 | 随 `replyRejected` 返回的错误 | 判断依据与反例 |
 | --- | --- | --- |
-| `Generate` 返回错误，包括取消、超时、请求或响应转换失败 | 原样返回 `generateErr` | 即使同时收到完整的 `list_tree` 请求，也不能执行。用 `errors.Is` 沿原错误链识别 `context.Canceled` 或 `context.DeadlineExceeded`。见[生成错误测试](../internal/runtime/native/reply_test.go#L90)。 |
-| 角色非 `assistant`、消息顶层 `ToolCallID` 非空，或缺少 `ResponseMeta` | `errInvalidReply` | 顶层 `ToolCallID` 属于回填结果。助手发出的请求编号在 `ToolCalls[i].ID`。见[消息约束测试](../internal/runtime/native/reply_test.go#L61)。 |
-| 有调用，结束原因却不是 `tool_calls` | `errInvalidReply` | 即使首项参数完整，后续调用也可能被截断。拒绝整批，不能执行其中一项。见[冲突测试](../internal/runtime/native/reply_test.go#L36)。 |
-| 无调用，`stop`，正文为空或只有空白 | `errInvalidReply` | 没有可交给答案校验的内容。见[空白正文测试](../internal/runtime/native/reply_test.go#L34)。 |
-| 无调用，`length` | `errReplyTruncated` | 即使正文恰好能解析为完整 JSON，长度限制仍中断了生成。见[截断测试](../internal/runtime/native/reply_test.go#L30)。 |
-| 无调用，`content_filter` | `errReplyFiltered` | 相同正文受到内容过滤时，保留独立的错误原因。见[过滤测试](../internal/runtime/native/reply_test.go#L31)。 |
-| 无调用，结束原因为 `tool_calls`、缺失或未知 | `errInvalidReply` | 没有请求可执行，也无法确认自然结束。固定错误不回显外部字段。见[未知原因与空列表测试](../internal/runtime/native/reply_test.go#L32)。 |
+| `Generate` 返回错误，包括取消、超时、请求或响应转换失败 | 原样返回 `generateErr` | 即使同时收到完整的 `list_tree` 请求，也不能执行。用 `errors.Is` 沿原错误链识别 `context.Canceled` 或 `context.DeadlineExceeded`。见[生成错误测试](../internal/runtime/native/reply_test.go#L92)。 |
+| 角色非 `assistant`、消息顶层 `ToolCallID` 非空，或缺少 `ResponseMeta` | `errInvalidReply` | 顶层 `ToolCallID` 属于回填结果。助手发出的请求编号在 `ToolCalls[i].ID`。见[消息约束测试](../internal/runtime/native/reply_test.go#L63)。 |
+| 有调用，结束原因却不是 `tool_calls` | `errInvalidReply` | 即使首项参数完整，后续调用也可能被截断。拒绝整批，不能执行其中一项。见[冲突测试](../internal/runtime/native/reply_test.go#L38)。 |
+| 无调用，`stop`，正文为空或只有空白 | `errInvalidReply` | 没有可交给答案校验的内容。见[空白正文测试](../internal/runtime/native/reply_test.go#L36)。 |
+| 无调用，`length` | `errReplyTruncated` | 即使正文恰好能解析为完整 JSON，长度限制仍中断了生成。见[截断测试](../internal/runtime/native/reply_test.go#L32)。 |
+| 无调用，`content_filter` | `errReplyFiltered` | 相同正文受到内容过滤时，保留独立的错误原因。见[过滤测试](../internal/runtime/native/reply_test.go#L33)。 |
+| 无调用，结束原因为 `tool_calls`、缺失或未知 | `errInvalidReply` | 没有请求可执行，也无法确认自然结束。固定错误不回显外部字段。见[未知原因与空列表测试](../internal/runtime/native/reply_test.go#L34)。 |
 
 **为什么同样是 `length`，看到的错误可能不同？**　[D01 的 validateChoice](../internal/model/response.go#L79) 允许非空的截断纯文本通过，D03 读到 `length` 后返回 `errReplyTruncated`。若还带有工具调用，D01 已拒绝整批，D03 直接保留 `Generate` 返回的转换错误。只有在绕过这层校验、直接把矛盾消息和 `nil` 错误传给分类函数时，才会命中表中的调用冲突分支。这一区分沿用 [D01-P11](#d01-p11)。
 
@@ -219,7 +219,7 @@ WeKnora `3d8a8142` 的 [runToolCallAnswered](https://github.com/Tencent/WeKnora/
 | 环节 | 输入与输出 | 谁掌握必要信息 |
 | --- | --- | --- |
 | 工具执行，已有 | [Lookup](../internal/tools/registry.go#L70) 按名称找工具。[Execute](../internal/core/tool_execution.go#L13) 接收上下文、授权与参数，返回 `ToolResult, error` | 工具知道目录读取结果。它没有收到模型调用 ID。 |
-| 单条转换已实现，整批配对待接入 | [buildToolMessage](../internal/runtime/native/tool_message.go#L50) 用 `call.ID` 和可回填结果构造 [core.Message](../internal/core/message.go#L57)，角色为 `tool` | 原生循环负责保留完整的助手消息，按调用顺序各追加一条结果。结果引用旧 ID，不再查重登记。单条转换无法识别调用方传错的非空编号。 |
+| 单条转换已实现，整批配对待接入 | [buildToolMessage](../internal/runtime/native/tool_message.go#L50) 用 `call.ID` 和可回填结果构造 [core.Message](../internal/core/message.go#L58)，角色为 `tool` | 原生循环负责保留完整的助手消息，按调用顺序各追加一条结果。结果引用旧 ID，不再查重登记。单条转换无法识别调用方传错的非空编号。 |
 | 协议转换，已有 | [Generate](../internal/model/generate.go#L24) 经 [buildRequest](../internal/model/request.go#L25)、[toMessages](../internal/model/message.go#L23) 调用 [toToolResultMessage](../internal/model/message.go#L114) | 模型适配器把已有正文和 ID 交给 SDK。两条结果互换 ID 依然可能通过单条格式检查。 |
 
 **正文要保留哪些事实**　按[结果约定](feishu/TECHNICAL_PLAN.md#L613)和[消息示例](feishu/TECHNICAL_PLAN.md#L632)，`Content` 是含 `code`、`summary`、`retryable`、`truncated`、`evidence` 的 JSON 字符串。[ToolResult](../internal/core/tool_execution.go#L20) 与 [Evidence](../internal/core/evidence.go#L4) 没有 JSON 标签，直接序列化会沿用 Go 字段名，也会带出与目录无关的字段。按用途显式选取授权后的证据，外层消息交给 SDK 编码。[结果正文](../internal/runtime/native/tool_message.go#L15)和[目录证据](../internal/runtime/native/tool_message.go#L30)的 11 个字段已逐项注释。
@@ -272,7 +272,7 @@ core.Message{Role: RoleTool, ToolCallID: "call_001", Content: JSON 字符串}
 
 #### D03-P04 · 让分支名称只承诺这一步能证明的结果
 
-**已实现并单测**　延续 [D01-P11](#d01-p11)。即使 `stop` 下的正文写了 `compose/`，单次模型响应也没有本次任务的证据表。`replyAnswerCandidate` 只表示值得校验，防止把模型停止生成当成任务通过。相应地，`replyToolCalls` 不授予执行权限。代价是调用方还需分别做校验。用[相同正文配不同结束原因](../internal/runtime/native/reply_test.go#L27)检查这一边界，再用后续闭环检查证据是否真实。
+**已实现并单测**　延续 [D01-P11](#d01-p11)。即使 `stop` 下的正文写了 `compose/`，单次模型响应也没有本次任务的证据表。`replyAnswerCandidate` 只表示值得校验，防止把模型停止生成当成任务通过。相应地，`replyToolCalls` 不授予执行权限。代价是调用方还需分别做校验。用[相同正文配不同结束原因](../internal/runtime/native/reply_test.go#L29)检查这一边界，再用后续闭环检查证据是否真实。
 
 <a name="d03-p05"></a>
 
@@ -318,11 +318,11 @@ GOPROXY=off RP_LIVE=0 go test -count=1 -v -mod=readonly \
   ./internal/model ./internal/source/github
 ```
 
-**响应分支复测**　运行 `GOPROXY=off RP_LIVE=0 go test -mod=readonly -count=1 -v -run '^(TestGenerateFailures|TestFromResponseText|TestFromResponseTextWithoutCalls|TestFromResponseToolCalls|TestFromResponseConflictingFinishReason|TestToMessages)$' ./internal/model`，6 项通过。[请求失败](../internal/model/generate_test.go#L172)返回错误和零值，[截断正文](../internal/model/response_test.go#L25)保留结束原因，[调用前的说明](../internal/model/response_test.go#L70)与调用列表同时保留。仅验证 D01 已有行为，未测试原生循环。
+**响应分支复测**　运行 `GOPROXY=off RP_LIVE=0 go test -mod=readonly -count=1 -v -run '^(TestGenerateFailures|TestFromResponseText|TestFromResponseTextWithoutCalls|TestFromResponseToolCalls|TestFromResponseConflictingFinishReason|TestToMessages)$' ./internal/model`，6 项通过。[请求失败](../internal/model/generate_test.go#L172)返回错误和零值，[截断正文](../internal/model/response_test.go#L25)保留结束原因，[调用前的说明](../internal/model/response_test.go#L73)与调用列表同时保留。仅验证 D01 已有行为，未测试原生循环。
 
 <a name="d03-reply-tests"></a>
 
-**单轮响应分类 · 起点 `ad8b1a3`**　新增 [reply.go](../internal/runtime/native/reply.go#L40) 和 [reply_test.go](../internal/runtime/native/reply_test.go#L12)，保留已有的 D03 开工记录。先写测试时包内类型尚未定义，预期编译失败。实现后首批 18 个子用例通过。复查发现只让错误和普通正文同时出现，检不出先接受工具请求再检查错误的实现。补充[取消但带有调用](../internal/runtime/native/reply_test.go#L74)，同时断言拒绝分支和原错误链。
+**单轮响应分类 · 起点 `ad8b1a3`**　新增 [reply.go](../internal/runtime/native/reply.go#L40) 和 [reply_test.go](../internal/runtime/native/reply_test.go#L12)，保留已有的 D03 开工记录。先写测试时包内类型尚未定义，预期编译失败。实现后首批 18 个子用例通过。复查发现只让错误和普通正文同时出现，检不出先接受工具请求再检查错误的实现。补充[取消但带有调用](../internal/runtime/native/reply_test.go#L76)，同时断言拒绝分支和原错误链。
 
 **故障注入**　用临时 `go test -overlay` 分别模拟见正文即返回候选、截断当成正常答案、丢弃请求错误链、在检查生成错误前接受工具调用。四种改动分别被“调用前有说明”“截断”“超时但带有正文”“取消但带有调用”检出，最后一种只有新增用例失败。临时覆盖已清理。
 
@@ -336,7 +336,7 @@ GOPROXY=off RP_LIVE=0 go test -count=1 -v -mod=readonly \
 
 **离线复测**　设置 `GOPROXY=off RP_LIVE=0`，运行 `go test -mod=readonly -count=1 -v -cover ./internal/runtime/native`，原生包 29 个子用例通过，语句覆盖率 100%。核心消息、D01 调用转换及 D02 根目录回放共 7 项通过。`go vet -mod=readonly ./...`、`go test -mod=readonly -count=1 -race ./...` 和 `make verify` 通过。D03 脱敏闭环回放、真实模型联调与独立讲解仍未验收。
 
-**并发访问对照 · `917495e`**　运行 `GOPROXY=off RP_LIVE=0 go test -mod=readonly -race -count=10 -run '^(TestRegistryConcurrentReaders|TestTreeCacheConcurrent)$' ./internal/tools ./internal/source/github`。[8 个注册表并发读者](../internal/tools/registry_test.go#L148)和[12 个并发目录查询](../internal/source/github/tree_cache_test.go#L136)均通过 10 轮，后者每轮合计两次本地 GET。仅复测 D02 已有路径，未验证任务级 `seenIDs`。
+**并发访问对照 · `917495e`**　运行 `GOPROXY=off RP_LIVE=0 go test -mod=readonly -race -count=10 -run '^(TestRegistryConcurrentReaders|TestTreeCacheConcurrent)$' ./internal/tools ./internal/source/github`。[8 个注册表并发读者](../internal/tools/registry_test.go#L150)和[12 个并发目录查询](../internal/source/github/tree_cache_test.go#L141)均通过 10 轮，后者每轮合计两次本地 GET。仅复测 D02 已有路径，未验证任务级 `seenIDs`。
 
 <a name="d03-connection-test"></a>
 
@@ -358,7 +358,7 @@ GOPROXY=off RP_LIVE=0 go test -count=1 -v -mod=readonly \
 
 **验证边界**　设置 `GOPROXY=off RP_LIVE=0`。`go test -mod=readonly -count=1 -v -cover ./internal/runtime/native` 的 7 个测试函数、37 个子用例通过，当前包语句覆盖率 100%。`go test -mod=readonly -race -count=30 -shuffle=on -run '^TestTaskCallIDs' ./internal/runtime/native`、全量离线竞态检查和 `go vet` 均通过。没有并发写同一张表。尚未在实际循环中验证任务状态的创建与释放、工具执行次数或消息回填。未请求真实模型。
 
-**回填前的契约复测**　在相同离线环境下运行 `go test -mod=readonly -count=1 -v -run '^(TestToToolResultMessage|TestToToolResultMessageInvalid|TestListTreeReplay|TestListTreeRejectsBeforeRead|TestListTreeFiltersBeforeLimit|TestListTreeIncompleteAndEmpty|TestListTreeCancellation)$' ./internal/model ./internal/tools ./internal/source/github`。7 项通过。[适配器测试](../internal/model/message_test.go#L231)使用手写正文。[工具测试](../internal/tools/list_tree_test.go#L40)验证非法参数和越权均未读取目录。根目录回放核对了 6 个可见项和锁定提交。尚未验证 D03 从工具返回值自动生成消息。
+**回填前的契约复测**　在相同离线环境下运行 `go test -mod=readonly -count=1 -v -run '^(TestToToolResultMessage|TestToToolResultMessageInvalid|TestListTreeReplay|TestListTreeRejectsBeforeRead|TestListTreeFiltersBeforeLimit|TestListTreeIncompleteAndEmpty|TestListTreeCancellation)$' ./internal/model ./internal/tools ./internal/source/github`。7 项通过。[适配器测试](../internal/model/message_test.go#L236)使用手写正文。[工具测试](../internal/tools/list_tree_test.go#L40)验证非法参数和越权均未读取目录。根目录回放核对了 6 个可见项和锁定提交。尚未验证 D03 从工具返回值自动生成消息。
 
 <a name="d03-tool-message-tests"></a>
 
@@ -372,6 +372,8 @@ GOPROXY=off RP_LIVE=0 go test -count=1 -v -mod=readonly \
 | `call_002`，`{}` | 0 | `BAD_ARGS`，保留字段提示和 `retryable=true`，`evidence=[]` |
 
 **反例与复测边界**　临时覆盖分别模拟改写调用 ID、用调用 ID 代替证据 ID、只发摘要、丢弃截断标记、复用首项证据号、多发 URL、重复编码、接纳空白证据号、在错误中回显未知状态。九种变体均被检出，临时文件已清理。原生包 11 个测试函数、53 个子用例通过，语句覆盖率 100%。全量离线竞态检查、`go vet` 与 `make verify` 通过。D02 根目录脱敏回放通过，真实 GitHub 测试按开关跳过。本地 HTTP 核对没有运行真实模型、自动维护历史或验收 D03 的同轮双调用回放。
+
+**结构体字段注释复查**　用 Go 语法树扫描 `cmd` 与 `internal` 下 55 个 Go 文件，包括测试表、嵌入字段和匿名响应对象。122 个非空结构体的 362 个字段均有中文说明。补充了 [ToolChoice](../internal/core/model.go#L32)、[消息角色](../internal/core/message.go#L60)、[工具状态](../internal/core/tool_execution.go#L24)和 [Git 对象类型与模式](../internal/source/github/tree.go#L146)等取值。去掉注释和位置、展开合写字段后比对修改前后的语法树，字段顺序、类型、标签及执行逻辑一致。核对更新了 97 个本地源码链接，其中 3 个原先指向空行的 doctor 测试链接改指对应函数。全量离线竞态检查、`go vet` 和 `make verify` 通过。
 
 <a name="d03-learning"></a>
 
@@ -524,7 +526,7 @@ FR01 仓库范围 · P0 · 2026-12-28 · [D02 计划](feishu/TECHNICAL_PLAN.md#c
 
 **注意事项**　一次 `bool` 判断足以回答能否发起查询，返回条目仍要逐项判断。请求越界时拒绝访问，祖先目录只展示通向授权目标的下一段，授权目录及其下级可列举所有符合安全要求的直接子项。合法空目录和拒绝访问需要分开表达。[权限判断](../internal/tools/list_tree_access.go#L27)返回三态和本层候选，[子项过滤](../internal/tools/list_tree_access.go#L67)只接受符合权限的普通文件或目录。[Execute](../internal/tools/list_tree.go#L105) 在读取前判断范围，读到结果后再逐项过滤，见 [ADR-016](DECISIONS.md#adr-016)。
 
-**把三级授权截到第一段会扩大权限吗？**　只授权 `flow/agent/react/` 时，列出 `flow` 可以展示 `agent/` 的名称。这个候选只用于当前层的精确匹配。用 `go test -overlay` 临时对照两种调用方式。每层沿用原始授权时，`flow/agent` 只展示 `react/`，直接查询 `flow/agent/multiagent` 也被拒绝。故意把候选拼回 `flow/agent/` 并交给路径判断后，`flow/agent` 变为完整可见。临时用例已清理。这个实验只说明路径判断会怎样解释新规则。按正式清单调用 `Execute` 时，[allowsRepo](../internal/tools/list_tree.go#L129-L148) 会先拒绝越过清单上限的授权。[连续调用测试](../internal/tools/list_tree_test.go#L111)已覆盖执行入口。从根逐层进入 `flow/agent/react` 共读取四次，随后请求兄弟目录返回 `FORBIDDEN`，读取次数仍为四。
+**把三级授权截到第一段会扩大权限吗？**　只授权 `flow/agent/react/` 时，列出 `flow` 可以展示 `agent/` 的名称。这个候选只用于当前层的精确匹配。用 `go test -overlay` 临时对照两种调用方式。每层沿用原始授权时，`flow/agent` 只展示 `react/`，直接查询 `flow/agent/multiagent` 也被拒绝。故意把候选拼回 `flow/agent/` 并交给路径判断后，`flow/agent` 变为完整可见。临时用例已清理。这个实验只说明路径判断会怎样解释新规则。按正式清单调用 `Execute` 时，[allowsRepo](../internal/tools/list_tree.go#L129-L148) 会先拒绝越过清单上限的授权。[连续调用测试](../internal/tools/list_tree_test.go#L112)已覆盖执行入口。从根逐层进入 `flow/agent/react` 共读取四次，随后请求兄弟目录返回 `FORBIDDEN`，读取次数仍为四。
 
 **依据与反例**　Eino `2a53e467` 的 [InMemoryBackend.LsInfo](https://github.com/cloudwego/eino/blob/2a53e467b071335fc9010f829f7a9aae76743668/adk/filesystem/backend_inmemory.go#L86-L99) 从已有文件的相对路径提取首段并去重。RepoPilot 从授权推导可见候选，再核对锁定树里的实际条目。用 `git ls-tree` 分层查本地 Eino 同一提交，确认根下有普通文件 `README.md` 和目录 `compose`、`flow`，后两层分别能找到 `flow/agent` 和 `flow/agent/react`。`compose/internal` 虽在示例授权下，实际 `compose` 树中没有该项，不能凭授权补出目录。这次核对未调用 GitHub。
 
@@ -540,7 +542,7 @@ FR01 仓库范围 · P0 · 2026-12-28 · [D02 计划](feishu/TECHNICAL_PLAN.md#c
 
 #### 从工具名到读目录方法，仓库和权限由谁指定？
 
-**已实现并离线验证**　[装配测试](../internal/tools/list_tree_test.go#L145)把读目录方法和锁定仓库交给 `NewListTree`，再把工具注册到 `Registry`。收到 `list_tree` 后，应用用函数名查出 `core.Tool`，把上下文、单仓 `Scope` 和原始实参交给 `Execute`。Go 根据接口里的具体对象调用 `(*ListTree).Execute`。只有校验通过，才调用装配时传入的 `readDir(ctx, repo, sha, dir)`。D03 再由外层按调用 ID 写回结果。
+**已实现并离线验证**　[装配测试](../internal/tools/list_tree_test.go#L146)把读目录方法和锁定仓库交给 `NewListTree`，再把工具注册到 `Registry`。收到 `list_tree` 后，应用用函数名查出 `core.Tool`，把上下文、单仓 `Scope` 和原始实参交给 `Execute`。Go 根据接口里的具体对象调用 `(*ListTree).Execute`。只有校验通过，才调用装配时传入的 `readDir(ctx, repo, sha, dir)`。D03 再由外层按调用 ID 写回结果。
 
 **两份范围的作用**　锁清单规定应用能读到哪里，本次 `Scope` 规定任务实际需要什么。清单允许 `compose/`，任务只允许 `compose/visible.go` 时，列出 `compose` 可以读取一层目录，但只能返回 `visible.go`。若任务还指定了未获授权的 `private/`，则整次拒绝。多仓研究需先为当前步骤选定一个仓库。见 [ADR-017](DECISIONS.md#adr-017)。
 
@@ -552,13 +554,13 @@ FR01 仓库范围 · P0 · 2026-12-28 · [D02 计划](feishu/TECHNICAL_PLAN.md#c
 
 **已实现并离线验证**　WeKnora `3d8a8142` 的 [ListSandboxFilesTool.Execute](https://github.com/Tencent/WeKnora/blob/3d8a814284a4622f48c9353df37044d3c8265142/internal/agent/tools/sandbox_ls.go#L164-L211) 先判断工作区可访问根，再调用列表服务。源码注释说明按路径排序是为了让重复请求得到稳定的分页结果。RepoPilot 还需对同一目录里的条目分别授权。若第一项是隐藏条目，随后是 100 个可见文件，先截到 100 项会丢掉一个可见文件。[treeResult](../internal/tools/list_tree.go#L177) 先过滤、排序、去重，再按 100 项截断。
 
-**结论边界**　完整响应中没有可见项时返回 `EMPTY`，表示本次授权下无可展示项。上游已截断时，有可见项就返回 `OK` 和已有证据，没有可见项则返回 `UNAVAILABLE`。两种情况都保留 `Truncated=true`，见[不完整响应测试](../internal/tools/list_tree_test.go#L225)。
+**结论边界**　完整响应中没有可见项时返回 `EMPTY`，表示本次授权下无可展示项。上游已截断时，有可见项就返回 `OK` 和已有证据，没有可见项则返回 `UNAVAILABLE`。两种情况都保留 `Truncated=true`，见[不完整响应测试](../internal/tools/list_tree_test.go#L226)。
 
 #### 已有 ToolResult.Truncated，为什么 TreeListing 还要传截断标记？
 
-**正确答案**　[TreeListing](../internal/core/tree.go#L13) 把数据源是否截断的信息交给工具。假设任务只允许 `flow/agent/react/`，列出 `flow/agent` 时只收到 `multiagent/`，过滤后可见项为零。若数据源明确返回完整列表，可以报告 `EMPTY`。若数据源已截断，`react/` 可能还在未返回的部分，只能报告 `UNAVAILABLE`。单凭切片和 nil 错误无法区分这两种结果。
+**正确答案**　[TreeListing](../internal/core/tree.go#L15) 把数据源是否截断的信息交给工具。假设任务只允许 `flow/agent/react/`，列出 `flow/agent` 时只收到 `multiagent/`，过滤后可见项为零。若数据源明确返回完整列表，可以报告 `EMPTY`。若数据源已截断，`react/` 可能还在未返回的部分，只能报告 `UNAVAILABLE`。单凭切片和 nil 错误无法区分这两种结果。
 
-**注意事项**　[readTree](../internal/source/github/tree.go#L208) 用 `*bool` 区分明确的 `false` 和缺失或 null，后两种按无效响应处理。校验后内部用 `bool` 即可。[treeResult](../internal/tools/list_tree.go#L192) 合并上游截断与本地可见项超过 100 条两种情况。权限过滤本身不算截断。见[空集反例](../internal/tools/list_tree_test.go#L225)与[数量边界](../internal/tools/list_tree_test.go#L202)。
+**注意事项**　[readTree](../internal/source/github/tree.go#L208) 用 `*bool` 区分明确的 `false` 和缺失或 null，后两种按无效响应处理。校验后内部用 `bool` 即可。[treeResult](../internal/tools/list_tree.go#L192) 合并上游截断与本地可见项超过 100 条两种情况。权限过滤本身不算截断。见[空集反例](../internal/tools/list_tree_test.go#L226)与[数量边界](../internal/tools/list_tree_test.go#L203)。
 
 <a name="d02-github-root"></a>
 
@@ -647,7 +649,7 @@ treeSHA, dir = child.sha, rest
 
 **为什么先看 ok，再判断普通文件和目录？**　[定位下一段](../internal/source/github/tree.go#L85)时，`strings.Cut("react", "/")` 返回 `"react", "", false`，这里的 false 只表示没有分隔符，仍要查找最后一段。查表的 `ok` 则决定条目是否存在。缺失时 Go 返回零值，`fs.FileMode(0).IsRegular()` 为真。先判断 `!ok` 才能区分缺失与同名普通文件。后者不能作为目录，返回 `fs.ErrInvalid`。其余非目录（链接、子模块）按禁止跟随处理，返回 `fs.ErrPermission`。
 
-**反例复测**　用临时 `go test -overlay` 验证[异常停止用例](../internal/source/github/tree_path_test.go#L97)。让缺失项的零值进入普通文件判断，`fs.ErrNotExist` 被误判为 `fs.ErrInvalid`。去掉普通文件分支后，文件也命中 `!IsDir()`，[工具层](../internal/tools/list_tree.go#L158)把结果从 `UNAVAILABLE` 误报为 `FORBIDDEN`。临时文件已清理。
+**反例复测**　用临时 `go test -overlay` 验证[异常停止用例](../internal/source/github/tree_path_test.go#L102)。让缺失项的零值进入普通文件判断，`fs.ErrNotExist` 被误判为 `fs.ErrInvalid`。去掉普通文件分支后，文件也命中 `!IsDir()`，[工具层](../internal/tools/list_tree.go#L158)把结果从 `UNAVAILABLE` 误报为 `FORBIDDEN`。临时文件已清理。
 
 <a name="d02-cache"></a>
 
@@ -690,7 +692,7 @@ core.ToolResult                       ③ 任务答案，证据仍引用锁定�
 
 **三个选项的取舍**　下表假设仓库和提交相同，两个任务都已获准列举目标目录。跨任务复用指共享同一份数据后，仍能为各自的权限范围生成正确答案。
 
-| 对比项 | ① [gitTree](../internal/source/github/tree.go#L177) | ② [core.TreeListing](../internal/core/tree.go#L13) | ③ [core.ToolResult](../internal/core/tool_execution.go#L20) |
+| 对比项 | ① [gitTree](../internal/source/github/tree.go#L177) | ② [core.TreeListing](../internal/core/tree.go#L15) | ③ [core.ToolResult](../internal/core/tool_execution.go#L20) |
 | --- | --- | --- | --- |
 | 产生位置 | GitHub 适配器的 `readTree` | 目标树的 `listing` | 工具层的 `treeResult` |
 | 主要内容 | 名称到文件模式、对象 SHA 的映射 | 名称和文件模式组成的切片 | 状态码、摘要和本次可见项的证据 |
@@ -730,7 +732,7 @@ trees   键是 treeKey，值是单层 gitTree      每缺一层才查一次 git/
 
 **怎样读图**　图中展示的是成功加载后的 `entry.value`。两张表的 [items](../internal/source/github/tree_cache.go#L45) 实际存放 `*objectEntry[V]`，这样加载尚未完成时也能通过同一个条目协调等待者。`roots` 的 V 是 `string`，`trees` 的 V 是 `gitTree`。
 
-**为什么分开存**　只存目录树，每次还得查询提交。只存根树 SHA，仍须请求每一层目录。新建一个 [TreeReader](../internal/source/github/tree.go#L28)，完整读完上图会留下 1 条提交映射和 4 棵树，再查同一路径可省去全部 5 次 GET。同仓另一个提交指向相同根树时，只需再核对该提交。换仓后，即使 SHA 相同也要独立查表。见[版本隔离测试](../internal/source/github/tree_cache_test.go#L173)。
+**为什么分开存**　只存目录树，每次还得查询提交。只存根树 SHA，仍须请求每一层目录。新建一个 [TreeReader](../internal/source/github/tree.go#L28)，完整读完上图会留下 1 条提交映射和 4 棵树，再查同一路径可省去全部 5 次 GET。同仓另一个提交指向相同根树时，只需再核对该提交。换仓后，即使 SHA 相同也要独立查表。见[版本隔离测试](../internal/source/github/tree_cache_test.go#L178)。
 
 **范围与容量**　[两张表](DECISIONS.md#adr-019)各自持有一把锁，随读取器释放，每张表最多保留 64 个已完成对象。正在加载的占位条目也计入表长，收尾时若超限就移除当前条目。这里没有限制在途请求数或总字节数。即使全部命中，[工具入口](../internal/tools/list_tree.go#L105)仍检查本次授权，[生成证据](../internal/tools/list_tree.go#L177)时仍使用本次提交和路径。见 [D02-P20](#d02-p20)。
 
@@ -777,7 +779,7 @@ defer 加锁 → 按需移除条目                       │
 | 完整成功，收尾时超限 | false | 仍能读取本次完整结果 | 移除 |
 | A 取消或 `load` 发生 panic | true | 重新查表，仍未命中才竞争加载权 | 移除 |
 
-A 取消后，要等加载函数退出、`defer` 关闭通道，B 才会收到该信号。`fill` 不会吞掉 panic。见[等待测试](../internal/source/github/tree_cache_test.go#L223)、[恢复测试](../internal/source/github/tree_cache_test.go#L93)和[多等待者实验](#d02-cache-broadcast)。
+A 取消后，要等加载函数退出、`defer` 关闭通道，B 才会收到该信号。`fill` 不会吞掉 panic。见[等待测试](../internal/source/github/tree_cache_test.go#L228)、[恢复测试](../internal/source/github/tree_cache_test.go#L98)和[多等待者实验](#d02-cache-broadcast)。
 
 <a name="d02-cache-lock"></a>
 
@@ -878,19 +880,19 @@ Lock → 第二次查表
 
 **已采用的命名**　拿掉 ReAct 循环后，`ToolSpec`、`ToolCall`、`ToolResult` 仍能区分声明、调用请求和执行结果。这个名称适用于工具返回值，不能据此把其他来源的观察数据也归入工具结果。见 [ADR-010](DECISIONS.md#adr-010)。
 
-**职责边界**　工具名选择实现，调用 ID 标识某一次请求。让持有原始请求的调用方负责配对，工具就能在没有模型的情况下独立执行。代价是并发时调用方必须保留每次调用的 ID，不能根据完成顺序猜测归属。见[同名调用测试](../internal/core/message_test.go#L40)和[结果消息转换](../internal/model/message_test.go#L231)。跨消息配对待 D03 验证。
+**职责边界**　工具名选择实现，调用 ID 标识某一次请求。让持有原始请求的调用方负责配对，工具就能在没有模型的情况下独立执行。代价是并发时调用方必须保留每次调用的 ID，不能根据完成顺序猜测归属。见[同名调用测试](../internal/core/message_test.go#L40)和[结果消息转换](../internal/model/message_test.go#L236)。跨消息配对待 D03 验证。
 
 <a name="d02-p03"></a>
 
 #### D02-P03 · 把授权来源和外部输入分开传递
 
-**已验证**　让应用给出仓库版本，模型只提出路径。[契约测试](../internal/core/tool_execution_test.go#L74)固定路径，切换模拟提交。[执行测试](../internal/tools/list_tree_test.go#L145)再核对传给数据源的仓库名、提交和目录，并检查同一工具能随任务切换范围。若调用方指定的 SHA 与装配时的快照不同，拒绝读取。
+**已验证**　让应用给出仓库版本，模型只提出路径。[契约测试](../internal/core/tool_execution_test.go#L74)固定路径，切换模拟提交。[执行测试](../internal/tools/list_tree_test.go#L146)再核对传给数据源的仓库名、提交和目录，并检查同一工具能随任务切换范围。若调用方指定的 SHA 与装配时的快照不同，拒绝读取。
 
 <a name="d02-p04"></a>
 
 #### D02-P04 · 区分稳定的展示顺序和执行优先级
 
-**已采用并验证**　[候选顺序用例](../internal/model/tool_test.go#L41)先指定 `search_code` 再指定 `list_tree`，发出的声明仍是 `list_tree` 在前。[注册表用例](../internal/tools/registry_test.go#L114)先注册 `read_file` 再注册 `list_tree`，声明顺序不变，查找 `list_tree` 仍取回第二个对象。展示顺序由装配方控制，执行对象由名称决定。
+**已采用并验证**　[候选顺序用例](../internal/model/tool_test.go#L41)先指定 `search_code` 再指定 `list_tree`，发出的声明仍是 `list_tree` 在前。[注册表用例](../internal/tools/registry_test.go#L116)先注册 `read_file` 再注册 `list_tree`，声明顺序不变，查找 `list_tree` 仍取回第二个对象。展示顺序由装配方控制，执行对象由名称决定。
 
 <a name="d02-p05"></a>
 
@@ -930,17 +932,17 @@ Lock → 第二次查表
 
 #### D02-P10 · 同一层的正向授权取并集，独立的权限上限取交集。
 
-**已采用并验证**　先问每条规则是授予一项能力，还是给已有能力再加一道限制。两条独立目录授权 `compose/` 和 `schema/` 都应生效。任务收窄到 `compose/visible.go` 后，只能展示该文件。若任一任务规则越过清单上限，[整次请求会被拒绝](../internal/tools/list_tree_test.go#L77)。一个反例是把同一列表里重叠的规则自动缩到最窄。删掉 `flow/xx/` 后只剩 `flow/`，删一条授权反而扩大了权限。清单加载时已要求配置者显式消除重叠。见[授权示例](#d02-allow)。
+**已采用并验证**　先问每条规则是授予一项能力，还是给已有能力再加一道限制。两条独立目录授权 `compose/` 和 `schema/` 都应生效。任务收窄到 `compose/visible.go` 后，只能展示该文件。若任一任务规则越过清单上限，[整次请求会被拒绝](../internal/tools/list_tree_test.go#L78)。一个反例是把同一列表里重叠的规则自动缩到最窄。删掉 `flow/xx/` 后只剩 `flow/`，删一条授权反而扩大了权限。清单加载时已要求配置者显式消除重叠。见[授权示例](#d02-allow)。
 
 <a name="d02-p11"></a>
 
 #### D02-P11 · 目录导航和内容读取要分别授权。
 
-**已在权限函数中验证**　只授权 `flow/agent/react/` 时，逐层列目录需要看见 `flow/` 和 `agent/`。每层仅显示通向授权目标的直接子项，避免暴露同级文件名。代价是对请求目录和返回条目分别检查。[子项测试](../internal/tools/list_tree_access_test.go#L88)确认 `agent/` 可见，`retriever/` 不可见。[执行测试](../internal/tools/list_tree_test.go#L111)确认直接请求越界目录时没有调用数据源。见[授权示例](#d02-allow)。
+**已在权限函数中验证**　只授权 `flow/agent/react/` 时，逐层列目录需要看见 `flow/` 和 `agent/`。每层仅显示通向授权目标的直接子项，避免暴露同级文件名。代价是对请求目录和返回条目分别检查。[子项测试](../internal/tools/list_tree_access_test.go#L88)确认 `agent/` 可见，`retriever/` 不可见。[执行测试](../internal/tools/list_tree_test.go#L112)确认直接请求越界目录时没有调用数据源。见[授权示例](#d02-allow)。
 
 **判断边界**　权限决定哪些条目可以显示，锁定的 Git 树决定哪些条目真实存在。显示目录名称会透露该层入口存在。当前允许显示通向授权目标所需的入口，每次请求都从原始授权重新判断。若清单允许整个 `flow/`，任务只允许 `flow/agent/react/`，用展示出来的 `flow/` 替换任务授权会放开兄弟目录。若清单也只允许这条深层路径，提前扩大的任务范围会被拒绝。见[三级授权对照实验](#d02-list-scope)。
 
-**类型转换反例**　通过 `go test -overlay` 验证，直接把 Git 目录 `040000` 或符号链接 `120000` 的八进制值转成 `fs.FileMode`，Go 的 `IsRegular()` 均返回 true。适配器须显式转换类型，遇到未知或不一致的类型不能回退到零值普通文件。临时测试已清理。后续[模式测试](../internal/source/github/tree_test.go#L253)已验证适配器能区分目录、普通文件、可执行文件、链接和子模块。
+**类型转换反例**　通过 `go test -overlay` 验证，直接把 Git 目录 `040000` 或符号链接 `120000` 的八进制值转成 `fs.FileMode`，Go 的 `IsRegular()` 均返回 true。适配器须显式转换类型，遇到未知或不一致的类型不能回退到零值普通文件。临时测试已清理。后续[模式测试](../internal/source/github/tree_test.go#L260)已验证适配器能区分目录、普通文件、可执行文件、链接和子模块。
 
 **请求决定列举哪一层，授权决定该层哪些条目可见。** 已知深层目录时可以直接做权限判断。列出祖先目录时，多条授权可能共用下一段，不能替调用方任意选定其中一个深层目标。见[共用目录的反例](#d02-list-scope)。
 
@@ -954,7 +956,7 @@ Lock → 第二次查表
 
 #### D02-P13 · 优化前先列出调用方能观察到的行为，包括先报告哪一条错误。
 
-**已验证**　批量校验要同时保留输入顺序、首个错误和原始下标。对 `["z/","z/file","../bad"]`，先报最后一条格式错误会掩盖前两条重叠。现在只检查首个格式错误之前的重叠，冲突时再按原顺序建树。额外成本集中在无效配置上。[反例测试](../internal/source/github/lock_test.go#L101)还覆盖两组独立冲突，防止字典序靠前的冲突抢先报出。
+**已验证**　批量校验要同时保留输入顺序、首个错误和原始下标。对 `["z/","z/file","../bad"]`，先报最后一条格式错误会掩盖前两条重叠。现在只检查首个格式错误之前的重叠，冲突时再按原顺序建树。额外成本集中在无效配置上。[反例测试](../internal/source/github/lock_test.go#L105)还覆盖两组独立冲突，防止字典序靠前的冲突抢先报出。
 
 <a name="d02-p14"></a>
 
@@ -1040,11 +1042,11 @@ Lock → 第二次查表
 
 **注册表 · 起点 `fe4dc87`**　新增 [Registry](../internal/tools/registry.go) 和[包外测试](../internal/tools/registry_test.go)，更新本记录和 [ADR-012](DECISIONS.md#adr-012)。用 `lark-cli` 核对方案修订 151、手册修订 29，均与本地一致。实现前测试因缺少非测试 Go 文件而失败。实现后 `go test -count=1 -cover -run '^TestRegistry' ./internal/tools` 六项通过，该包语句覆盖率 100%。覆盖重名、无效工具（含接口内的空指针）、零值、未知名称、声明顺序与副本、并发读取。
 
-**故障注入**　用 `go test -overlay` 分别临时引入两处错误。重名时覆盖映射并仍然返回错误，[重名测试](../internal/tools/registry_test.go#L27)发现原工具与新工具的执行次数从预期的 1/0 变为 0/1。直接返回内部切片时，调用方修改了下一次请求所用的声明，[声明测试](../internal/tools/registry_test.go#L114)也按预期失败。两种改动均未写入工作区，正常实现复测通过。
+**故障注入**　用 `go test -overlay` 分别临时引入两处错误。重名时覆盖映射并仍然返回错误，[重名测试](../internal/tools/registry_test.go#L27)发现原工具与新工具的执行次数从预期的 1/0 变为 0/1。直接返回内部切片时，调用方修改了下一次请求所用的声明，[声明测试](../internal/tools/registry_test.go#L116)也按预期失败。两种改动均未写入工作区，正常实现复测通过。
 
 **注册表离线回归**　设置 `GOPROXY=off RP_LIVE=0`，`make verify`、`go test -race -count=10 ./internal/tools`、五个包的 `go test -count=1 ./...` 和 `go test -race -count=1 ./...`、`go vet ./...`、`go build ./...` 与 `go mod verify` 通过。并发测试只覆盖串行装配后的读取与副本修改。本步未接入实际工具，参数校验、路径权限、真实 GitHub 调用和脱敏回放均待完成。
 
-**参数校验讨论 · 基线 `1838599`**　离线复测 `go test -count=1 -run '^(TestFromToolCalls|TestToolContractFailures|TestListTreeToolSpec)$' ./internal/model ./internal/core` 通过。[模型响应测试](../internal/model/response_test.go#L207)保留了 `list_tree` 额外的 `limit` 字段，[工具替身测试](../internal/core/tool_execution_test.go#L95)拒绝了缺少路径的 `{}`。两项分别验证协议解析和替身行为，实际工具拒绝额外字段仍待验证。
+**参数校验讨论 · 基线 `1838599`**　离线复测 `go test -count=1 -run '^(TestFromToolCalls|TestToolContractFailures|TestListTreeToolSpec)$' ./internal/model ./internal/core` 通过。[模型响应测试](../internal/model/response_test.go#L217)保留了 `list_tree` 额外的 `limit` 字段，[工具替身测试](../internal/core/tool_execution_test.go#L95)拒绝了缺少路径的 `{}`。两项分别验证协议解析和替身行为，实际工具拒绝额外字段仍待验证。
 
 <a name="d02-args-tests"></a>
 
@@ -1066,7 +1068,7 @@ Lock → 第二次查表
 
 <a name="d02-allow-bench"></a>
 
-**授权校验优化 · 起点 `ab91a36`**　先在逐对检查版本上确认[首个错误的五个用例](../internal/source/github/lock_test.go#L101)，再改用[排序和前缀树](#d02-allow-sort)。[对照测试](../internal/source/github/allow_test.go#L30)把 12 种输入组合成 1,728 组三元组，各自再加 8 条无关授权，连同空清单和单条规则共 3,458 例，核对错误、下标及原顺序。[入库测试](../internal/source/github/allow_test.go#L87)用 1,024 个目录的 3,072 个目标对照二分和顺序查找，含精确命中、目录下通配文件和相似前缀拒绝。
+**授权校验优化 · 起点 `ab91a36`**　先在逐对检查版本上确认[首个错误的五个用例](../internal/source/github/lock_test.go#L105)，再改用[排序和前缀树](#d02-allow-sort)。[对照测试](../internal/source/github/allow_test.go#L30)把 12 种输入组合成 1,728 组三元组，各自再加 8 条无关授权，连同空清单和单条规则共 3,458 例，核对错误、下标及原顺序。[入库测试](../internal/source/github/allow_test.go#L87)用 1,024 个目录的 3,072 个目标对照二分和顺序查找，含精确命中、目录下通配文件和相似前缀拒绝。
 
 **故障注入**　用 `go test -overlay` 临时替换四处行为。改报排序后的下标、提前返回格式错误、二分只接受精确命中、忽略后写的父目录，分别有 2、1、3、1 个断言检出问题。删除临时文件后，`go test -count=1 -run '^(Test.*Allow.*|TestLoadLock.*|TestProjectLock|TestDoctorInvalidLock)$' ./internal/source/github ./cmd/repopilot` 通过。
 
@@ -1104,9 +1106,9 @@ Lock → 第二次查表
 
 **执行入口 · `1be2e92` → `dc69c12`**　先运行包外测试，缺少 `core.TreeListing` 和 `tools.NewListTree`，编译失败。补齐[单层目录结果](../internal/core/tree.go)和[工具实现](../internal/tools/list_tree.go)。[doctor](../cmd/repopilot/doctor.go#L77) 与注册表共用同一份声明定义，探测仍不执行工具。执行 `go test -count=1 -run '^TestListTree' ./internal/tools` 通过。
 
-**拒绝与隔离**　[九组错误实参或路径](../internal/tools/list_tree_test.go#L40)分别直调、查表后调用，均返回预期错误码，读取次数为零。[九种范围反例](../internal/tools/list_tree_test.go#L77)包括错 SHA、上移到父目录、合法和越权规则混用、构造后改写传入的清单。逐层导航后访问兄弟目录未增加读取次数。[并发用例](../internal/tools/list_tree_test.go#L183)让两个任务共享同一个工具和同一层数据，结果分别仅含 `a.go` 和 `b.go`。`go test -race -count=10 -run '^TestListTreeConcurrentScopes$' ./internal/tools` 通过。
+**拒绝与隔离**　[九组错误实参或路径](../internal/tools/list_tree_test.go#L40)分别直调、查表后调用，均返回预期错误码，读取次数为零。[九种范围反例](../internal/tools/list_tree_test.go#L78)包括错 SHA、上移到父目录、合法和越权规则混用、构造后改写传入的清单。逐层导航后访问兄弟目录未增加读取次数。[并发用例](../internal/tools/list_tree_test.go#L184)让两个任务共享同一个工具和同一层数据，结果分别仅含 `a.go` 和 `b.go`。`go test -race -count=10 -run '^TestListTreeConcurrentScopes$' ./internal/tools` 通过。
 
-**问题与改进**　补测时发现，100 个可见文件多返回一条重复记录就会误报截断并挤掉最后一个文件。改为按展示路径排序去重后再限量，[100 和 101 项测试](../internal/tools/list_tree_test.go#L202)通过。另一项反例用 `errors.Join` 同时返回权限拒绝和超时，原先先判超时会提示重试。调整为权限拒绝优先于数据源超时，[失败测试](../internal/tools/list_tree_test.go#L247)确认返回不可重试的 `FORBIDDEN`，丢弃部分结果且不回显底层错误。[取消测试](../internal/tools/list_tree_test.go#L275)覆盖调用前、读取中和数据源返回取消错误。
+**问题与改进**　补测时发现，100 个可见文件多返回一条重复记录就会误报截断并挤掉最后一个文件。改为按展示路径排序去重后再限量，[100 和 101 项测试](../internal/tools/list_tree_test.go#L203)通过。另一项反例用 `errors.Join` 同时返回权限拒绝和超时，原先先判超时会提示重试。调整为权限拒绝优先于数据源超时，[失败测试](../internal/tools/list_tree_test.go#L248)确认返回不可重试的 `FORBIDDEN`，丢弃部分结果且不回显底层错误。[取消测试](../internal/tools/list_tree_test.go#L276)覆盖调用前、读取中和数据源返回取消错误。
 
 **调用流程示例**　给 [Execute 上方的流程图](../internal/tools/list_tree.go#L63)逐步标注同一次请求的输入和输出。用 `go test -overlay` 临时复测，任务只授权 `flow/agent/react/`，查表后请求 `flow`。模拟数据源读取一次，返回目录 `retriever` 和 `agent`，最终证据只含 `agent/`，结果为 `OK` 且未截断。临时测试已清理。
 
@@ -1122,7 +1124,7 @@ Lock → 第二次查表
 
 **请求与证据**　本地 `httptest` 服务使用正式清单的仓库与提交、合成的根树和条目。缺少路径、额外 SHA、目录跳转和越权目录均未发出 HTTP 请求。根目录请求按序收到两次匿名 GET，返回的模拟目录经过过滤、排序和去重后只显示 `README.md` 与 `compose/`。证据路径是 `.`，SHA 与锁定提交相同。这里的 `compose/` 不能算真实调用验收。
 
-**异常与边界**　[响应校验](../internal/source/github/tree_test.go#L139)覆盖 14 种错误，第一步返回错提交或无效根树标识时不发第二次请求，第二步出现跨层条目、类型冲突或同名异物时不交出部分结果。[空树测试](../internal/source/github/tree_test.go#L190)区分完整和截断。[HTTP 测试](../internal/source/github/tree_test.go#L210)验证权限、限流、超时、重定向和服务错误均不自动重试。[取消和大小边界](../internal/source/github/tree_test.go#L271)验证首个请求取消时停止读取，合法响应恰好 8 MiB 时通过，多一个空格也拒绝。未测真实网络超时或真实限流。
+**异常与边界**　[响应校验](../internal/source/github/tree_test.go#L144)覆盖 14 种错误，第一步返回错提交或无效根树标识时不发第二次请求，第二步出现跨层条目、类型冲突或同名异物时不交出部分结果。[空树测试](../internal/source/github/tree_test.go#L197)区分完整和截断。[HTTP 测试](../internal/source/github/tree_test.go#L217)验证权限、限流、超时、重定向和服务错误均不自动重试。[取消和大小边界](../internal/source/github/tree_test.go#L279)验证首个请求取消时停止读取，合法响应恰好 8 MiB 时通过，多一个空格也拒绝。未测真实网络超时或真实限流。
 
 **故障注入与回归**　用 `go test -overlay` 分别改为按提交号查树、传 `recursive=false`、跳过提交核对、跳过树核对、丢弃截断标记、将链接映射为普通文件、跟随重定向，七种错误均被对应测试检出。临时文件已清理。设置 `GOPROXY=off RP_LIVE=0`，`go test -count=1 ./...`、`go test -race -count=1 ./...`、`go vet ./...`、`go build ./...`、`go mod verify` 和 `make verify` 通过。`internal/source/github` 包语句覆盖率 98.1%。当时只支持根目录，后续进展见[子目录验收](#d02-github-path-tests)。
 
@@ -1132,9 +1134,9 @@ Lock → 第二次查表
 
 **GitHub 子目录 · `15aad0c` → `39faef8`**　提交根目录读取与注释后工作区干净。`lark-cli` 核对方案修订 154、手册修订 29，与本地一致。新增[子目录测试](../internal/source/github/tree_path_test.go#L23)时，旧实现对合法的 `flow/agent/react` 返回 `errors.ErrUnsupported`，工具报告 `UNAVAILABLE`，零次 HTTP。改为按路径段依次读取树，工具契约、清单和依赖不变。
 
-**请求与权限**　运行 `go test -count=1 -run '^TestTreeReader' ./internal/source/github`。模拟服务逐次核对完整 GET 路径，根、`flow`、`flow/agent` 和 `flow/agent/react` 分别需要 2、3、4 和 5 次。仅授权 `flow/agent/react/` 时，中间两层分别只显示 `agent/` 和 `react/`。模拟目标树截断时保留 `callback.go`、提交号和截断标记。请求兄弟目录、上级跳转或本次任务未授权的 `compose` 均为零次。[直接调用读取器](../internal/source/github/tree_test.go#L108)时也拒绝错版本、非法路径和无关子树，构造后修改原清单不能扩大授权。
+**请求与权限**　运行 `go test -count=1 -run '^TestTreeReader' ./internal/source/github`。模拟服务逐次核对完整 GET 路径，根、`flow`、`flow/agent` 和 `flow/agent/react` 分别需要 2、3、4 和 5 次。仅授权 `flow/agent/react/` 时，中间两层分别只显示 `agent/` 和 `react/`。模拟目标树截断时保留 `callback.go`、提交号和截断标记。请求兄弟目录、上级跳转或本次任务未授权的 `compose` 均为零次。[直接调用读取器](../internal/source/github/tree_test.go#L111)时也拒绝错版本、非法路径和无关子树，构造后修改原清单不能扩大授权。
 
-**异常停止**　[十组反例](../internal/source/github/tree_path_test.go#L97)查询 `schema/sub`，分别在第 3 次 GET 遇到相似前缀、普通文件、链接、子模块、同名冲突、两种祖先截断、403、504 和调用方取消。全部止于第 3 次请求，没有祖先证据。链接与子模块返回 `FORBIDDEN`，截断保留标记，504 转为 `TIMEOUT`，取消保留 Go 错误。
+**异常停止**　[十组反例](../internal/source/github/tree_path_test.go#L102)查询 `schema/sub`，分别在第 3 次 GET 遇到相似前缀、普通文件、链接、子模块、同名冲突、两种祖先截断、403、504 和调用方取消。全部止于第 3 次请求，没有祖先证据。链接与子模块返回 `FORBIDDEN`，截断保留标记，504 转为 `TIMEOUT`，取消保留 Go 错误。
 
 **本地 Git 对照**　用 `git ls-tree` 只读取得 Eino 锁定提交的四层目录元数据，各有 25、3、4、6 项，转为模拟 HTTP 响应。用临时 `go test -overlay` 核对 5 次 GET 共享同一个 15 秒截止时间，目标 6 个文件名与本地逐项一致，证据保留提交号。未执行参考仓库代码。这是本地模拟，GitHub 真实响应和脱敏回放仍待验。
 
@@ -1144,9 +1146,9 @@ Lock → 第二次查表
 
 **目录缓存 · `39faef8` → `0912529`**　子目录定位和两张流程图已提交。用 `lark-cli` 核对技术方案修订 154、手册修订 29。用临时 `go test -overlay` 将 Eino 锁定提交的本地 Git 目录元数据转成模拟响应。在同一个读取器上，按整目录、单文件、整目录三种请求顺序查询 `flow/agent/react`，改动前 GET 次数为 5、5、5，改动后为 5、0、0。两次实验展示的文件数均为 6、1、6。临时文件已清理，未请求真实 GitHub，未做真实响应回放。
 
-**隔离与恢复**　[授权测试](../internal/source/github/tree_cache_test.go#L25)核对切换授权、越权、返回切片被修改和缓存命中时取消。[恢复测试](../internal/source/github/tree_cache_test.go#L93)依次模拟 503、树标识错误、截断和完整空树，验证失败与截断后可重新获取，完整空树可复用。[版本测试](../internal/source/github/tree_cache_test.go#L173)用合成提交验证同仓换版、不同提交指向同树、跨仓同 SHA 三种情况。[容量测试](../internal/source/github/tree_cache_test.go#L288)验证第 65 个对象仍可读且不长期保留。
+**隔离与恢复**　[授权测试](../internal/source/github/tree_cache_test.go#L25)核对切换授权、越权、返回切片被修改和缓存命中时取消。[恢复测试](../internal/source/github/tree_cache_test.go#L98)依次模拟 503、树标识错误、截断和完整空树，验证失败与截断后可重新获取，完整空树可复用。[版本测试](../internal/source/github/tree_cache_test.go#L178)用合成提交验证同仓换版、不同提交指向同树、跨仓同 SHA 三种情况。[容量测试](../internal/source/github/tree_cache_test.go#L295)验证第 65 个对象仍可读且不长期保留。
 
-**并发与回归**　[12 次并发列根目录](../internal/source/github/tree_cache_test.go#L136)改动前共 24 次 GET，改动后共 2 次，每次都得到期望条目。[等待测试](../internal/source/github/tree_cache_test.go#L223)用 `testing/synctest` 验证等待者可单独取消、原加载者取消后其他调用可接手、普通上游错误不会触发内部重试。临时忽略提交、跨仓共用树、保留截断树、传播首个调用方的取消和超额保留五种错误都被对应测试检出。设置 `GOPROXY=off RP_LIVE=0`，`go test -race -count=20 -run '^TestTreeCache' ./internal/source/github`、全量测试与竞态检查、`go vet ./...`、`go build ./...`、`go mod verify` 和 `make verify` 通过。GitHub 包语句覆盖率 98.2%。本次对比只计请求数，未测公网耗时和内存峰值。
+**并发与回归**　[12 次并发列根目录](../internal/source/github/tree_cache_test.go#L141)改动前共 24 次 GET，改动后共 2 次，每次都得到期望条目。[等待测试](../internal/source/github/tree_cache_test.go#L228)用 `testing/synctest` 验证等待者可单独取消、原加载者取消后其他调用可接手、普通上游错误不会触发内部重试。临时忽略提交、跨仓共用树、保留截断树、传播首个调用方的取消和超额保留五种错误都被对应测试检出。设置 `GOPROXY=off RP_LIVE=0`，`go test -race -count=20 -run '^TestTreeCache' ./internal/source/github`、全量测试与竞态检查、`go vet ./...`、`go build ./...`、`go mod verify` 和 `make verify` 通过。GitHub 包语句覆盖率 98.2%。本次对比只计请求数，未测公网耗时和内存峰值。
 
 **逐层复用实验**　另用临时 `go test -overlay` 和 Eino 锁定提交的本地 Git 目录元数据构造 HTTP 响应。新建一个读取器，A 仅获准访问 `flow/agent/react/`，B 只获准访问其中的 `callback.go`。四次调用均核对证据的路径、提交和文件名，结果如下。临时文件已清理。
 
@@ -1219,7 +1221,7 @@ Lock → 第二次查表
 
 **根目录与缓存**　空缓存查 `.` 先请求提交取得根树 SHA，再请求根树的直接子项。`roots` 按仓库和提交 SHA 保存根树 SHA，`trees` 按仓库和任意树 SHA 保存单层目录，根树和子树都可以复用。两表命中时不发 HTTP，每次仍用 [allowsChild](../internal/tools/list_tree_access.go#L67) 核对名称和类型。Eino 的[真实验收](#d02-live)从 25 项中保留 6 项，包括通往 `flow/agent/react/` 的 `flow/`。
 
-**结果与关联**　[ToolResult](../internal/core/tool_execution.go#L20) 包含 `Code`、`Summary`、`Retryable`、`Truncated`、`Evidence`。调用方保存 [ToolCall.ID](../internal/core/message.go#L29)，构造 `RoleTool` 消息时写入 [Message.ToolCallID](../internal/core/message.go#L64)。即使两次调用同名或先后顺序改变，每条结果也要引用自己对应的请求。D01 已验证消息转换，D02 已验证独立执行，循环配对留给 D03。
+**结果与关联**　[ToolResult](../internal/core/tool_execution.go#L20) 包含 `Code`、`Summary`、`Retryable`、`Truncated`、`Evidence`。调用方保存 [ToolCall.ID](../internal/core/message.go#L29)，构造 `RoleTool` 消息时写入 [Message.ToolCallID](../internal/core/message.go#L65)。即使两次调用同名或先后顺序改变，每条结果也要引用自己对应的请求。D01 已验证消息转换，D02 已验证独立执行，循环配对留给 D03。
 
 **同名同参时怎样计数**　设同一轮 `call_001`、`call_002` 均查 `.`，授权相同，共用一个新读取器且两次读取完整成功。[回放](#d02-shared-root)中两次执行共发两次 GET，分别读取提交和根树。每个键先登记的调用负责加载，另一方若遇上在途请求就等 `ready` 关闭，遇上已完成的条目则直接复用。两次执行各有一个结果。按 D03 的约定，原助手消息要保留，另回填两条工具消息，各自的 `ToolCallID` 分别为 `call_001`、`call_002`。编号、抢锁先后与完成顺序互相独立。
 
@@ -1828,7 +1830,7 @@ SDK 默认重试可能让一次生成产生三次 HTTP 尝试，上层若只按�
 | 独立审稿与短文 | 新稿中，审稿者区分了把 30 秒写成覆盖上游 2 秒的事实错误和练习悄然换成 5 秒的跳步。只审正确的 429 限流片段时未误报。180 字纯文字复测未加载小节模板或制图规则。 |
 | 只审图与试画单图 | 只审时打开两张 PNG，保留准确的局部图。另在仓库外试画 [WithTools 的两次切片复制](../internal/core/model.go#L44)，核对调用方、并发请求和只读共享的参数定义。SVG、PNG 原尺寸和 640 像素宽预览已检查。 |
 
-用临时 `go test -overlay` 复核[列表转换](../internal/model/response_test.go#L207)。原样例保留 `"007"`，传给 [fromResponse](../internal/model/response.go#L19) 则先因缺模型标识失败。补齐标识后，字符串 `"007"` 和 `"7"` 均原样保留，数字 `7` 被拒，内层返回 nil 切片，外层返回消息零值。另用本地 HTTP 服务等待取消，[Generate](../internal/model/generate.go#L24) 在上游 2 秒期限到达后返回超时，服务端观察到取消。临时测试和样图均未写入仓库。
+用临时 `go test -overlay` 复核[列表转换](../internal/model/response_test.go#L217)。原样例保留 `"007"`，传给 [fromResponse](../internal/model/response.go#L19) 则先因缺模型标识失败。补齐标识后，字符串 `"007"` 和 `"7"` 均原样保留，数字 `7` 被拒，内层返回 nil 切片，外层返回消息零值。另用本地 HTTP 服务等待取消，[Generate](../internal/model/generate.go#L24) 在上游 2 秒期限到达后返回超时，服务端观察到取消。临时测试和样图均未写入仓库。
 
 三项 Skill 校验、19 份 Markdown 的本地引用与示例、上述五项专项测试、选项隔离及请求失败与取消的四项竞态测试、离线 `make verify` 均通过。未触发真实模型请求。尚未验证自动选择 Skill、独立生成整章、多图风格一致性或初学者实际掌握程度。
 
@@ -1934,7 +1936,7 @@ SDK 默认重试可能让一次生成产生三次 HTTP 尝试，上层若只按�
 
 **正确答案**　拒绝这条助手消息中的整批调用。外层 JSON 中的 `"arguments":"{"` 是合法字符串，解开后只有一个左花括号，无法构成 JSON 对象。[fromToolCalls](../internal/model/response.go#L106) 在第二项返回 `nil` 和带 `tool_calls[1]` 的错误。[fromResponse](../internal/model/response.go#L38) 返回 `core.Message{}` 和原错误，既不交出首项，也不把调用前的说明当作最终答复。
 
-**注意事项**　判断依据是能否完整交付这一轮。漏掉第二项可能使查证不全，保留原调用却只回填第一项又会缺少对应结果。RepoPilot 选择先校验、后交付，发生错误时尚无工具执行或事务回滚。OpenAI 协议没有要求应用采用这套整批失败策略。用[第二项失败测试](../internal/model/response_test.go#L194)核对错误类别、下标与消息零值，用[非法调用测试](../internal/model/response_test.go#L249)核对参数脱敏。
+**注意事项**　判断依据是能否完整交付这一轮。漏掉第二项可能使查证不全，保留原调用却只回填第一项又会缺少对应结果。RepoPilot 选择先校验、后交付，发生错误时尚无工具执行或事务回滚。OpenAI 协议没有要求应用采用这套整批失败策略。用[第二项失败测试](../internal/model/response_test.go#L204)核对错误类别、下标与消息零值，用[非法调用测试](../internal/model/response_test.go#L259)核对参数脱敏。
 
 **自测题**
 

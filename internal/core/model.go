@@ -28,15 +28,15 @@ const (
 
 // Options 是适配器解析出的单次请求配置。没有工具时省略 tools 和 tool_choice。
 type Options struct {
-	Tools      []ToolSpec
-	ToolChoice ToolChoice
+	Tools      []ToolSpec // 本次请求声明的工具，名称不可重复。空列表表示不提供工具。
+	ToolChoice ToolChoice // auto 由模型自选（默认），forced 要求至少调用一个工具，forbidden 禁止调用。
 	// AllowedToolNames 限定自动或强制模式的候选范围。留空时允许全部已声明的工具。
 	AllowedToolNames []string
 }
 
 // Option 封装一次配置操作。零值不改变配置。
 type Option struct {
-	apply func(*Options)
+	apply func(*Options) // 按传入顺序修改本次请求的配置。nil 表示跳过该选项。
 }
 
 // WithTools 替换本次请求的工具列表，传入空列表可清除工具。

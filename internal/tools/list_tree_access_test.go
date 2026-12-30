@@ -10,9 +10,9 @@ func TestCheckListTreePermission(t *testing.T) {
 	allow := []string{"flow/agent/react/", "compose/", "README.md"}
 	original := slices.Clone(allow)
 	for _, tc := range []struct {
-		target   string
-		mode     accessMode
-		children []string
+		target   string     // 申请列举的目录，"." 表示仓库根目录。
+		mode     accessMode // 预期权限，accessDenied 拒绝、accessPartial 部分可见、accessFull 完整可见。
+		children []string   // 部分可见时预期的候选子项，目录名保留末尾的 /。
 	}{
 		{".", accessPartial, []string{"README.md", "compose/", "flow/"}},
 		{"compose", accessFull, nil},
@@ -91,10 +91,10 @@ func TestListTreeAccessAllowsChild(t *testing.T) {
 	flow := checkListTreePermission(allow, "flow")
 	full := checkListTreePermission(allow, "compose")
 	for _, tc := range []struct {
-		access listTreeAccess
-		name   string
-		mode   fs.FileMode
-		want   bool
+		access listTreeAccess // 所在目录的权限和候选项，含未知权限应拒绝的反例。
+		name   string         // 数据源返回的子项名称。
+		mode   fs.FileMode    // 子项类型与权限位，类型位为 0 表示普通文件，fs.ModeDir 表示目录。
+		want   bool           // 该名称和类型的子项是否应当可见。
 	}{
 		{root, "README.md", 0644, true},
 		{root, "README.md", fs.ModeDir, false},
@@ -128,8 +128,8 @@ func TestListTreeAccessAllowsChild(t *testing.T) {
 func TestListTreeAccessAfterParsing(t *testing.T) {
 	// JSON 中的转义要先解码。参数格式合法不代表解码后的路径已经获准。
 	for _, tc := range []struct {
-		raw  string
-		want accessMode
+		raw  string     // 包含待解码路径的 JSON 参数。
+		want accessMode // 解码后的预期权限，accessDenied 拒绝、accessPartial 部分可见、accessFull 完整可见。
 	}{
 		{`{"path":"compose\u002fsub"}`, accessFull},
 		{`{"path":"compose/\u002e\u002e/compose"}`, accessDenied},

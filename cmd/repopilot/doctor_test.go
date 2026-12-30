@@ -37,7 +37,9 @@ func setupDoctorServer(t *testing.T, handler http.HandlerFunc) {
 
 func TestDoctorInvalidLock(t *testing.T) {
 	for _, tc := range []struct {
-		name, data, hint string
+		name string // 清单异常场景。
+		data string // 写入 repos.lock 的测试内容，空串表示移除文件。
+		hint string // 标准错误流中必须出现的脱敏提示。
 	}{
 		{"缺失", "", "找不到"},
 		{"损坏", `{"private-detail":`, "JSON"},
@@ -148,10 +150,10 @@ func TestDoctorTextAndNamedTool(t *testing.T) {
 func TestDoctorNamedToolFailures(t *testing.T) {
 	const wrongName = `{"id":"private-other","type":"function","function":{"name":"private-name","arguments":"{}"}}`
 	for _, tc := range []struct {
-		name   string
-		status int
-		body   string
-		hint   string
+		name   string // 按名调用探测的失败场景。
+		status int    // 第二次请求的 HTTP 状态，200 用于测试响应内容，400 模拟服务拒绝。
+		body   string // 模型服务返回的模拟响应体。
+		hint   string // 标准错误流中用于定位失败原因的片段。
 	}{
 		{"只回普通文本", 200, doctorTextReply, "未收到助手的工具调用"},
 		{"调用错误函数", 200, doctorToolReply(wrongName), "未调用指定函数"},
@@ -176,10 +178,10 @@ func TestDoctorNamedToolFailures(t *testing.T) {
 func TestDoctorTextFailures(t *testing.T) {
 	const prefix = `{"model":"chat-v1","choices":[{"index":0,"message":{"role":"assistant","content":"private-reply"},"finish_reason":`
 	for _, tc := range []struct {
-		name   string
-		status int
-		body   string
-		hint   string
+		name   string // 普通文本探测的失败场景。
+		status int    // 第一次请求的 HTTP 状态，200 用于测试响应内容，400 模拟服务拒绝。
+		body   string // 首次探测的模拟响应体，失败后不应发起第二次请求。
+		hint   string // 标准错误流中预期出现的脱敏原因。
 	}{
 		{"长度截断", 200, prefix + `"length"}]}`, "长度限制"},
 		{"内容过滤", 200, prefix + `"content_filter"}]}`, "内容过滤"},
@@ -228,7 +230,9 @@ func TestDoctorTextCanceled(t *testing.T) {
 }
 
 // 不经过 HTTP 适配器，直接验证探测对 core.Model 返回值的要求。
-type fixedReply struct{ msg core.Message }
+type fixedReply struct {
+	msg core.Message // Generate 直接返回的预设消息，用于绕过 HTTP 层测试探测条件。
+}
 
 func (f fixedReply) Generate(context.Context, []core.Message, ...core.Option) (core.Message, error) {
 	return f.msg, nil
@@ -261,8 +265,8 @@ func TestProbeNamedToolReply(t *testing.T) {
 		t.Fatal("应允许说明正文和多次同名调用")
 	}
 	for _, tc := range []struct {
-		name string
-		edit func(*core.Message)
+		name string              // 应拒绝的助手回复类型。
+		edit func(*core.Message) // 修改一份有效回复，单独触发待验证的错误分支。
 	}{
 		{"角色错误", func(m *core.Message) { m.Role = core.RoleUser }},
 		{"无响应信息", func(m *core.Message) { m.ResponseMeta = nil }},

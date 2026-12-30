@@ -47,10 +47,10 @@ func TestBuildRequest(t *testing.T) {
 	// 只点名 list_tree 时，额外声明 read_file 不应改变发给模型的任何字段。
 	wantListTree := wantListTreeRequest("example-model")
 	for _, tc := range []struct {
-		name   string
-		prompt string
-		opts   []core.Option
-		want   map[string]any
+		name   string         // 请求组装场景。
+		prompt string         // 写入本次用户消息的正文。
+		opts   []core.Option  // 本次请求的工具声明及选择策略。
+		want   map[string]any // SDK 编码后应发送的完整 JSON 对象，用于发现遗漏或多发的字段。
 	}{
 		{
 			name:   "普通请求省略工具字段",
@@ -100,11 +100,11 @@ func TestBuildRequestInvalid(t *testing.T) {
 		Params: core.NewParamsOneOfByJSONSchema(&jsonschema.Schema{Type: "string"}),
 	}
 	for _, tc := range []struct {
-		name     string
-		modelID  string
-		messages []core.Message
-		opts     []core.Option
-		wantErr  error
+		name     string         // 请求校验失败的场景。
+		modelID  string         // 待校验的模型名，空白值应在组装前被拒绝。
+		messages []core.Message // 待转换的消息历史，空历史应被拒绝。
+		opts     []core.Option  // 构造无效工具选择或参数定义的请求选项。
+		wantErr  error          // 错误链中应能用 errors.Is 匹配的校验错误。
 	}{
 		{"空白模型 ID", " \t", messages, nil, errEmptyModelID},
 		{"强制调用未声明的工具", "model", messages, []core.Option{

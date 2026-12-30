@@ -72,7 +72,7 @@ return json.Valid(args) && bytes.TrimSpace(args)[0] == '{'
 
 这就是 Go 服务中常见的两层返回。内部函数负责一个列表，外部函数负责整条消息。若只检查“有没有报错”，就可能漏掉一个同时返回首项和错误的实现。因此要同时观察**有没有交出部分数据**。连“我先查看目录。”也丢弃，因为那句话只是调用前的说明。
 
-[列表用例](../../../../internal/model/response_test.go#L249)直接观察内层返回值。[另一条整消息用例](../../../../internal/model/response_test.go#L194)使用不同输入，首项为 `a / status`，第二项为 `b / list_tree`，只断言外层的消息零值、错误类别与下标。两者各自检查一个返回边界。本章的双目录示例另外经过了本地命令入口。
+[列表用例](../../../../internal/model/response_test.go#L259)直接观察内层返回值。[另一条整消息用例](../../../../internal/model/response_test.go#L204)使用不同输入，首项为 `a / status`，第二项为 `b / list_tree`，只断言外层的消息零值、错误类别与下标。两者各自检查一个返回边界。本章的双目录示例另外经过了本地命令入口。
 
 <a name="rejection"></a>
 

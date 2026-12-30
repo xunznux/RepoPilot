@@ -39,7 +39,7 @@ RepoPilot 选第一层。每次都要新建列表、过滤和排序，换来了�
 
 两张表都空时，完整读完根目录需要两次 GET。再次查询时，两张表都命中就无需联网。
 
-如果两个提交指向同一棵根树呢？正式清单的 [LoadLock](../../../../internal/source/github/lock.go#L70-L74) 会拒绝重复的仓库名。[版本测试](../../../../internal/source/github/tree_cache_test.go#L178-L183)手动给读取器装入同仓三个提交，单独检验缓存键。[切到首次查询的 `sameTree` 提交](../../../../internal/source/github/tree_cache_test.go#L205-L214)时，已缓存同仓的根树，累计 GET 从 4 增至 5，只需查新提交。再换仓库，即使两个 SHA 都一样，也得分别读取，累计增至 7。测试检查 `ReadDir` 的条目数、截断标记和请求数，未经过工具层。
+如果两个提交指向同一棵根树呢？正式清单的 [LoadLock](../../../../internal/source/github/lock.go#L70-L74) 会拒绝重复的仓库名。[版本测试](../../../../internal/source/github/tree_cache_test.go#L183-L188)手动给读取器装入同仓三个提交，单独检验缓存键。[切到首次查询的 `sameTree` 提交](../../../../internal/source/github/tree_cache_test.go#L210-L219)时，已缓存同仓的根树，累计 GET 从 4 增至 5，只需查新提交。再换仓库，即使两个 SHA 都一样，也得分别读取，累计增至 7。测试检查 `ReadDir` 的条目数、截断标记和请求数，未经过工具层。
 
 <a name="waiters"></a>
 
@@ -87,7 +87,7 @@ A 和 B 共用空缓存，提交读取成功，B 已在等 A 的根树。若根�
 <details>
 <summary>展开核对两张表各留下了什么</summary>
 
-新增一次。提交对应的根树 SHA 已保留，C 只需重新读取树。A、B 收到同一批截断数据，各自过滤。即使 B 一个可见项都没找到，也只能报告 `UNAVAILABLE` 并保留截断标记。把 B 的结果当成空目录，会把上游漏掉的内容误判为不存在。见[恢复测试](../../../../internal/source/github/tree_cache_test.go#L93)和[空结果判断](../../../../internal/tools/list_tree.go#L196)。
+新增一次。提交对应的根树 SHA 已保留，C 只需重新读取树。A、B 收到同一批截断数据，各自过滤。即使 B 一个可见项都没找到，也只能报告 `UNAVAILABLE` 并保留截断标记。把 B 的结果当成空目录，会把上游漏掉的内容误判为不存在。见[恢复测试](../../../../internal/source/github/tree_cache_test.go#L98)和[空结果判断](../../../../internal/tools/list_tree.go#L196)。
 
 </details>
 

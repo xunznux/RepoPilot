@@ -29,7 +29,7 @@ core.NewParamsOneOfByParams(map[string]*core.ParameterInfo{
 
 这里的 map 用字段名作键，值只需说明这个字段有哪些限制。转换时，程序把 `Type` 和 `MinLength` 写到 `path` 自己的规则里，却把 `Required` 交给外层对象。原因在于缺字段时根本没有值可查。校验者需要先从外层知道哪些字段必须出现。
 
-下面是[本地 HTTP 模拟服务检查的请求](../../../../cmd/repopilot/doctor_test.go#L80)中的 `parameters` 对象。这种用 JSON 描述数据结构和约束的写法叫 JSON Schema。
+下面是[本地 HTTP 模拟服务检查的请求](../../../../cmd/repopilot/doctor_test.go#L82)中的 `parameters` 对象。这种用 JSON 描述数据结构和约束的写法叫 JSON Schema。
 
 ```json
 {
@@ -72,7 +72,7 @@ core.NewParamsOneOfByParams(map[string]*core.ParameterInfo{
 
 Eino 的 [ParamsOneOf](https://github.com/cloudwego/eino/blob/2a53e467b071335fc9010f829f7a9aae76743668/schema/tool.go#L250-L334) 让工具作者二选一。常见字段按名称整理，递归生成 Schema。复杂场景可直接提供完整 Schema，后续代码统一取定义。RepoPilot 沿用这一分工，在核心层引入独立的 `github.com/eino-contrib/jsonschema` 基础库，无需加载 Eino 运行时。
 
-[ToJSONSchema](../../../../internal/core/tool.go#L72) 把两种入口接到同一个出口。用同一条目录规则对照，两种写法的区别在于谁填哪些字段。
+[ToJSONSchema](../../../../internal/core/tool.go#L73) 把两种入口接到同一个出口。用同一条目录规则对照，两种写法的区别在于谁填哪些字段。
 
 | 写法 | 工具作者提供什么 | 程序处理什么 |
 | --- | --- | --- |
@@ -85,7 +85,7 @@ Eino 的 [ParamsOneOf](https://github.com/cloudwego/eino/blob/2a53e467b071335fc9
 
 如果直接用 `map[string]any` 声明参数，把 `minLength` 拼错或把长度写成字符串 `"1"` 仍能编译。换成 [ParameterInfo](../../../../internal/core/tool.go#L34) 后，Go 编译器能发现这两种错误，却允许给整数字段设置 `MinLength: 1`。如果程序一看到整数就直接生成整数定义，原来写下的限制会悄悄消失。
 
-[简写转换](../../../../internal/core/tool.go#L95)在按类型处理前先检查约束是否匹配。只有对象能带子字段，数组必须给出元素定义，枚举和长度限制只适用于字符串。遇到错配就返回参数定义错误，这次请求不会发出。
+[简写转换](../../../../internal/core/tool.go#L96)在按类型处理前先检查约束是否匹配。只有对象能带子字段，数组必须给出元素定义，枚举和长度限制只适用于字符串。遇到错配就返回参数定义错误，这次请求不会发出。
 
 嵌套输入还会遇到两类指针。比如[两个字段共用同一份枚举](../../../../internal/core/tool_test.go#L41)，转换完第一个就可以复用这份定义。如果数组的元素[又指向数组自己](../../../../internal/core/tool_test.go#L93)，继续展开会没完没了。程序只记录当前递归路径上的指针，离开时就移除，既放行同级复用，又拦住循环。字段按名称排序，也让多次生成的必填列表顺序保持一致。
 

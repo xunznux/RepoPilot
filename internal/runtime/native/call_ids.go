@@ -42,7 +42,7 @@ func validateToolCallIDs(calls []core.ToolCall) error {
 // taskCallIDs 保存一次任务已接纳的工具调用编号，零值可用。
 // 每次任务在循环外声明一份，仅由驱动循环的 goroutine 读写，使用后不要复制。
 type taskCallIDs struct {
-	seenIDs map[string]struct{}
+	seenIDs map[string]struct{} // 本任务历轮已接纳的原始调用 ID，工具执行失败后仍保留。
 }
 
 // acceptBatch
