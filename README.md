@@ -4,9 +4,9 @@
 
 **D01 已完成。** `doctor` 已通过本地仓库清单检查，真实模型也通过了普通文本和按名调用 `list_tree` 两项探测。第二份配置只用本地 HTTP 模拟验证。`doctor` 仅检查调用请求，不执行工具。详见[验收记录](docs/PROGRESS.md#d01-live-probes)。
 
-**D02 进行中。** `list_tree` 已通过 Eino 锁定提交的 [GitHub 根目录真实验收](docs/PROGRESS.md#d02-live)和[脱敏回放](docs/PROGRESS.md#d02-replay)。子目录查询和[目录树缓存](docs/PROGRESS.md#d02-cache-tests)已用本地 HTTP 服务验证。工具仍通过 Go 测试直接调用，CLI 只提供 `doctor` 探测。
+**D02 已完成。** `list_tree` 已通过 Eino 锁定提交的 [GitHub 根目录真实验收](docs/PROGRESS.md#d02-live)和[脱敏回放](docs/PROGRESS.md#d02-replay)。子目录查询和[目录树缓存](docs/PROGRESS.md#d02-cache-tests)已用本地 HTTP 服务验证。工具仍通过 Go 测试直接调用，CLI 只提供 `doctor` 探测。
 
-[工程学习笔记](docs/architecture/README.md) · [D01 从查询根目录读懂工具调用](docs/architecture/v0.1/D01/README.md) · [本章复盘与闭卷练习](docs/architecture/v0.1/D01/review.md)
+[工程学习笔记](docs/architecture/README.md) · [D01 从查询根目录读懂工具调用](docs/architecture/v0.1/D01/README.md) · [D01 复盘与闭卷练习](docs/architecture/v0.1/D01/review.md) · [D02 详细工具调用图](docs/architecture/v0.1/D02/README.md#sequence) · [D02 独立报告](docs/architecture/v0.1/D02/review.md)
 
 ## 在仓库根目录复现
 

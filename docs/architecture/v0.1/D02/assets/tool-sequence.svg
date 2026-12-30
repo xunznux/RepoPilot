@@ -1,0 +1,129 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="2248" viewBox="0 0 1280 2248" role="img" aria-labelledby="title desc">
+<title id="title">一次 list_tree 请求怎样拿到回复？</title>
+<desc id="desc">从空缓存查询 Eino 根目录。先查表，执行前检查参数和权限。读取器复查清单，经两张缓存先后请求提交和根树，核对响应后返回一层。工具过滤成六项，含 compose/。</desc>
+<defs>
+<style>text{font-family:"PingFang SC","Noto Sans CJK SC",sans-serif}</style>
+<marker id="tip" orient="auto" markerUnits="userSpaceOnUse" markerWidth="17" markerHeight="18" refX="15" refY="9"><path d="M0 1 16 9 0 17Z" fill="#245ca7"/></marker>
+<marker id="bad" orient="auto" markerUnits="userSpaceOnUse" markerWidth="17" markerHeight="18" refX="15" refY="9"><path d="M0 1 16 9 0 17Z" fill="#98410f"/></marker>
+<marker id="ok" orient="auto" markerUnits="userSpaceOnUse" markerWidth="17" markerHeight="18" refX="15" refY="9"><path d="M0 1 16 9 0 17Z" fill="#006a52"/></marker>
+</defs>
+<rect x="0" y="0" width="1280" height="2248" rx="0" fill="#fdfbf6" stroke="none" stroke-width="2"/>
+<text x="44" y="65" font-size="39" font-weight="700" fill="#173653" text-anchor="start">一次 list_tree 请求怎样拿到回复？</text>
+<text x="1236" y="62" font-size="24" font-weight="500" fill="#4c657d" text-anchor="end">D02  /  根目录 · 真实验收</text>
+<path d="M44 94 L1236 94" fill="none" stroke="#b7cdea" stroke-width="2"/>
+<path d="M47 134 L122 134" fill="none" stroke="#245ca7" stroke-width="3.4" marker-end="url(#tip)"/>
+<text x="138" y="143" font-size="25" font-weight="400" fill="#173653" text-anchor="start">调用 / 请求</text>
+<path d="M392 134 L317 134" fill="none" stroke="#245ca7" stroke-width="3.4" stroke-dasharray="10 7" marker-end="url(#tip)"/>
+<text x="412" y="143" font-size="25" font-weight="400" fill="#173653" text-anchor="start">返回</text>
+<text x="585" y="143" font-size="25" font-weight="400" fill="#4c657d" text-anchor="start">沿时间向下读  ·  SHA 只显示前 8 位</text>
+<rect x="39" y="174" width="214" height="90" rx="14" fill="#173653" stroke="none" stroke-width="2"/>
+<text x="146" y="211" font-size="25" font-weight="600" fill="#fff" text-anchor="middle">验收调用方</text>
+<text x="146" y="243" font-size="22" font-weight="550" fill="#fff" text-anchor="middle">checkEinoRoot</text>
+<path d="M146 264 L146 2090" fill="none" stroke="#b7cdea" stroke-width="2.7" stroke-dasharray="10 7"/>
+<rect x="307" y="174" width="296" height="90" rx="14" fill="#245ca7" stroke="none" stroke-width="2"/>
+<text x="455" y="211" font-size="25" font-weight="600" fill="#fff" text-anchor="middle">工具层</text>
+<text x="455" y="243" font-size="22" font-weight="550" fill="#fff" text-anchor="middle">Registry / ListTree</text>
+<path d="M455 264 L455 2090" fill="none" stroke="#b7cdea" stroke-width="2.7" stroke-dasharray="10 7"/>
+<rect x="634" y="174" width="300" height="90" rx="14" fill="#245ca7" stroke="none" stroke-width="2"/>
+<text x="784" y="211" font-size="25" font-weight="600" fill="#fff" text-anchor="middle">GitHub 适配层</text>
+<text x="784" y="243" font-size="22" font-weight="550" fill="#fff" text-anchor="middle">TreeReader 与缓存</text>
+<path d="M784 264 L784 2090" fill="none" stroke="#b7cdea" stroke-width="2.7" stroke-dasharray="10 7"/>
+<rect x="1012" y="174" width="228" height="90" rx="14" fill="#245ca7" stroke="none" stroke-width="2"/>
+<text x="1126" y="211" font-size="25" font-weight="600" fill="#fff" text-anchor="middle">外部服务</text>
+<text x="1126" y="243" font-size="22" font-weight="550" fill="#fff" text-anchor="middle">api.github.com</text>
+<path d="M1126 264 L1126 2090" fill="none" stroke="#b7cdea" stroke-width="2.7" stroke-dasharray="10 7"/>
+<rect x="42" y="289" width="1196" height="56" rx="10" fill="#173653" stroke="none" stroke-width="2"/>
+<text x="65" y="327" font-size="26" font-weight="600" fill="#fff" text-anchor="start">01    装配与查找   ·   已从 repos.lock 选出 cloudwego/eino，注入 reader.ReadDir</text>
+<rect x="152" y="364" width="297" height="38" rx="0" fill="#fdfbf6" stroke="none" stroke-width="2"/>
+<text x="300.5" y="393" font-size="24" font-weight="600" fill="#245ca7" text-anchor="middle">先 Register 再 Lookup</text>
+<path d="M146 406 L455 406" fill="none" stroke="#245ca7" stroke-width="3.4" marker-end="url(#tip)"/>
+<rect x="152" y="426" width="297" height="38" rx="0" fill="#fdfbf6" stroke="none" stroke-width="2"/>
+<text x="300.5" y="455" font-size="23" font-weight="600" fill="#245ca7" text-anchor="middle">core.Tool（*ListTree）</text>
+<path d="M455 468 L146 468" fill="none" stroke="#245ca7" stroke-width="3.4" stroke-dasharray="10 7" marker-end="url(#tip)"/>
+<rect x="537" y="367" width="696" height="92" rx="10" fill="#e8eff8" stroke="none" stroke-width="2"/>
+<text x="555" y="403" font-size="25" font-weight="600" fill="#173653" text-anchor="start">先登记 Spec().Name，再按 list_tree 查表</text>
+<text x="555" y="438" font-size="24" font-weight="400" fill="#173653" text-anchor="start">重名拒绝覆盖。查无此名时，调用方停止。</text>
+<rect x="152" y="492" width="297" height="38" rx="0" fill="#fdfbf6" stroke="none" stroke-width="2"/>
+<text x="300.5" y="521" font-size="23" font-weight="600" fill="#245ca7" text-anchor="middle">Execute(ctx, scope, raw)</text>
+<path d="M146 534 L455 534" fill="none" stroke="#245ca7" stroke-width="3.4" marker-end="url(#tip)"/>
+<rect x="537" y="478" width="696" height="92" rx="10" fill="#e8eff8" stroke="none" stroke-width="2"/>
+<text x="555" y="514" font-size="25" font-weight="600" fill="#173653" text-anchor="start">raw = {"path":"."}    ·    单仓 Scope</text>
+<text x="555" y="549" font-size="24" font-weight="400" fill="#173653" text-anchor="start">提交 2a53e467 与 6 条 Allow 均由调用方绑定。</text>
+<rect x="42" y="597" width="1196" height="56" rx="10" fill="#173653" stroke="none" stroke-width="2"/>
+<text x="65" y="635" font-size="26" font-weight="600" fill="#fff" text-anchor="start">02    执行前   ·   ListTree.Execute 依次完成下列检查，任一拒绝均不发 GET</text>
+<rect x="43" y="680" width="356" height="92" rx="10" fill="#e8eff8" stroke="none" stroke-width="2"/>
+<text x="61" y="716" font-size="25" font-weight="600" fill="#173653" text-anchor="start">①  parseListTreeArgs</text>
+<text x="61" y="751" font-size="24" font-weight="400" fill="#173653" text-anchor="start">严格解码，得到 Path = "."</text>
+<rect x="417" y="680" width="374" height="92" rx="10" fill="#e8eff8" stroke="none" stroke-width="2"/>
+<text x="435" y="716" font-size="25" font-weight="600" fill="#173653" text-anchor="start">②  单仓 + allowsRepo</text>
+<text x="435" y="751" font-size="24" font-weight="400" fill="#173653" text-anchor="start">版本一致，每条规则受限</text>
+<rect x="809" y="680" width="426" height="92" rx="10" fill="#e8eff8" stroke="none" stroke-width="2"/>
+<text x="827" y="716" font-size="25" font-weight="600" fill="#173653" text-anchor="start">③  checkListTreePermission</text>
+<text x="827" y="751" font-size="24" font-weight="400" fill="#173653" text-anchor="start">根目录为 accessPartial</text>
+<rect x="43" y="788" width="1192" height="61" rx="10" fill="#fce9d2" stroke="none" stroke-width="2"/>
+<text x="640" y="828" font-size="25" font-weight="600" fill="#98410f" text-anchor="middle">多传 limit  →  BAD_ARGS      ·      授权越界或路径 ../private  →  FORBIDDEN</text>
+<rect x="461" y="873" width="317" height="38" rx="0" fill="#fdfbf6" stroke="none" stroke-width="2"/>
+<text x="619.5" y="902" font-size="25" font-weight="600" fill="#245ca7" text-anchor="middle">readDir → ReadDir</text>
+<path d="M455 915 L784 915" fill="none" stroke="#245ca7" stroke-width="3.4" marker-end="url(#tip)"/>
+<rect x="42" y="871" width="373" height="92" rx="10" fill="#e8eff8" stroke="none" stroke-width="2"/>
+<text x="60" y="907" font-size="25" font-weight="600" fill="#173653" text-anchor="start">继续时传入</text>
+<text x="60" y="942" font-size="24" font-weight="400" fill="#173653" text-anchor="start">仓库、提交、路径 "."</text>
+<rect x="821" y="871" width="414" height="92" rx="10" fill="#e8eff8" stroke="none" stroke-width="2"/>
+<text x="839" y="907" font-size="25" font-weight="600" fill="#173653" text-anchor="start">allowsTreeDir 复查清单</text>
+<text x="839" y="942" font-size="24" font-weight="400" fill="#173653" text-anchor="start">整次读取共用 15 秒上限</text>
+<rect x="42" y="990" width="1196" height="56" rx="10" fill="#173653" stroke="none" stroke-width="2"/>
+<text x="65" y="1028" font-size="26" font-weight="600" fill="#fff" text-anchor="start">03    查提交   ·   cachedRoot 查 roots[仓库, 提交 SHA]，命中则直接使用根树 SHA</text>
+<rect x="43" y="1077" width="675" height="92" rx="10" fill="#e8eff8" stroke="none" stroke-width="2"/>
+<text x="61" y="1113" font-size="25" font-weight="600" fill="#173653" text-anchor="start">未命中   ·   get 在锁内登记条目，解锁后 fill</text>
+<text x="61" y="1148" font-size="24" font-weight="400" fill="#173653" text-anchor="start">加载函数调用 rootTreeSHA，再由 getJSON 发请求。</text>
+<rect x="790" y="1078" width="330" height="38" rx="0" fill="#fdfbf6" stroke="none" stroke-width="2"/>
+<text x="955" y="1107" font-size="24" font-weight="600" fill="#245ca7" text-anchor="middle">GET  /commits/2a53e467</text>
+<path d="M784 1120 L1126 1120" fill="none" stroke="#245ca7" stroke-width="3.4" marker-end="url(#tip)"/>
+<rect x="790" y="1148" width="330" height="38" rx="0" fill="#fdfbf6" stroke="none" stroke-width="2"/>
+<text x="955" y="1177" font-size="24" font-weight="600" fill="#245ca7" text-anchor="middle">200  ·  commit.tree.sha</text>
+<path d="M1126 1190 L784 1190" fill="none" stroke="#245ca7" stroke-width="3.4" stroke-dasharray="10 7" marker-end="url(#tip)"/>
+<rect x="43" y="1195" width="675" height="92" rx="10" fill="#e8eff8" stroke="none" stroke-width="2"/>
+<text x="61" y="1231" font-size="25" font-weight="600" fill="#173653" text-anchor="start">核对响应中的提交号和根树 SHA 格式</text>
+<text x="61" y="1266" font-size="24" font-weight="400" fill="#173653" text-anchor="start">成功才发布 0c804213。无论成败都关闭 ready。</text>
+<rect x="818" y="1215" width="418" height="70" rx="12" fill="#fce9d2" stroke="none" stroke-width="2"/>
+<text x="1027" y="1260" font-size="24" font-weight="600" fill="#98410f" text-anchor="middle">响应不符  →  停止查树</text>
+<rect x="42" y="1315" width="1196" height="56" rx="10" fill="#173653" stroke="none" stroke-width="2"/>
+<text x="65" y="1353" font-size="26" font-weight="600" fill="#fff" text-anchor="start">04    查根树   ·   cachedTree 查 trees[仓库, 树 SHA]，完整命中时跳过这次 GET</text>
+<rect x="43" y="1400" width="675" height="92" rx="10" fill="#e8eff8" stroke="none" stroke-width="2"/>
+<text x="61" y="1436" font-size="25" font-weight="600" fill="#173653" text-anchor="start">未命中   ·   同样先登记，再由 readTree 加载</text>
+<text x="61" y="1471" font-size="24" font-weight="400" fill="#173653" text-anchor="start">getJSON 省略 recursive，单次响应上限 8 MiB。</text>
+<rect x="790" y="1402" width="330" height="38" rx="0" fill="#fdfbf6" stroke="none" stroke-width="2"/>
+<text x="955" y="1431" font-size="24" font-weight="600" fill="#245ca7" text-anchor="middle">GET  /git/trees/0c804213</text>
+<path d="M784 1444 L1126 1444" fill="none" stroke="#245ca7" stroke-width="3.4" marker-end="url(#tip)"/>
+<rect x="790" y="1473" width="330" height="38" rx="0" fill="#fdfbf6" stroke="none" stroke-width="2"/>
+<text x="955" y="1502" font-size="24" font-weight="600" fill="#245ca7" text-anchor="middle">200  ·  tree 有 25 项</text>
+<path d="M1126 1515 L784 1515" fill="none" stroke="#245ca7" stroke-width="3.4" stroke-dasharray="10 7" marker-end="url(#tip)"/>
+<rect x="43" y="1520" width="675" height="92" rx="10" fill="#e8eff8" stroke="none" stroke-width="2"/>
+<text x="61" y="1556" font-size="25" font-weight="600" fill="#173653" text-anchor="start">核对树号、tree、truncated 与整层条目</text>
+<text x="61" y="1591" font-size="24" font-weight="400" fill="#173653" text-anchor="start">fileMode 转换类型，拒绝跨层名称和冲突的同名项。</text>
+<rect x="819" y="1534" width="416" height="92" rx="10" fill="#dff3ea" stroke="none" stroke-width="2"/>
+<text x="837" y="1570" font-size="25" font-weight="600" fill="#006a52" text-anchor="start">完整 gitTree 留在 trees</text>
+<text x="837" y="1605" font-size="24" font-weight="400" fill="#006a52" text-anchor="start">写入后关闭该条目的 ready</text>
+<rect x="42" y="1653" width="1196" height="56" rx="10" fill="#173653" stroke="none" stroke-width="2"/>
+<text x="65" y="1691" font-size="26" font-weight="600" fill="#fff" text-anchor="start">05    返回   ·   ReadDir 已到目标层。tree.listing() 新建列表，去掉子项的对象标识</text>
+<rect x="461" y="1728" width="317" height="38" rx="0" fill="#fdfbf6" stroke="none" stroke-width="2"/>
+<text x="619.5" y="1757" font-size="25" font-weight="600" fill="#245ca7" text-anchor="middle">core.TreeListing</text>
+<path d="M784 1770 L455 1770" fill="none" stroke="#245ca7" stroke-width="3.4" stroke-dasharray="10 7" marker-end="url(#tip)"/>
+<rect x="818" y="1733" width="416" height="92" rx="10" fill="#e8eff8" stroke="none" stroke-width="2"/>
+<text x="836" y="1769" font-size="25" font-weight="600" fill="#173653" text-anchor="start">25 个名称与文件类型</text>
+<text x="836" y="1804" font-size="24" font-weight="400" fill="#173653" text-anchor="start">Truncated = false</text>
+<rect x="43" y="1825" width="699" height="92" rx="10" fill="#e8eff8" stroke="none" stroke-width="2"/>
+<text x="61" y="1861" font-size="25" font-weight="600" fill="#173653" text-anchor="start">treeResult 用 allowsChild 逐项核对名称和类型</text>
+<text x="61" y="1896" font-size="24" font-weight="400" fill="#173653" text-anchor="start">目录补 /，排序去重，取前 100 项并保留截断状态。</text>
+<rect x="818" y="1841" width="416" height="77" rx="10" fill="#dff3ea" stroke="none" stroke-width="2"/>
+<text x="1026" y="1890" font-size="27" font-weight="650" fill="#006a52" text-anchor="middle">25 项中保留 6 项</text>
+<rect x="152" y="1941" width="297" height="38" rx="0" fill="#fdfbf6" stroke="none" stroke-width="2"/>
+<text x="300.5" y="1970" font-size="25" font-weight="600" fill="#245ca7" text-anchor="middle">ToolResult, nil</text>
+<path d="M455 1983 L146 1983" fill="none" stroke="#245ca7" stroke-width="3.4" stroke-dasharray="10 7" marker-end="url(#tip)"/>
+<rect x="531" y="1945" width="703" height="92" rx="10" fill="#dff3ea" stroke="none" stroke-width="2"/>
+<text x="549" y="1981" font-size="25" font-weight="600" fill="#006a52" text-anchor="start">Code = OK    ·    Evidence[0].Path = "."</text>
+<text x="549" y="2016" font-size="24" font-weight="400" fill="#006a52" text-anchor="start">Evidence[0].SHA = 2a53e467，仍指向提交。</text>
+<rect x="43" y="2072" width="1192" height="80" rx="14" fill="#173653" stroke="none" stroke-width="2"/>
+<text x="640" y="2123" font-size="29" font-weight="600" fill="#fff" text-anchor="middle">README.md      adk/      components/      compose/      flow/      schema/</text>
+<text x="640" y="2207" font-size="25" font-weight="550" fill="#4c657d" text-anchor="middle">两条 GET 路径均省略公共前缀 /repos/cloudwego/eino。测试核对结果后结束。</text>
+</svg>

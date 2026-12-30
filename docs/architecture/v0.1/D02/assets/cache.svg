@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="1132" viewBox="0 0 1280 1132" role="img" aria-labelledby="title desc">
+<title id="title">B 看到占位条目时，数据准备好了吗？</title>
+<desc id="desc">A 在表锁内占位，锁外请求。B 解锁后等待。A 先写结果，再加锁清理并关闭 ready。B 重新检查上下文和 abandoned，再选择读取或重新竞争。</desc>
+<defs>
+<style>text{font-family:"PingFang SC","Noto Sans CJK SC",sans-serif}</style>
+<marker id="tip" orient="auto" markerUnits="userSpaceOnUse" markerWidth="17" markerHeight="18" refX="15" refY="9"><path d="M0 1 16 9 0 17Z" fill="#245ca7"/></marker>
+<marker id="bad" orient="auto" markerUnits="userSpaceOnUse" markerWidth="17" markerHeight="18" refX="15" refY="9"><path d="M0 1 16 9 0 17Z" fill="#98410f"/></marker>
+<marker id="ok" orient="auto" markerUnits="userSpaceOnUse" markerWidth="17" markerHeight="18" refX="15" refY="9"><path d="M0 1 16 9 0 17Z" fill="#006a52"/></marker>
+</defs>
+<rect x="0" y="0" width="1280" height="1132" rx="0" fill="#fdfbf6" stroke="none" stroke-width="2"/>
+<text x="44" y="65" font-size="39" font-weight="700" fill="#173653" text-anchor="start">B 看到占位条目时，数据准备好了吗？</text>
+<text x="1236" y="62" font-size="24" font-weight="500" fill="#4c657d" text-anchor="end">D02  /  05  ·  同键并发</text>
+<path d="M44 94 L1236 94" fill="none" stroke="#b7cdea" stroke-width="2"/>
+<text x="640" y="145" font-size="25" font-weight="550" fill="#4c657d" text-anchor="middle">以 trees 中的一棵树为例。roots 也使用 objectCache.get，两张表各有自己的锁。</text>
+<rect x="44" y="180" width="382" height="66" rx="14" fill="#173653" stroke="none" stroke-width="2"/>
+<text x="235" y="223" font-size="26" font-weight="600" fill="#fff" text-anchor="middle">调用 A  ·  先占位</text>
+<path d="M235 246 L235 845" fill="none" stroke="#b7cdea" stroke-width="3" stroke-dasharray="10 7"/>
+<rect x="449" y="180" width="382" height="66" rx="14" fill="#173653" stroke="none" stroke-width="2"/>
+<text x="640" y="223" font-size="26" font-weight="600" fill="#fff" text-anchor="middle">同一个 objectEntry</text>
+<path d="M640 246 L640 845" fill="none" stroke="#b7cdea" stroke-width="3" stroke-dasharray="10 7"/>
+<rect x="854" y="180" width="382" height="66" rx="14" fill="#173653" stroke="none" stroke-width="2"/>
+<text x="1045" y="223" font-size="26" font-weight="600" fill="#fff" text-anchor="middle">调用 B  ·  后到达</text>
+<path d="M1045 246 L1045 845" fill="none" stroke="#b7cdea" stroke-width="3" stroke-dasharray="10 7"/>
+<rect x="44" y="277" width="382" height="99" rx="14" fill="#e8eff8" stroke="none" stroke-width="2"/>
+<text x="235" y="318" font-size="25" font-weight="650" fill="#173653" text-anchor="middle">加锁查表，发现缺项</text>
+<text x="235" y="356" font-size="24" font-weight="400" fill="#173653" text-anchor="middle">登记新条目，然后解锁</text>
+<text x="438" y="412" font-size="23" font-weight="600" fill="#245ca7" text-anchor="middle">创建</text>
+<path d="M235 430 L640 430" fill="none" stroke="#245ca7" stroke-width="3.4" marker-end="url(#tip)"/>
+<rect x="449" y="277" width="382" height="99" rx="14" fill="#e8eff8" stroke="none" stroke-width="2"/>
+<text x="640" y="318" font-size="25" font-weight="650" fill="#173653" text-anchor="middle">ready 尚未关闭</text>
+<text x="640" y="356" font-size="24" font-weight="400" fill="#173653" text-anchor="middle">abandoned = true</text>
+<rect x="854" y="277" width="382" height="99" rx="14" fill="#e8eff8" stroke="none" stroke-width="2"/>
+<text x="1045" y="318" font-size="25" font-weight="650" fill="#173653" text-anchor="middle">加锁查到同一指针</text>
+<text x="1045" y="356" font-size="24" font-weight="400" fill="#173653" text-anchor="middle">解锁，准备等待</text>
+<text x="841" y="412" font-size="23" font-weight="600" fill="#245ca7" text-anchor="middle">取得指针</text>
+<path d="M640 430 L1045 430" fill="none" stroke="#245ca7" stroke-width="3.4" marker-end="url(#tip)"/>
+<rect x="44" y="464" width="382" height="99" rx="14" fill="#e8eff8" stroke="none" stroke-width="2"/>
+<text x="235" y="505" font-size="25" font-weight="650" fill="#173653" text-anchor="middle">fill 在锁外加载</text>
+<text x="235" y="543" font-size="24" font-weight="400" fill="#173653" text-anchor="middle">请求 GitHub 并校验树</text>
+<rect x="449" y="464" width="382" height="99" rx="14" fill="#fce9d2" stroke="none" stroke-width="2"/>
+<text x="640" y="505" font-size="25" font-weight="650" fill="#98410f" text-anchor="middle">结果还不能读取</text>
+<text x="640" y="543" font-size="24" font-weight="400" fill="#98410f" text-anchor="middle">等待者只能观察通道</text>
+<rect x="854" y="464" width="382" height="99" rx="14" fill="#e8eff8" stroke="none" stroke-width="2"/>
+<text x="1045" y="505" font-size="25" font-weight="650" fill="#173653" text-anchor="middle">锁外 select</text>
+<text x="1045" y="543" font-size="24" font-weight="400" fill="#173653" text-anchor="middle">等 ready 或自己取消</text>
+<text x="438" y="603" font-size="23" font-weight="600" fill="#245ca7" text-anchor="middle">正常完成时写结果</text>
+<path d="M235 619 L640 619" fill="none" stroke="#245ca7" stroke-width="3.4" marker-end="url(#tip)"/>
+<rect x="44" y="654" width="382" height="99" rx="14" fill="#e8eff8" stroke="none" stroke-width="2"/>
+<text x="235" y="695" font-size="25" font-weight="650" fill="#173653" text-anchor="middle">defer 中再次加锁</text>
+<text x="235" y="733" font-size="24" font-weight="400" fill="#173653" text-anchor="middle">决定是否移除条目</text>
+<rect x="449" y="654" width="382" height="99" rx="14" fill="#dff3ea" stroke="none" stroke-width="2"/>
+<text x="640" y="695" font-size="25" font-weight="650" fill="#006a52" text-anchor="middle">close(entry.ready)</text>
+<text x="640" y="733" font-size="24" font-weight="400" fill="#006a52" text-anchor="middle">唤醒所有等待者</text>
+<rect x="854" y="654" width="382" height="99" rx="14" fill="#e8eff8" stroke="none" stroke-width="2"/>
+<text x="1045" y="695" font-size="25" font-weight="650" fill="#173653" text-anchor="middle">若收到关闭信号</text>
+<text x="1045" y="733" font-size="24" font-weight="400" fill="#173653" text-anchor="middle">先复查自己的 ctx</text>
+<text x="832" y="797" font-size="24" font-weight="600" fill="#006a52" text-anchor="middle">广播完成</text>
+<path d="M640 815 L1045 815" fill="none" stroke="#006a52" stroke-width="3.4" stroke-dasharray="10 7" marker-end="url(#ok)"/>
+<text x="340" y="810" font-size="23" font-weight="400" fill="#4c657d" text-anchor="middle">A 解锁。成功时返回，发生 panic 时继续传播。</text>
+<rect x="44" y="855" width="1192" height="56" rx="14" fill="#173653" stroke="none" stroke-width="2"/>
+<text x="640" y="893" font-size="26" font-weight="600" fill="#fff" text-anchor="middle">B 的上下文仍有效，再看本次加载是否被放弃</text>
+<rect x="44" y="936" width="581" height="118" rx="14" fill="#dff3ea" stroke="none" stroke-width="2"/>
+<text x="334" y="978" font-size="27" font-weight="650" fill="#006a52" text-anchor="middle">abandoned = false</text>
+<text x="334" y="1021" font-size="25" font-weight="400" fill="#006a52" text-anchor="middle">读取本次共享的结果或上游错误</text>
+<rect x="649" y="936" width="587" height="118" rx="14" fill="#fce9d2" stroke="none" stroke-width="2"/>
+<text x="943" y="978" font-size="26" font-weight="650" fill="#98410f" text-anchor="middle">A 在加载中取消或 panic，仍为 true</text>
+<text x="943" y="1021" font-size="25" font-weight="400" fill="#98410f" text-anchor="middle">旧项已移除，B 回到 get 重新竞争</text>
+<text x="640" y="1100" font-size="25" font-weight="500" fill="#4c657d" text-anchor="middle">若 B 自己取消，B 可以单独退出。关闭通道只表示本次加载已经结束。</text>
+</svg>

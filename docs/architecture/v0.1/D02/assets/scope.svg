@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="929" viewBox="0 0 1280 929" role="img" aria-labelledby="title desc">
+<title id="title">显示 flow/，会放宽原来的授权吗？</title>
+<desc id="desc">任务只获准读取 flow/agent/react/。每次传入完整目录和原授权，只展示通向目标的本层名称。重名普通文件与旁支被拒绝。</desc>
+<defs>
+<style>text{font-family:"PingFang SC","Noto Sans CJK SC",sans-serif}</style>
+<marker id="tip" orient="auto" markerUnits="userSpaceOnUse" markerWidth="17" markerHeight="18" refX="15" refY="9"><path d="M0 1 16 9 0 17Z" fill="#245ca7"/></marker>
+<marker id="bad" orient="auto" markerUnits="userSpaceOnUse" markerWidth="17" markerHeight="18" refX="15" refY="9"><path d="M0 1 16 9 0 17Z" fill="#98410f"/></marker>
+<marker id="ok" orient="auto" markerUnits="userSpaceOnUse" markerWidth="17" markerHeight="18" refX="15" refY="9"><path d="M0 1 16 9 0 17Z" fill="#006a52"/></marker>
+</defs>
+<rect x="0" y="0" width="1280" height="929" rx="0" fill="#fdfbf6" stroke="none" stroke-width="2"/>
+<text x="44" y="65" font-size="39" font-weight="700" fill="#173653" text-anchor="start">显示 flow/，会放宽原来的授权吗？</text>
+<text x="1236" y="62" font-size="24" font-weight="500" fill="#4c657d" text-anchor="end">D02  /  03  ·  逐层导航</text>
+<path d="M44 94 L1236 94" fill="none" stroke="#b7cdea" stroke-width="2"/>
+<rect x="44" y="121" width="1192" height="70" rx="14" fill="#173653" stroke="none" stroke-width="2"/>
+<text x="68" y="167" font-size="27" font-weight="650" fill="#fff" text-anchor="start">唯一授权</text>
+<text x="288" y="167" font-size="26" font-weight="400" fill="#fff" text-anchor="start">flow/agent/react/    ·    四次查询始终使用这一条原始规则</text>
+<text x="60" y="252" font-size="26" font-weight="600" fill="#4c657d" text-anchor="start">每次传给 path 的值</text>
+<text x="497" y="252" font-size="26" font-weight="600" fill="#4c657d" text-anchor="start">本层判断</text>
+<text x="880" y="252" font-size="26" font-weight="600" fill="#4c657d" text-anchor="start">实际存在时可展示</text>
+<rect x="44" y="278" width="1192" height="83" rx="14" fill="#e8eff8" stroke="none" stroke-width="2"/>
+<text x="68" y="331" font-size="28" font-weight="650" fill="#173653" text-anchor="start">.</text>
+<text x="497" y="331" font-size="27" font-weight="600" fill="#245ca7" text-anchor="start">accessPartial</text>
+<text x="880" y="331" font-size="26" font-weight="600" fill="#173653" text-anchor="start">flow/</text>
+<path d="M77 361 L77 390" fill="none" stroke="#245ca7" stroke-width="3.4" marker-end="url(#tip)"/>
+<rect x="44" y="390" width="1192" height="83" rx="14" fill="#e8eff8" stroke="none" stroke-width="2"/>
+<text x="98" y="443" font-size="28" font-weight="650" fill="#173653" text-anchor="start">flow</text>
+<text x="497" y="443" font-size="27" font-weight="600" fill="#245ca7" text-anchor="start">accessPartial</text>
+<text x="880" y="443" font-size="26" font-weight="600" fill="#173653" text-anchor="start">agent/</text>
+<path d="M107 473 L107 502" fill="none" stroke="#245ca7" stroke-width="3.4" marker-end="url(#tip)"/>
+<rect x="44" y="502" width="1192" height="83" rx="14" fill="#e8eff8" stroke="none" stroke-width="2"/>
+<text x="128" y="555" font-size="28" font-weight="650" fill="#173653" text-anchor="start">flow/agent</text>
+<text x="497" y="555" font-size="27" font-weight="600" fill="#245ca7" text-anchor="start">accessPartial</text>
+<text x="880" y="555" font-size="26" font-weight="600" fill="#173653" text-anchor="start">react/</text>
+<path d="M137 585 L137 614" fill="none" stroke="#245ca7" stroke-width="3.4" marker-end="url(#tip)"/>
+<rect x="44" y="614" width="1192" height="83" rx="14" fill="#dff3ea" stroke="none" stroke-width="2"/>
+<text x="158" y="667" font-size="28" font-weight="650" fill="#006a52" text-anchor="start">flow/agent/react</text>
+<text x="497" y="667" font-size="27" font-weight="600" fill="#006a52" text-anchor="start">accessFull</text>
+<text x="880" y="667" font-size="26" font-weight="600" fill="#006a52" text-anchor="start">本层安全的文件和目录</text>
+<text x="640" y="756" font-size="25" font-weight="500" fill="#4c657d" text-anchor="middle">每个箭头表示新一次查询。只看见第一段，不能用它替换原始授权。</text>
+<rect x="44" y="794" width="575" height="108" rx="14" fill="#fce9d2" stroke="none" stroke-width="2"/>
+<text x="331" y="837" font-size="25" font-weight="600" fill="#98410f" text-anchor="middle">列出 flow 时，假设 agent 是普通文件</text>
+<text x="331" y="879" font-size="24" font-weight="400" fill="#98410f" text-anchor="middle">allowsChild 按类型排除，不显示</text>
+<rect x="640" y="794" width="596" height="108" rx="14" fill="#fce9d2" stroke="none" stroke-width="2"/>
+<text x="938" y="837" font-size="25" font-weight="600" fill="#98410f" text-anchor="middle">直接请求 flow/agent/other</text>
+<text x="938" y="879" font-size="24" font-weight="400" fill="#98410f" text-anchor="middle">路径不相关，FORBIDDEN，零次读取</text>
+</svg>

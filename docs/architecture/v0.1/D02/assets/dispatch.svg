@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="980" viewBox="0 0 1280 980" role="img" aria-labelledby="title desc">
+<title id="title">同一个工具名，为什么有两种去向？</title>
+<desc id="desc">工具注册时保存可执行对象和声明。模型调用中 Name 决定查找，Arguments 交给 Execute，ID 留在调用方。验收时直接给名称和实参。</desc>
+<defs>
+<style>text{font-family:"PingFang SC","Noto Sans CJK SC",sans-serif}</style>
+<marker id="tip" orient="auto" markerUnits="userSpaceOnUse" markerWidth="17" markerHeight="18" refX="15" refY="9"><path d="M0 1 16 9 0 17Z" fill="#245ca7"/></marker>
+<marker id="bad" orient="auto" markerUnits="userSpaceOnUse" markerWidth="17" markerHeight="18" refX="15" refY="9"><path d="M0 1 16 9 0 17Z" fill="#98410f"/></marker>
+<marker id="ok" orient="auto" markerUnits="userSpaceOnUse" markerWidth="17" markerHeight="18" refX="15" refY="9"><path d="M0 1 16 9 0 17Z" fill="#006a52"/></marker>
+</defs>
+<rect x="0" y="0" width="1280" height="980" rx="0" fill="#fdfbf6" stroke="none" stroke-width="2"/>
+<text x="44" y="65" font-size="39" font-weight="700" fill="#173653" text-anchor="start">同一个工具名，为什么有两种去向？</text>
+<text x="1236" y="62" font-size="24" font-weight="500" fill="#4c657d" text-anchor="end">D02  /  01  ·  结构与分派</text>
+<path d="M44 94 L1236 94" fill="none" stroke="#b7cdea" stroke-width="2"/>
+<rect x="44" y="125" width="1192" height="195" rx="14" fill="#e8eff8" stroke="none" stroke-width="2"/>
+<text x="70" y="171" font-size="27" font-weight="650" fill="#173653" text-anchor="start">装配  ·  Registry.Register 读取一次 Spec()，确认名称没有重复后写入两处</text>
+<rect x="68" y="198" width="564" height="98" rx="14" fill="#fff" stroke="none" stroke-width="2"/>
+<text x="350" y="235" font-size="26" font-weight="650" fill="#245ca7" text-anchor="middle">tools  ·  map[string]core.Tool</text>
+<text x="350" y="274" font-size="24" font-weight="400" fill="#173653" text-anchor="middle">按名查对象     list_tree  ↦  *ListTree</text>
+<rect x="647" y="198" width="564" height="98" rx="14" fill="#fff" stroke="none" stroke-width="2"/>
+<text x="929" y="235" font-size="26" font-weight="650" fill="#245ca7" text-anchor="middle">specs  ·  []core.ToolSpec</text>
+<text x="929" y="274" font-size="24" font-weight="400" fill="#173653" text-anchor="middle">按注册顺序保存名称、说明和参数规则</text>
+<text x="46" y="378" font-size="29" font-weight="700" fill="#173653" text-anchor="start">一次请求  ·  用 ToolCall 示意模型会给哪些字段</text>
+<rect x="44" y="410" width="510" height="311" rx="14" fill="#173653" stroke="none" stroke-width="2"/>
+<text x="69" y="454" font-size="30" font-weight="650" fill="#fff" text-anchor="start">core.ToolCall</text>
+<text x="71" y="509" font-size="28" font-weight="600" fill="#fff" text-anchor="start">ID = call_001</text>
+<rect x="68" y="536" width="461" height="160" rx="14" fill="#fff" stroke="none" stroke-width="2"/>
+<text x="90" y="574" font-size="25" font-weight="600" fill="#173653" text-anchor="start">Function  ·  core.FunctionCall</text>
+<text x="90" y="623" font-size="25" font-weight="400" fill="#173653" text-anchor="start">Name = list_tree</text>
+<text x="90" y="668" font-size="25" font-weight="400" fill="#173653" text-anchor="start">Arguments = {"path":"."}</text>
+<rect x="711" y="453" width="525" height="76" rx="12" fill="#f1f6fc" stroke="#b7cdea" stroke-width="2"/>
+<text x="735" y="502" font-size="26" font-weight="600" fill="#173653" text-anchor="start">调用方单独保存编号，供后续配对</text>
+<rect x="711" y="558" width="525" height="80" rx="14" fill="#e8eff8" stroke="none" stroke-width="2"/>
+<text x="735" y="609" font-size="26" font-weight="600" fill="#245ca7" text-anchor="start">Lookup("list_tree") 取回 core.Tool</text>
+<rect x="711" y="654" width="525" height="117" rx="14" fill="#dff3ea" stroke="none" stroke-width="2"/>
+<text x="735" y="697" font-size="26" font-weight="650" fill="#006a52" text-anchor="start">在查回的对象上调用 Execute</text>
+<text x="735" y="742" font-size="25" font-weight="400" fill="#006a52" text-anchor="start">另传入 ctx 和应用绑定的 Scope</text>
+<path d="M554 491 L711 491" fill="none" stroke="#245ca7" stroke-width="3.4" marker-end="url(#tip)"/>
+<path d="M554 599 L711 599" fill="none" stroke="#245ca7" stroke-width="3.4" marker-end="url(#tip)"/>
+<path d="M554 685 L711 685" fill="none" stroke="#245ca7" stroke-width="3.4" marker-end="url(#tip)"/>
+<text x="632" y="475" font-size="23" font-weight="600" fill="#245ca7" text-anchor="middle">ID</text>
+<text x="632" y="582" font-size="23" font-weight="600" fill="#245ca7" text-anchor="middle">名称</text>
+<text x="632" y="670" font-size="23" font-weight="600" fill="#245ca7" text-anchor="middle">实参</text>
+<text x="47" y="762" font-size="25" font-weight="550" fill="#4c657d" text-anchor="start">编号不进入工具，也不参与按名查找。</text>
+<rect x="42" y="806" width="1196" height="70" rx="14" fill="#dff3ea" stroke="none" stroke-width="2"/>
+<text x="66" y="852" font-size="27" font-weight="650" fill="#006a52" text-anchor="start">执行入口</text>
+<text x="272" y="852" font-size="26" font-weight="400" fill="#006a52" text-anchor="start">Go 根据接口里的具体类型调用 (*ListTree).Execute。</text>
+<text x="640" y="931" font-size="25" font-weight="500" fill="#4c657d" text-anchor="middle">D02 验收直接给出工具名和实参。图中的调用编号用于讲解，循环留给 D03。</text>
+</svg>
