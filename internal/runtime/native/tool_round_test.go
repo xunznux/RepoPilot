@@ -38,7 +38,8 @@ func TestRunToolRoundListTree(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			state := taskState{
-				scope: core.Scope{Repos: []core.Repo{repo}},
+				scope:          core.Scope{Repos: []core.Repo{repo}},
+				modelRemaining: 2, // 本轮生成已完成，另留一次生成修正请求和一次回答的机会。
 				messages: []core.Message{
 					{Role: core.RoleSystem, Content: "只查询授权目录"},
 					{Role: core.RoleUser, Content: "查询 Eino 根目录并列出 compose 所在路径。"},
@@ -130,8 +131,9 @@ func TestRunToolRoundCorrection(t *testing.T) {
 		t.Fatal(err)
 	}
 	state := taskState{
-		scope: core.Scope{Repos: []core.Repo{repo}},
-		tools: taskTools{remaining: 5, lookup: registry.Lookup},
+		scope:          core.Scope{Repos: []core.Repo{repo}},
+		modelRemaining: 2,
+		tools:          taskTools{remaining: 5, lookup: registry.Lookup},
 	}
 	first := roundAssistant("a", "b")
 	first.ToolCalls[1].Function.Arguments = []byte(`{}`)

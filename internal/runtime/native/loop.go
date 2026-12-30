@@ -31,8 +31,8 @@ func (s *taskState) runLoop(ctx context.Context, model core.Model, specs []core.
 			return core.Message{}, errMissingModel
 		}
 
-		// 工具结果要等下一次生成才能被模型使用。保留声明，收尾时显式禁用调用。
-		canCallTools := s.modelRemaining > 1 && s.tools.remaining > 0 && len(specs) > 0
+		// 修正失败后即使总额度充足也只允许回答。修正成功后仍可继续查证。
+		canCallTools := s.correction != correctionClosed && s.modelRemaining > 1 && s.tools.remaining > 0 && len(specs) > 0
 		opts := []core.Option{core.WithTools(specs)}
 		if !canCallTools {
 			opts = append(opts, core.WithToolChoice(core.ToolChoiceForbidden))

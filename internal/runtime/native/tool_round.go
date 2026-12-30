@@ -14,10 +14,25 @@ const toolTimeout = 10 * time.Second // 单次工具调用上限，任务自身�
 
 var errToolForbidden = errors.New("工具访问被拒绝")
 
+// argCorrection 表示一次任务内的参数修正状态，按模型看到反馈后的工具轮次计数。
+type argCorrection uint8
+
+const (
+	// correctionAvailable 尚未使用修正机会，首次 BAD_ARGS 可在预算内请求修正。
+	correctionAvailable argCorrection = iota
+	// correctionPending 已完整回填参数提示，下一轮若实际执行工具，整轮共用一次修正机会。
+	correctionPending
+	// correctionUsed 修正轮已启动。修正成功仍可查证，但后续 BAD_ARGS 不能再触发修正。
+	correctionUsed
+	// correctionClosed 已回填无法再修正的 BAD_ARGS，剩余模型请求只能用于回答。
+	correctionClosed
+)
+
 // taskState 由一次任务的循环独占。只有完整轮次的消息与证据可以交给模型和答案校验器。
 type taskState struct {
 	scope          core.Scope     // 应用绑定的只读仓库、锁定提交和路径权限，所有工具调用共用。
 	modelRemaining int            // 本任务还能调用 Generate 的次数。最后一次用于生成候选答案。
+	correction     argCorrection  // correctionAvailable 未用、correctionPending 待修正、correctionUsed 已用、correctionClosed 仅可回答。
 	tools          taskTools      // 预检时登记 ID，进入每次 Execute 前扣减工具额度，后续失败不撤销。
 	messages       []core.Message // 初始系统指令、用户问题和已完成轮次的消息，按下一次请求的顺序保存。
 	evidence       taskEvidence   // 与已完成历史对应的任务证据表，不含中途终止的轮次产生的新证据。
@@ -39,11 +54,21 @@ func (s *taskState) runToolRound(ctx context.Context, assistant core.Message, of
 	round := make([]core.Message, len(batch)+1)
 	round[0] = assistant
 	pending := taskEvidence{trees: slices.Clone(s.evidence.trees)}
+	// 按整批执行后的余额判断。再查一次至少需要一项工具额度、一次生成调用请求和一次生成答案。
+	// 同一批次的请求都在模型收到提示前产生，因此每项看到相同的修正预算。
+	canCorrect := s.correction == correctionAvailable && s.modelRemaining > 1 && s.tools.remaining > len(batch)
+	var hasBadArgs, retryableArgs bool
 	for i, item := range batch {
 		result, err := s.executeTool(ctx, item)
 		if err != nil {
 			// 停止后续调用。已经接纳的 ID 和实际消耗的额度保留，暂存的消息和证据随函数返回丢弃。
 			return fmt.Errorf("tool_calls[%d]：%w", i, err)
+		}
+		if result.Code == "BAD_ARGS" {
+			// 只调整回填副本。工具负责提供字段提示，应用决定本任务还能否尝试修正。
+			hasBadArgs = true
+			result.Retryable = result.Retryable && canCorrect
+			retryableArgs = retryableArgs || result.Retryable
 		}
 		round[i+1], err = pending.toolMessage(item.call.ID, result)
 		if err != nil {
@@ -57,6 +82,12 @@ func (s *taskState) runToolRound(ctx context.Context, assistant core.Message, of
 	}
 	s.messages = append(s.messages, round...)
 	s.evidence = pending
+	// 只有完整回填的错误才会影响下一轮。中途越权或取消不能留下未交付的修正提示。
+	if retryableArgs {
+		s.correction = correctionPending
+	} else if hasBadArgs {
+		s.correction = correctionClosed
+	}
 	return nil
 }
 
@@ -73,6 +104,10 @@ func (s *taskState) executeTool(ctx context.Context, item preparedCall) (core.To
 	callCtx, cancel := context.WithTimeout(ctx, toolTimeout)
 	defer cancel()
 
+	// 首项实际启动时用掉本轮共享的修正机会。直接回答、预检失败或启动前取消都不消耗。
+	if s.correction == correctionPending {
+		s.correction = correctionUsed
+	}
 	// prepareBatch 已确认整批额度充足。只有实际发起的调用计数，命中缓存和参数错误也计入。
 	s.tools.remaining--
 	result, err := item.tool.Execute(callCtx, s.scope, item.call.Function.Arguments)
