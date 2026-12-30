@@ -2,9 +2,11 @@
 
 开源工程实践助手，面向希望核实依赖行为的 Go 开发者。比如两个参数都是 string，即使传反也能编译。RepoPilot 的目标是从固定版本的定义、调用点和测试核对实参含义，给出可回读的依据，缺少上下文时指出未知项。
 
-**D01 已完成。** `doctor` 已通过本地仓库清单检查，真实模型也通过了普通文本和按名调用 `list_tree` 两项探测。第二份配置只用本地 HTTP 模拟验证。程序尚未执行工具。详见[验收记录](docs/PROGRESS.md#d01-live-probes)。
+**D01 已完成。** `doctor` 已通过本地仓库清单检查，真实模型也通过了普通文本和按名调用 `list_tree` 两项探测。第二份配置只用本地 HTTP 模拟验证。`doctor` 仅检查调用请求，不执行工具。详见[验收记录](docs/PROGRESS.md#d01-live-probes)。
 
-[工程学习笔记](docs/architecture/README.md) · [D01 从查询根目录读懂工具调用](docs/architecture/v0.1/D01/README.md) · [本章复盘与闭卷练习](docs/architecture/v0.1/D01/review.md)
+**D02 已完成。** `list_tree` 已通过 Eino 锁定提交的 [GitHub 根目录真实验收](docs/PROGRESS.md#d02-live)和[脱敏回放](docs/PROGRESS.md#d02-replay)。子目录查询和[目录树缓存](docs/PROGRESS.md#d02-cache-tests)已用本地 HTTP 服务验证。工具仍通过 Go 测试直接调用，CLI 只提供 `doctor` 探测。
+
+[工程学习笔记](docs/architecture/README.md) · [D01 从查询根目录读懂工具调用](docs/architecture/v0.1/D01/README.md) · [D01 复盘与闭卷练习](docs/architecture/v0.1/D01/review.md) · [D02 详细工具调用图](docs/architecture/v0.1/D02/README.md#sequence) · [D02 独立报告](docs/architecture/v0.1/D02/review.md)
 
 ## 在仓库根目录复现
 
@@ -20,8 +22,28 @@ make verify
 ```
 
 - `setup` 检查工具及当前模块，预期显示 `xunznux.top/repopilot`。目录检查失败时用 `go env GOMOD` 核对路径。
-- `verify` 检查协作文件、锁清单基本结构、已暂存和未暂存的 Git 差异，调用 `make test`。已有 Go 包时执行 `go test ./...`，失败会中止检查。`[no test files]` 表示该包尚无测试文件。
+- `verify` 检查协作文件、锁清单基本结构、已暂存和未暂存的 Git 差异，调用 `make test`。已有 Go 包时执行 `RP_LIVE=0 go test ./...`，失败会中止检查。`[no test files]` 表示该包尚无测试文件。
 - `make doctor` 仅离线检查 D01 三个环境变量是否非空。缺少时列出变量名并非零退出，不影响 D00。即使返回成功也不能证明模型支持工具调用。
+
+## D02 根目录验收
+
+从仓库根目录运行，均无需模型、索引和 GitHub 凭据。两种测试都从 [repos.lock](repos.lock) 取得 Eino 的提交与读取范围，注册并查找 `list_tree`，执行 `{"path":"."}`。预期仅返回一条未截断的根目录证据，提交号与清单一致，可见项为 `README.md`、`adk/`、`components/`、`compose/`、`flow/`、`schema/`。
+
+```sh
+# 离线回放。仅请求本地测试服务，make verify 也包含这项检查。
+RP_LIVE=0 go test -count=1 -v -run '^TestListTreeReplay$' ./internal/source/github
+
+# 真实验收。新建读取器，向 api.github.com 匿名请求提交和根树。
+RP_LIVE=1 go test -count=1 -v -run '^TestListTreeLive$' ./internal/source/github
+```
+
+真实测试默认显示 `SKIP`。`-count=1` 避免复用上一次测试结果。显式开启后，超时、限流或证据不符会使测试失败，不会自动回退到回放。两种测试均不改写[脱敏样本](testdata/github/)。变更锁定提交或授权时，需重新核对预期可见项和样本版本。
+
+### 断点调试 Go 单测
+
+用已安装 Go 扩展和 Delve 的编辑器打开仓库根目录。在 [Execute](internal/tools/list_tree.go#L95) 设置断点，从「运行和调试」选择 [UT · list_tree 根目录回放（离线）](.vscode/launch.json)，按 F5。进入 [ReadDir](internal/source/github/tree.go#L66) 创建超时上下文后，断点暂停也会消耗 15 秒的查询期限。
+
+调试任意单测时，在 `*_test.go` 中只选中函数名（例如 `TestTreeCacheWaiters`），选择「UT · 选中的测试函数名（离线）」并按 F5。也可直接选择当前 Go 包或目录树缓存组。只有名称标为「联网」的配置会启用 GitHub 真实验收。
 
 ## 开发配置
 
@@ -38,14 +60,16 @@ D01 需要 `RP_CHAT_BASE_URL`、`RP_CHAT_MODEL`、`RP_CHAT_KEY`。所选服务�
 3. 用一条独立消息请求查询根目录，声明并按名指定 `list_tree`。要求至少一个调用，逐项检查函数名、非空调用 ID 和可解码为 JSON 对象的参数。清单内容不会发送给模型，探测期间不执行工具。
 
 - 缺失、空串和纯空白都视为未配置。一次列出所有缺失变量名，程序退出码为 `2`。配置齐全但格式无效时也返回 `2`，提示错误字段，隐藏输入值。
-- 清单缺失或无效时退出 `2`，不请求模型。版本 1 要求 Eino 和 WeKnora 各出现一次，接受清单内的仓库名及对应的 GitHub HTTPS 仓库地址。SHA 必须是 40 位小写十六进制。目录以 `/` 结尾，文件按完整路径授权。`index_include` 省略时继承 `allow`，空数组表示不索引。索引规则只允许在文件名使用 `*`，不得超出读取范围。
+- 清单缺失或无效时退出 `2`，不请求模型。版本 1 要求 Eino 和 WeKnora 各出现一次，接受清单内的仓库名及对应的 GitHub HTTPS 仓库地址。SHA 必须是 40 位小写十六进制。
+- 同一仓库的 `allow` 规则不能重复或互相覆盖。目录以 `/` 结尾，文件按完整路径授权。例如 `flow/` 和 `flow/xx/` 只能保留需要的一条，`flow/` 和 `flow_extra/` 可以并列。不同仓库可以分别授权 `README.md`。
+- `index_include` 省略时继承 `allow`，空数组表示不索引。索引规则只允许在文件名使用 `*`，不得超出读取范围。
 - 任一请求失败、回复截断、普通问候意外返回调用或按名探测仅返回文本时，程序退出 `3`。按 Ctrl+C 中断探测时退出 `4`。错误写入标准错误流，标明失败阶段，不回显正文、调用 ID 或参数。
 - 全部通过时退出 `0`。标准输出只有一份 JSON，`status` 为 `ok`，`repos` 依照清单顺序列出仓库名和完整 SHA。`model_id` 和 `tool_model_id` 分别来自两次响应，`text_available` 和 `named_tool_available` 均为 `true`。`disabled_capabilities` 中的 `tool_execution` 表示本阶段尚未启用工具执行。
 - `go run` 在子程序非零退出时会显示 `exit status N`。脚本如需直接读取程序退出码，请先执行 `go build -o ./bin/repopilot ./cmd/repopilot`，再运行 `./bin/repopilot doctor`。
 
 基地址填写可信服务的 HTTP(S) 地址，例如 `https://example.invalid/compatible-mode/v1`，远程服务建议使用 HTTPS。保留服务商的路径前缀，去掉末尾的 `/chat/completions`，不要包含用户名、密码、查询参数或片段。[模型构造函数](internal/model/client.go) 只使用显式传入的配置，不继承 `OPENAI_*`。请求不跟随重定向，请填写最终服务的基地址。
 
-GitHub 公开读取可先匿名，限流时等待重置或使用只读 `RP_GITHUB_TOKEN`。D10 再准备 Embedding、PostgreSQL 16 和 pgvector。
+D02 的 GitHub 读取只使用匿名请求，尚未接入 `RP_GITHUB_TOKEN`。遇到限流时等待额度恢复后再做真实验收。D10 再准备 Embedding、PostgreSQL 16 和 pgvector。
 
 ## 交付路线
 

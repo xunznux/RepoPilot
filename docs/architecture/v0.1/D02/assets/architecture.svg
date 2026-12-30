@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="1230" viewBox="0 0 1280 1230" role="img" aria-labelledby="title desc">
+<title id="title">谁能把工具名变成一份目录清单？</title>
+<desc id="desc">D01 的 doctor 只检查调用。D02 验收从 Go 测试出发，先查表再执行工具，读取器询问 GitHub，工具将可见证据交回测试。D03 尚未接入。</desc>
+<defs>
+<style>text{font-family:"PingFang SC","Noto Sans CJK SC",sans-serif}</style>
+<marker id="tip" orient="auto" markerUnits="userSpaceOnUse" markerWidth="17" markerHeight="18" refX="15" refY="9"><path d="M0 1 16 9 0 17Z" fill="#245ca7"/></marker>
+<marker id="bad" orient="auto" markerUnits="userSpaceOnUse" markerWidth="17" markerHeight="18" refX="15" refY="9"><path d="M0 1 16 9 0 17Z" fill="#98410f"/></marker>
+<marker id="ok" orient="auto" markerUnits="userSpaceOnUse" markerWidth="17" markerHeight="18" refX="15" refY="9"><path d="M0 1 16 9 0 17Z" fill="#006a52"/></marker>
+</defs>
+<rect x="0" y="0" width="1280" height="1230" rx="0" fill="#fdfbf6" stroke="none" stroke-width="2"/>
+<text x="44" y="65" font-size="39" font-weight="700" fill="#173653" text-anchor="start">谁能把工具名变成一份目录清单？</text>
+<text x="1236" y="62" font-size="24" font-weight="500" fill="#4c657d" text-anchor="end">D02  /  项目架构 · 5614c5d</text>
+<path d="M44 94 L1236 94" fill="none" stroke="#b7cdea" stroke-width="2"/>
+<path d="M48 135 L119 135" fill="none" stroke="#245ca7" stroke-width="3.4" marker-end="url(#tip)"/>
+<text x="137" y="144" font-size="25" font-weight="400" fill="#173653" text-anchor="start">发起调用</text>
+<path d="M373 135 L302 135" fill="none" stroke="#245ca7" stroke-width="3.4" stroke-dasharray="10 7" marker-end="url(#tip)"/>
+<text x="393" y="144" font-size="25" font-weight="400" fill="#173653" text-anchor="start">返回结果</text>
+<text x="656" y="144" font-size="25" font-weight="400" fill="#4c657d" text-anchor="start">下方主线为 D02 的根目录真实验收</text>
+<rect x="44" y="172" width="1192" height="86" rx="14" fill="#e8eff8" stroke="none" stroke-width="2"/>
+<text x="70" y="226" font-size="28" font-weight="700" fill="#173653" text-anchor="start">D01  ·  doctor</text>
+<text x="345" y="226" font-size="27" font-weight="400" fill="#173653" text-anchor="start">模型返回 ToolCall，程序检查后停止。此入口不执行工具。</text>
+<rect x="44" y="295" width="1192" height="133" rx="14" fill="#173653" stroke="none" stroke-width="2"/>
+<text x="72" y="343" font-size="30" font-weight="700" fill="#fff" text-anchor="start">D02  ·  TestListTreeLive</text>
+<text x="72" y="394" font-size="29" font-weight="600" fill="#fff" text-anchor="start">checkEinoRoot</text>
+<text x="520" y="343" font-size="26" font-weight="550" fill="#fff" text-anchor="start">读取 repos.lock，按锁定版本创建 TreeReader</text>
+<text x="520" y="394" font-size="26" font-weight="550" fill="#fff" text-anchor="start">注册工具，按名取回对象，再传入 Scope 和参数</text>
+<path d="M105 428 L105 536" fill="none" stroke="#245ca7" stroke-width="3.4" marker-end="url(#tip)"/>
+<path d="M526 536 L526 428" fill="none" stroke="#245ca7" stroke-width="3.4" stroke-dasharray="10 7" marker-end="url(#tip)"/>
+<text x="126" y="473" font-size="25" font-weight="600" fill="#245ca7" text-anchor="start">①  Register / Lookup</text>
+<text x="126" y="509" font-size="24" font-weight="400" fill="#173653" text-anchor="start">按 list_tree 绑定与查找</text>
+<text x="403" y="492" font-size="24" font-weight="600" fill="#245ca7" text-anchor="start">core.Tool</text>
+<path d="M678 428 L678 536" fill="none" stroke="#245ca7" stroke-width="3.4" marker-end="url(#tip)"/>
+<path d="M1177 536 L1177 428" fill="none" stroke="#245ca7" stroke-width="3.4" stroke-dasharray="10 7" marker-end="url(#tip)"/>
+<text x="700" y="473" font-size="25" font-weight="600" fill="#245ca7" text-anchor="start">②  Execute</text>
+<text x="700" y="509" font-size="25" font-weight="400" fill="#173653" text-anchor="start">{"path":"."}</text>
+<text x="950" y="473" font-size="25" font-weight="600" fill="#245ca7" text-anchor="start">core.ToolResult</text>
+<text x="950" y="509" font-size="25" font-weight="400" fill="#173653" text-anchor="start">含 1 条证据</text>
+<rect x="44" y="536" width="541" height="139" rx="14" fill="#fff" stroke="#b7cdea" stroke-width="2"/>
+<text x="314" y="582" font-size="28" font-weight="700" fill="#173653" text-anchor="middle">internal/tools  ·  Registry</text>
+<text x="314" y="629" font-size="26" font-weight="400" fill="#173653" text-anchor="middle">保存名称映射与声明顺序</text>
+<rect x="622" y="536" width="614" height="139" rx="14" fill="#245ca7" stroke="none" stroke-width="2"/>
+<text x="929" y="582" font-size="28" font-weight="700" fill="#fff" text-anchor="middle">core.Tool  ·  具体类型 *ListTree</text>
+<text x="929" y="629" font-size="26" font-weight="400" fill="#fff" text-anchor="middle">校验参数与权限，返回前过滤子项</text>
+<path d="M678 675 L678 778" fill="none" stroke="#245ca7" stroke-width="3.4" marker-end="url(#tip)"/>
+<path d="M1177 778 L1177 675" fill="none" stroke="#245ca7" stroke-width="3.4" stroke-dasharray="10 7" marker-end="url(#tip)"/>
+<text x="698" y="715" font-size="25" font-weight="600" fill="#245ca7" text-anchor="start">③  readDir</text>
+<text x="698" y="753" font-size="24" font-weight="400" fill="#173653" text-anchor="start">仓库、提交、路径</text>
+<text x="939" y="715" font-size="25" font-weight="600" fill="#245ca7" text-anchor="start">core.TreeListing</text>
+<text x="939" y="753" font-size="24" font-weight="400" fill="#173653" text-anchor="start">25 项，未截断</text>
+<text x="70" y="718" font-size="25" font-weight="600" fill="#4c657d" text-anchor="start">装配时注入 reader.ReadDir</text>
+<text x="70" y="754" font-size="24" font-weight="400" fill="#4c657d" text-anchor="start">查表与执行都由验收方发起。</text>
+<rect x="44" y="778" width="1192" height="117" rx="14" fill="#e8eff8" stroke="none" stroke-width="2"/>
+<text x="70" y="824" font-size="30" font-weight="700" fill="#173653" text-anchor="start">internal/source/github  ·  TreeReader.ReadDir</text>
+<text x="70" y="867" font-size="26" font-weight="400" fill="#173653" text-anchor="start">复查清单，先查 roots，再查 trees。未命中时，按对应的对象标识请求 GitHub。</text>
+<path d="M137 895 L137 988" fill="none" stroke="#245ca7" stroke-width="3.4" marker-end="url(#tip)"/>
+<path d="M1120 988 L1120 895" fill="none" stroke="#245ca7" stroke-width="3.4" stroke-dasharray="10 7" marker-end="url(#tip)"/>
+<text x="162" y="951" font-size="26" font-weight="650" fill="#245ca7" text-anchor="start">④  getJSON 先后发出两个 GET</text>
+<text x="661" y="951" font-size="26" font-weight="600" fill="#245ca7" text-anchor="start">提交响应、根目录树响应</text>
+<rect x="44" y="988" width="1192" height="80" rx="14" fill="#fff" stroke="#b7cdea" stroke-width="2"/>
+<text x="640" y="1039" font-size="27" font-weight="600" fill="#173653" text-anchor="middle">api.github.com    /    commits  给出根树标识    ·    git/trees  给出一层目录</text>
+<rect x="42" y="1090" width="1196" height="70" rx="14" fill="#dff3ea" stroke="none" stroke-width="2"/>
+<text x="66" y="1136" font-size="27" font-weight="650" fill="#006a52" text-anchor="start">D02 返回</text>
+<text x="292" y="1136" font-size="26" font-weight="400" fill="#006a52" text-anchor="start">验收方看到 6 个可见项，证据保留提交 SHA。</text>
+<text x="640" y="1203" font-size="25" font-weight="550" fill="#4c657d" text-anchor="middle">D03 计划  ·  外层循环再把每个调用的编号和结果一起交给模型。</text>
+</svg>

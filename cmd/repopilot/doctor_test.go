@@ -42,6 +42,7 @@ func TestDoctorInvalidLock(t *testing.T) {
 		{"缺失", "", "找不到"},
 		{"损坏", `{"private-detail":`, "JSON"},
 		{"第二个版本无效", strings.Replace(doctorLock, strings.Repeat("b", 40), "private-ref", 1), "sha"},
+		{"第二个仓库授权重叠", strings.Replace(doctorLock, `["private/"],"index_include"`, `["private/x/","private/"],"index_include"`, 1), "repos[1].allow[0]"},
 		{"索引越权", strings.Replace(doctorLock, "[]", `["other/"]`, 1), "index_include"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

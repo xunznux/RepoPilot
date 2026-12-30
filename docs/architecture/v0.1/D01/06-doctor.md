@@ -80,11 +80,11 @@ RepoPilot 也复用正式客户端，但要看到一次完整的生成。[本地
 
 比如收到一个指向仓库的链接，应该读哪个版本？WeKnora 的 [`parseGitHubURL`](https://github.com/Tencent/WeKnora/blob/3d8a814284a4622f48c9353df37044d3c8265142/internal/application/service/tenant_skill_source.go#L401-L417) 解析技能来源时，可以从链接里提取版本，缺省采用会随提交移动的 `HEAD`。RepoPilot 希望将来每次查证都能回到同一份源码，所以要求本地 `repos.lock` 明确固定提交号（SHA）。
 
-[`run`](../../../../cmd/repopilot/main.go#L31) 创建客户端后，先调用 [`LoadLock`](../../../../internal/source/github/lock.go#L39)。首版清单要求 `cloudwego/eino` 与 `Tencent/WeKnora` 各出现一次，接受这两个名称或对应的 GitHub HTTPS 仓库地址。SHA 必须是 40 位小写十六进制。加载器用 Go 的 `encoding/json/v2` 拒绝未知字段、重复键和多份 JSON，避免把拼错的限制当作默认值。
+[`run`](../../../../cmd/repopilot/main.go#L31) 创建客户端后，先调用 [`LoadLock`](../../../../internal/source/github/lock.go#L43)。首版清单要求 `cloudwego/eino` 与 `Tencent/WeKnora` 各出现一次，接受这两个名称或对应的 GitHub HTTPS 仓库地址。SHA 必须是 40 位小写十六进制。加载器用 Go 的 `encoding/json/v2` 拒绝未知字段、重复键和多份 JSON，避免把拼错的限制当作默认值。
 
 只有仓库名和版本，仍看不出路径是否越权。假设允许读取 `agent/`，那么 `agent/search*.go` 可以在这个范围内索引，`agent_extra/search.go` 却越界。程序用带末尾斜杠的目录前缀作比较，文件规则按完整路径匹配。先检查原始路径段，避免清理路径时抹掉 `..`。星号只允许出现在索引规则的文件名部分。
 
-| 清单中的 `index_include` | [加载后的含义](../../../../internal/source/github/lock.go#L83) |
+| 清单中的 `index_include` | [加载后的含义](../../../../internal/source/github/lock.go#L97) |
 | --- | --- |
 | 省略 | 复制 `allow`，沿用读取范围作为索引范围 |
 | `[]` | 不建立索引，保留读取权限 |

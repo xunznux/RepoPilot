@@ -35,7 +35,11 @@ type lockEntry struct {
 
 var fullSHA = regexp.MustCompile(`^[0-9a-f]{40}$`)
 
-// LoadLock 读取指定目录下的 repos.lock，不联网验证提交。任何一项错误都拒绝整份清单。
+// LoadLock
+// 输入：dir 是包含 repos.lock 的本地目录。
+// 输出：成功按清单顺序返回 []Repository，任一项失败则返回 nil 和错误。
+// 逻辑简述：严格解码 JSON，校验版本和仓库集合，规范化仓库名，再检查提交格式、读取授权和入库范围。全程不联网。
+// case：https://github.com/cloudwego/eino 会被规范化为 cloudwego/eino。
 func LoadLock(dir string) ([]Repository, error) {
 	f, err := os.OpenInRoot(dir, "repos.lock")
 	if err != nil {
@@ -71,7 +75,12 @@ func LoadLock(dir string) ([]Repository, error) {
 		if !fullSHA.MatchString(entry.SHA) {
 			return nil, fmt.Errorf("repos.lock 的 repos[%d].sha 应为 40 位小写十六进制提交号", i)
 		}
-		include, err := entry.indexRules()
+		// 先校验读取范围，省略 index_include 或显式关闭索引时也不能跳过。
+		allowed, err := validateAllow(entry.Allow)
+		if err != nil {
+			return nil, fmt.Errorf("repos.lock 的 repos[%d].%w", i, err)
+		}
+		include, err := entry.indexRules(allowed)
 		if err != nil {
 			return nil, fmt.Errorf("repos.lock 的 repos[%d].%w", i, err)
 		}
@@ -80,15 +89,12 @@ func LoadLock(dir string) ([]Repository, error) {
 	return repos, nil
 }
 
-func (e lockEntry) indexRules() ([]string, error) {
-	if len(e.Allow) == 0 {
-		return nil, errors.New("allow 不能为空")
-	}
-	for i, rule := range e.Allow {
-		if !validRule(rule) || strings.Contains(rule, "*") {
-			return nil, fmt.Errorf("allow[%d] 应为相对文件或目录路径", i)
-		}
-	}
+// indexRules
+// 输入：e 是清单中的仓库配置，allowed 是已排序的读取授权。
+// 输出：成功返回按原顺序排列的入库规则，遇到 null、非法格式或越权规则时返回 nil 和错误。
+// 逻辑简述：区分 index_include 字段省略与显式配置。对指定规则逐项检查路径、通配符位置及授权覆盖。
+// case：省略 index_include 时复制原始 Allow，显式传入 [] 时不入库。
+func (e lockEntry) indexRules(allowed sortedAllow) ([]string, error) {
 	// 省略表示继承，[] 明确关闭索引。拒绝 null，避免把无效配置解释成扩大授权。
 	if e.IndexInclude == nil {
 		return slices.Clone(e.Allow), nil
@@ -102,16 +108,18 @@ func (e lockEntry) indexRules() ([]string, error) {
 		if !validRule(rule) || strings.Contains(dir, "*") {
 			return nil, fmt.Errorf("index_include[%d] 路径无效，仅文件名允许 *", i)
 		}
-		// 目录按含末尾 / 的前缀判断，避免把 agent_extra/ 算进 agent/。文件必须完全相同。
-		if !slices.ContainsFunc(e.Allow, func(allowed string) bool {
-			return rule == allowed || strings.HasSuffix(allowed, "/") && strings.HasPrefix(rule, allowed)
-		}) {
+		// 入库范围可以比读取范围更窄，只检查 allow 能否覆盖本条入库规则。
+		if !allowed.covers(rule) {
 			return nil, fmt.Errorf("index_include[%d] 超出 allow 范围", i)
 		}
 	}
 	return include, nil
 }
 
+// validRule
+// 输入：rule 是清单中的文件或目录规则。
+// 输出：相对路径符合基本格式时返回 true，否则返回 false。
+// 逻辑简述：仅移除一个目录尾斜杠，拒绝根目录、上级跳转、空段、全空白名称或禁用字符。星号用法和权限范围由调用方检查。
 func validRule(rule string) bool {
 	// 直接检查清单原文，不能先 Clean 抹掉 .. 等越界线索。根目录也不能作为授权规则。
 	name := strings.TrimSuffix(rule, "/")

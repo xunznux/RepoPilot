@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="886" viewBox="0 0 1280 886" role="img" aria-labelledby="title desc">
+<title id="title">首个失败点，决定了该改哪里</title>
+<desc id="desc">使用 Eino 清单的六条授权时，根目录样本有六项可见，附加 limit 多传字段返回 BAD_ARGS，../private 越界返回 FORBIDDEN，失败分支均不调用读取器。</desc>
+<defs>
+<style>text{font-family:"PingFang SC","Noto Sans CJK SC",sans-serif}</style>
+<marker id="tip" orient="auto" markerUnits="userSpaceOnUse" markerWidth="17" markerHeight="18" refX="15" refY="9"><path d="M0 1 16 9 0 17Z" fill="#245ca7"/></marker>
+<marker id="bad" orient="auto" markerUnits="userSpaceOnUse" markerWidth="17" markerHeight="18" refX="15" refY="9"><path d="M0 1 16 9 0 17Z" fill="#98410f"/></marker>
+<marker id="ok" orient="auto" markerUnits="userSpaceOnUse" markerWidth="17" markerHeight="18" refX="15" refY="9"><path d="M0 1 16 9 0 17Z" fill="#006a52"/></marker>
+</defs>
+<rect x="0" y="0" width="1280" height="886" rx="0" fill="#fdfbf6" stroke="none" stroke-width="2"/>
+<text x="44" y="65" font-size="39" font-weight="700" fill="#173653" text-anchor="start">首个失败点，决定了该改哪里</text>
+<text x="1236" y="62" font-size="24" font-weight="500" fill="#4c657d" text-anchor="end">D02  /  02  ·  三组输入</text>
+<path d="M44 94 L1236 94" fill="none" stroke="#b7cdea" stroke-width="2"/>
+<rect x="44" y="123" width="1192" height="70" rx="14" fill="#173653" stroke="none" stroke-width="2"/>
+<text x="68" y="169" font-size="27" font-weight="650" fill="#fff" text-anchor="start">前提</text>
+<text x="214" y="169" font-size="26" font-weight="400" fill="#fff" text-anchor="start">上下文有效，已查到 list_tree，读取器就绪，Scope 沿用 Eino 的六条授权。</text>
+<rect x="44" y="231" width="388" height="108" rx="12" fill="#fff" stroke="#b7cdea" stroke-width="2"/>
+<text x="238" y="273" font-size="27" font-weight="650" fill="#173653" text-anchor="middle">根目录</text>
+<text x="238" y="315" font-size="25" font-weight="600" fill="#245ca7" text-anchor="middle">{"path":"."}</text>
+<path d="M238 339 L238 382" fill="none" stroke="#245ca7" stroke-width="3.4" marker-end="url(#tip)"/>
+<rect x="44" y="382" width="388" height="99" rx="14" fill="#e8eff8" stroke="none" stroke-width="2"/>
+<text x="238" y="421" font-size="25" font-weight="650" fill="#173653" text-anchor="middle">parseListTreeArgs</text>
+<text x="238" y="460" font-size="25" font-weight="400" fill="#173653" text-anchor="middle">通过，Path = "."</text>
+<path d="M238 481 L238 525" fill="none" stroke="#245ca7" stroke-width="3.4" marker-end="url(#tip)"/>
+<rect x="44" y="525" width="388" height="99" rx="14" fill="#e8eff8" stroke="none" stroke-width="2"/>
+<text x="238" y="562" font-size="24" font-weight="600" fill="#173653" text-anchor="middle">checkListTreePermission</text>
+<text x="238" y="601" font-size="25" font-weight="400" fill="#173653" text-anchor="middle">通过，部分可见</text>
+<path d="M238 624 L238 668" fill="none" stroke="#006a52" stroke-width="3.4" marker-end="url(#ok)"/>
+<rect x="44" y="668" width="388" height="133" rx="14" fill="#dff3ea" stroke="none" stroke-width="2"/>
+<text x="238" y="706" font-size="25" font-weight="400" fill="#006a52" text-anchor="middle">调用 ReadDir</text>
+<text x="238" y="744" font-size="24" font-weight="400" fill="#006a52" text-anchor="middle">如响应与样本一致</text>
+<text x="238" y="782" font-size="27" font-weight="700" fill="#006a52" text-anchor="middle">OK  ·  6 项可见</text>
+<rect x="446" y="231" width="388" height="108" rx="12" fill="#fff" stroke="#b7cdea" stroke-width="2"/>
+<text x="640" y="273" font-size="27" font-weight="650" fill="#173653" text-anchor="middle">多传字段</text>
+<text x="640" y="315" font-size="25" font-weight="600" fill="#245ca7" text-anchor="middle">{"path":".","limit":10}</text>
+<path d="M640 339 L640 382" fill="none" stroke="#245ca7" stroke-width="3.4" marker-end="url(#tip)"/>
+<rect x="446" y="382" width="388" height="99" rx="14" fill="#fce9d2" stroke="none" stroke-width="2"/>
+<text x="640" y="421" font-size="25" font-weight="650" fill="#173653" text-anchor="middle">parseListTreeArgs</text>
+<text x="640" y="460" font-size="25" font-weight="400" fill="#98410f" text-anchor="middle">拒绝额外的 limit</text>
+<rect x="446" y="525" width="388" height="99" rx="14" fill="#eef0f2" stroke="none" stroke-width="2"/>
+<text x="640" y="562" font-size="24" font-weight="600" fill="#4c657d" text-anchor="middle">已返回</text>
+<text x="640" y="601" font-size="25" font-weight="400" fill="#4c657d" text-anchor="middle">不再检查路径</text>
+<rect x="446" y="668" width="388" height="133" rx="14" fill="#fce9d2" stroke="none" stroke-width="2"/>
+<text x="640" y="706" font-size="25" font-weight="400" fill="#98410f" text-anchor="middle">零次读取</text>
+<text x="640" y="744" font-size="24" font-weight="400" fill="#98410f" text-anchor="middle">可修正参数</text>
+<text x="640" y="782" font-size="27" font-weight="700" fill="#98410f" text-anchor="middle">BAD_ARGS</text>
+<rect x="848" y="231" width="388" height="108" rx="12" fill="#fff" stroke="#b7cdea" stroke-width="2"/>
+<text x="1042" y="273" font-size="27" font-weight="650" fill="#173653" text-anchor="middle">越出目录</text>
+<text x="1042" y="315" font-size="25" font-weight="600" fill="#245ca7" text-anchor="middle">{"path":"../private"}</text>
+<path d="M1042 339 L1042 382" fill="none" stroke="#245ca7" stroke-width="3.4" marker-end="url(#tip)"/>
+<rect x="848" y="382" width="388" height="99" rx="14" fill="#e8eff8" stroke="none" stroke-width="2"/>
+<text x="1042" y="421" font-size="25" font-weight="650" fill="#173653" text-anchor="middle">parseListTreeArgs</text>
+<text x="1042" y="460" font-size="25" font-weight="400" fill="#173653" text-anchor="middle">通过，路径原样保留</text>
+<path d="M1042 481 L1042 525" fill="none" stroke="#245ca7" stroke-width="3.4" marker-end="url(#tip)"/>
+<rect x="848" y="525" width="388" height="99" rx="14" fill="#fce9d2" stroke="none" stroke-width="2"/>
+<text x="1042" y="562" font-size="24" font-weight="600" fill="#173653" text-anchor="middle">checkListTreePermission</text>
+<text x="1042" y="601" font-size="25" font-weight="400" fill="#98410f" text-anchor="middle">拒绝上级跳转</text>
+<path d="M1042 624 L1042 668" fill="none" stroke="#98410f" stroke-width="3.4" marker-end="url(#bad)"/>
+<rect x="848" y="668" width="388" height="133" rx="14" fill="#fce9d2" stroke="none" stroke-width="2"/>
+<text x="1042" y="706" font-size="25" font-weight="400" fill="#98410f" text-anchor="middle">零次读取</text>
+<text x="1042" y="744" font-size="24" font-weight="400" fill="#98410f" text-anchor="middle">路径本身不合法</text>
+<text x="1042" y="782" font-size="27" font-weight="700" fill="#98410f" text-anchor="middle">FORBIDDEN</text>
+<text x="640" y="853" font-size="26" font-weight="600" fill="#173653" text-anchor="middle">三个例子的 Go error 都可以为 nil。调用方还要看 ToolResult.Code。</text>
+</svg>

@@ -1,6 +1,6 @@
 # RepoPilot｜开源工程实践助手 · 30 天技术方案与实施计划
 
-> [飞书原文](https://my.feishu.cn/wiki/JHgRwiXceiCvmRkUUA9c4pmBn9c) · 修订 150
+> [飞书原文](https://my.feishu.cn/wiki/JHgRwiXceiCvmRkUUA9c4pmBn9c) · 修订 154
 
 ## 产品定位与首版能力选择
 
@@ -246,7 +246,7 @@ type Reranker interface {
 }
 type Tool interface {
     Spec() ToolSpec
-    Execute(context.Context, Scope, json.RawMessage) (Observation, error)
+    Execute(context.Context, Scope, json.RawMessage) (ToolResult, error)
 }
 type Retriever interface {
     Search(context.Context, Scope, Query) ([]Evidence, error)
@@ -355,7 +355,7 @@ go test ./...
 }
 ```
 
-**allow 控制能读什么**　所有 GitHub 文件工具都要先校验锁定仓库、提交和规范化相对路径。以 / 结尾表示递归目录前缀，其余按完整文件名匹配。拒绝绝对路径、上级目录跳转、符号链接逃逸和越权访问。
+**allow 控制能读什么**　所有 GitHub 文件工具都要先校验锁定仓库、提交和规范化相对路径。以 / 结尾表示递归目录前缀，其余按完整文件名匹配。同一仓库内各条授权取并集。规则重复或目录覆盖另一条目录或文件规则时，拒绝加载整份清单，与规则顺序无关。flow/ 与 flow/xx/ 冲突，flow/ 与 flow_extra/ 可以并列。拒绝绝对路径、上级目录跳转、符号链接逃逸和越权访问。
 
 **index_include 控制哪些文件入库**　字段省略时继承 allow，显式空数组表示不索引。额外允许在文件名中使用 \* 匹配零个或多个非 / 字符。逐条检查规则覆盖范围必须在 allow 内，否则拒绝加载。展开后再次检查每个文件，去重后应用类型、大小和生成文件过滤。索引规则不能扩大读取权限。
 
@@ -542,7 +542,7 @@ type Evidence struct {
     Start, End, RankBM25, RankDense int
     RRFScore float64
 }
-type Observation struct {
+type ToolResult struct {
     Code, Summary string
     Retryable, Truncated bool
     Evidence []Evidence
@@ -610,7 +610,7 @@ type Snapshot struct {
 
 **统一约束**　对象拒绝额外字段。路径、非空 query、正整数 number 按工具必填。k 默认 5，范围 1–20（search_issues 为 1–5），query 最长 500 字符。双仓研究由计划绑定每步一个 repo，模型不能提交令牌、任意 URL、仓库或 SHA。仅允许只读 GET；响应截断不可当作完整材料。
 
-**错误信封**　可纠正的工具失败转为 Observation，字段 code、summary、retryable、truncated、evidence。成功 code=OK，空集用 EMPTY，不可用用 UNAVAILABLE。BAD_ARGS 允许修正一次，FORBIDDEN 终止，超时用 TIMEOUT。内层重试禁用 SDK 自动重试或计入共享预算。
+**错误信封**　可纠正的工具失败转为 ToolResult，字段 code、summary、retryable、truncated、evidence。成功 code=OK，空集用 EMPTY，不可用用 UNAVAILABLE。BAD_ARGS 允许修正一次，FORBIDDEN 终止，超时用 TIMEOUT。内层重试禁用 SDK 自动重试或计入共享预算。
 
 **循环与收敛**　ask 预置 6 次模型请求、12 次工具调用；research 共 12 次模型请求、24 次工具调用。调用前扣减，整轮超出预算则本轮不启动。模型响应只接受最终结果或完整工具列表。先验证全轮 ID，后并发，按请求序写回。内容含指令的仓库片段不参与授权。
 
@@ -819,9 +819,9 @@ NEW → RUNNING → DONE / FAILED
 
 - [ ] **D02　实现工具契约和注册表**　·　5 h　·　依赖 D01
 
-**实现**　实现 Tool 和 Registry，复用 D01 的 ToolSpec。通过 GitHub Git Trees 接口直接读取 Eino 锁定提交的根目录，先实现非递归 list_tree。限制 Scope，校验参数和同名注册。D04 再扩充本地快照与文件操作。
+**实现**　实现 Tool 和 Registry，复用 D01 的 ToolSpec。通过 GitHub Git Trees 接口直接读取 Eino 锁定提交的根目录，先实现非递归 list_tree。加载清单时检查同一仓库的 allow 规则是否重叠。限制 Scope，校验参数和同名注册。D04 再扩充本地快照与文件操作。
 
-**验收**　在没有模型和本地索引时直接调工具，返回根目录 compose。额外字段、越界路径、未知工具和重复注册必须失败。保留一次真实响应作为脱敏回放。
+**验收**　在没有模型和本地索引时直接调工具，返回根目录 compose。额外字段、越界路径、未知工具和重复注册必须失败。同一仓库的 allow 规则重叠时，doctor 退出 2 且不请求模型。保留一次真实响应作为脱敏回放。
 
 **源码**　[E · schema/tool.go](https://github.com/cloudwego/eino/blob/2a53e467b071335fc9010f829f7a9aae76743668/schema/tool.go#L128)　[W · internal/agent/tools/registry.go](https://github.com/Tencent/WeKnora/blob/3d8a814284a4622f48c9353df37044d3c8265142/internal/agent/tools/registry.go)　[W · internal/agent/tools/param_validate.go](https://github.com/Tencent/WeKnora/blob/3d8a814284a4622f48c9353df37044d3c8265142/internal/agent/tools/param_validate.go#L26)
 

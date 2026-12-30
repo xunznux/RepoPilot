@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="1035" viewBox="0 0 1280 1035" role="img" aria-labelledby="title desc">
+<title id="title">目录只读一份，为什么要回两条消息？</title>
+<desc id="desc">用两个不同调用编号和 Eino 清单的六条授权示意。D02 共用新读取器并发执行两次，提交和根树各取一次。D03 计划按原调用编号分别回填。</desc>
+<defs>
+<style>text{font-family:"PingFang SC","Noto Sans CJK SC",sans-serif}</style>
+<marker id="tip" orient="auto" markerUnits="userSpaceOnUse" markerWidth="17" markerHeight="18" refX="15" refY="9"><path d="M0 1 16 9 0 17Z" fill="#245ca7"/></marker>
+<marker id="bad" orient="auto" markerUnits="userSpaceOnUse" markerWidth="17" markerHeight="18" refX="15" refY="9"><path d="M0 1 16 9 0 17Z" fill="#98410f"/></marker>
+<marker id="ok" orient="auto" markerUnits="userSpaceOnUse" markerWidth="17" markerHeight="18" refX="15" refY="9"><path d="M0 1 16 9 0 17Z" fill="#006a52"/></marker>
+</defs>
+<rect x="0" y="0" width="1280" height="1035" rx="0" fill="#fdfbf6" stroke="none" stroke-width="2"/>
+<text x="44" y="65" font-size="39" font-weight="700" fill="#173653" text-anchor="start">目录只读一份，为什么要回两条消息？</text>
+<text x="1236" y="62" font-size="24" font-weight="500" fill="#4c657d" text-anchor="end">D02  /  06  ·  调用归属</text>
+<path d="M44 94 L1236 94" fill="none" stroke="#b7cdea" stroke-width="2"/>
+<rect x="44" y="123" width="1192" height="70" rx="14" fill="#173653" stroke="none" stroke-width="2"/>
+<text x="68" y="169" font-size="27" font-weight="650" fill="#fff" text-anchor="start">助手消息示意</text>
+<text x="288" y="169" font-size="26" font-weight="400" fill="#fff" text-anchor="start">两项调用沿用 Eino 同一提交的六条授权，应用分别保存 ID。</text>
+<rect x="44" y="225" width="580" height="111" rx="14" fill="#e8eff8" stroke="none" stroke-width="2"/>
+<text x="334" y="269" font-size="28" font-weight="650" fill="#245ca7" text-anchor="middle">ToolCall.ID = call_001</text>
+<text x="334" y="311" font-size="26" font-weight="400" fill="#173653" text-anchor="middle">list_tree    ·    {"path":"."}</text>
+<path d="M334 336 L334 405" fill="none" stroke="#245ca7" stroke-width="3.4" marker-end="url(#tip)"/>
+<text x="438" y="379" font-size="24" font-weight="550" fill="#245ca7" text-anchor="middle">一次执行</text>
+<rect x="654" y="225" width="580" height="111" rx="14" fill="#e8eff8" stroke="none" stroke-width="2"/>
+<text x="944" y="269" font-size="28" font-weight="650" fill="#245ca7" text-anchor="middle">ToolCall.ID = call_002</text>
+<text x="944" y="311" font-size="26" font-weight="400" fill="#173653" text-anchor="middle">list_tree    ·    {"path":"."}</text>
+<path d="M944 336 L944 405" fill="none" stroke="#245ca7" stroke-width="3.4" marker-end="url(#tip)"/>
+<text x="1048" y="379" font-size="24" font-weight="550" fill="#245ca7" text-anchor="middle">一次执行</text>
+<rect x="44" y="405" width="1192" height="140" rx="14" fill="#173653" stroke="none" stroke-width="2"/>
+<text x="640" y="449" font-size="28" font-weight="650" fill="#fff" text-anchor="middle">D02  ·  两次 Execute 共用同一个初始为空的读取器</text>
+<text x="640" y="492" font-size="27" font-weight="550" fill="#fff" text-anchor="middle">roots 加载一次提交    +    trees 加载一次根树    =    共 2 次 GET</text>
+<text x="640" y="526" font-size="24" font-weight="400" fill="#fff" text-anchor="middle">同键调用可等待同一条目。两次调用仍要各自检查权限。</text>
+<path d="M334 545 L334 590" fill="none" stroke="#245ca7" stroke-width="3.4" stroke-dasharray="10 7" marker-end="url(#tip)"/>
+<rect x="44" y="590" width="580" height="96" rx="14" fill="#dff3ea" stroke="none" stroke-width="2"/>
+<text x="334" y="629" font-size="26" font-weight="650" fill="#006a52" text-anchor="middle">ToolResult   ·   OK   ·   6 个可见项</text>
+<text x="334" y="665" font-size="24" font-weight="400" fill="#006a52" text-anchor="middle">一条证据，无调用 ID</text>
+<path d="M944 545 L944 590" fill="none" stroke="#245ca7" stroke-width="3.4" stroke-dasharray="10 7" marker-end="url(#tip)"/>
+<rect x="654" y="590" width="580" height="96" rx="14" fill="#dff3ea" stroke="none" stroke-width="2"/>
+<text x="944" y="629" font-size="26" font-weight="650" fill="#006a52" text-anchor="middle">ToolResult   ·   OK   ·   6 个可见项</text>
+<text x="944" y="665" font-size="24" font-weight="400" fill="#006a52" text-anchor="middle">一条证据，无调用 ID</text>
+<path d="M44 721 L1236 721" fill="none" stroke="#4c657d" stroke-width="2" stroke-dasharray="10 7"/>
+<text x="640" y="768" font-size="26" font-weight="650" fill="#173653" text-anchor="middle">D03 计划  ·  保留原助手消息，按原调用顺序各追加一条 RoleTool 消息</text>
+<rect x="44" y="799" width="580" height="97" rx="10" fill="#f1f6fc" stroke="#b7cdea" stroke-width="2"/>
+<text x="334" y="841" font-size="27" font-weight="650" fill="#245ca7" text-anchor="middle">ToolCallID = call_001</text>
+<text x="334" y="878" font-size="24" font-weight="400" fill="#173653" text-anchor="middle">Content 来自 call_001 对应的结果</text>
+<rect x="654" y="799" width="580" height="97" rx="10" fill="#f1f6fc" stroke="#b7cdea" stroke-width="2"/>
+<text x="944" y="841" font-size="27" font-weight="650" fill="#245ca7" text-anchor="middle">ToolCallID = call_002</text>
+<text x="944" y="878" font-size="24" font-weight="400" fill="#173653" text-anchor="middle">Content 来自 call_002 对应的结果</text>
+<rect x="44" y="925" width="1192" height="70" rx="14" fill="#e8eff8" stroke="none" stroke-width="2"/>
+<text x="68" y="971" font-size="27" font-weight="650" fill="#173653" text-anchor="start">下一轮</text>
+<text x="262" y="971" font-size="26" font-weight="400" fill="#173653" text-anchor="start">将原对话连同这两条结果一起发给模型，等待模型回复。</text>
+</svg>

@@ -62,6 +62,60 @@ func TestLoadLock(t *testing.T) {
 	}
 }
 
+func TestLoadLockRejectsOverlappingAllow(t *testing.T) {
+	for _, tc := range []struct{ name, first, last string }{
+		{"重复文件", "private.go", "private.go"},
+		{"重复目录", "private/", "private/"},
+		{"父目录在前", "private/", "private/xx/"},
+		{"子目录在前", "private/xx/", "private/"},
+		{"目录覆盖文件", "private/", "private/xx/a.go"},
+		{"文件在前", "private/xx/a.go", "private/"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// 用无关文件隔开两条规则，避免只检查相邻项。省略 index_include 也要拒绝。
+			rules := `["` + tc.first + `","README.md","` + tc.last + `"]`
+			contents := strings.Replace(testLock, `["README.md","schema/"]`, rules, 1)
+			repos, err := loadTestLock(t, contents)
+			if err == nil || repos != nil || !strings.Contains(err.Error(), "repos[0].allow[0]") ||
+				!strings.Contains(err.Error(), "allow[2]") || strings.Contains(err.Error(), "private") {
+				t.Fatal("同仓授权重叠应拒绝整份清单，只提示仓库与两条规则的下标")
+			}
+		})
+	}
+}
+
+func TestLoadLockAllowsDistinctRules(t *testing.T) {
+	// 同名规则可用于不同仓库。相似目录、同级子目录和仅文件名前缀相同的规则各自独立。
+	const rules = `["README.md","flow_extra/","flow/","a/b/","a/c/","main.go","main.go.bak"]`
+	contents := strings.Replace(testLock, `["README.md","schema/"]`, rules, 1)
+	repos, err := loadTestLock(t, contents)
+	if err != nil || len(repos) != 2 {
+		t.Fatalf("互不覆盖的授权应通过，得到 %v", err)
+	}
+	want := []string{"README.md", "flow_extra/", "flow/", "a/b/", "a/c/", "main.go", "main.go.bak"}
+	if !slices.Equal(repos[0].Allow, want) || !slices.Equal(repos[0].IndexInclude, want) {
+		t.Fatal("检查重叠不应改变授权顺序或省略索引规则时的继承结果")
+	}
+}
+
+func TestLoadLockFirstAllowError(t *testing.T) {
+	for _, tc := range []struct{ name, rules, want string }{
+		{"父目录覆盖多个子项", `["a/z.go","a/b.go","a/"]`, "allow[0] 与 allow[2] 重叠"},
+		{"两组独立冲突", `["z/","z/file","a/","a/file"]`, "allow[0] 与 allow[1] 重叠"},
+		{"相似目录隔开父子项", `["docs/","docs-old/","docs/sub/"]`, "allow[0] 与 allow[2] 重叠"},
+		{"冲突先于格式错误", `["z/","z/file","../bad"]`, "allow[0] 与 allow[1] 重叠"},
+		{"格式错误先于冲突", `["z/","../bad","z/file"]`, "allow[1] 应为相对文件或目录路径"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			contents := strings.Replace(testLock, `["README.md","schema/"]`, tc.rules, 1)
+			repos, err := loadTestLock(t, contents)
+			if err == nil || repos != nil || !strings.Contains(err.Error(), "repos[0]."+tc.want) {
+				t.Fatalf("应按清单原顺序报告 %s，得到 %v", tc.want, err)
+			}
+		})
+	}
+}
+
 func TestLoadLockRejectsInvalidEntry(t *testing.T) {
 	const secondSHA = "abcdef0123456789abcdef0123456789abcdef01"
 	const secondRepo = "Tencent/WeKnora"

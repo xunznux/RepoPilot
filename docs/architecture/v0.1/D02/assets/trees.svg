@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="1074" viewBox="0 0 1280 1074" role="img" aria-labelledby="title desc">
+<title id="title">查一层目录，为什么可能发五次 GET？</title>
+<desc id="desc">锁定提交号 2a53e467 指向根树 0c804213。根目录共两次 GET。冷读 flow/agent/react 还要再依次读三棵子树。若祖先截断就停止。</desc>
+<defs>
+<style>text{font-family:"PingFang SC","Noto Sans CJK SC",sans-serif}</style>
+<marker id="tip" orient="auto" markerUnits="userSpaceOnUse" markerWidth="17" markerHeight="18" refX="15" refY="9"><path d="M0 1 16 9 0 17Z" fill="#245ca7"/></marker>
+<marker id="bad" orient="auto" markerUnits="userSpaceOnUse" markerWidth="17" markerHeight="18" refX="15" refY="9"><path d="M0 1 16 9 0 17Z" fill="#98410f"/></marker>
+<marker id="ok" orient="auto" markerUnits="userSpaceOnUse" markerWidth="17" markerHeight="18" refX="15" refY="9"><path d="M0 1 16 9 0 17Z" fill="#006a52"/></marker>
+</defs>
+<rect x="0" y="0" width="1280" height="1074" rx="0" fill="#fdfbf6" stroke="none" stroke-width="2"/>
+<text x="44" y="65" font-size="39" font-weight="700" fill="#173653" text-anchor="start">查一层目录，为什么可能发五次 GET？</text>
+<text x="1236" y="62" font-size="24" font-weight="500" fill="#4c657d" text-anchor="end">D02  /  04  ·  树与提交</text>
+<path d="M44 94 L1236 94" fill="none" stroke="#b7cdea" stroke-width="2"/>
+<text x="640" y="147" font-size="25" font-weight="550" fill="#4c657d" text-anchor="middle">同一仓库 cloudwego/eino   ·   SHA 仅展示前 8 位   ·   假设缓存全空</text>
+<rect x="44" y="182" width="1192" height="67" rx="14" fill="#173653" stroke="none" stroke-width="2"/>
+<text x="72" y="226" font-size="26" font-weight="650" fill="#fff" text-anchor="start">顺序</text>
+<text x="238" y="226" font-size="26" font-weight="650" fill="#fff" text-anchor="start">仓库下的 GET 路径</text>
+<text x="704" y="226" font-size="26" font-weight="650" fill="#fff" text-anchor="start">校验通过后取到什么</text>
+<rect x="44" y="266" width="1192" height="84" rx="12" fill="#e8eff8" stroke="none" stroke-width="2"/>
+<text x="82" y="319" font-size="30" font-weight="650" fill="#245ca7" text-anchor="start">01</text>
+<text x="238" y="319" font-size="28" font-weight="550" fill="#173653" text-anchor="start">commits/2a53e467</text>
+<text x="704" y="319" font-size="27" font-weight="550" fill="#173653" text-anchor="start">commit.tree.sha = 0c804213</text>
+<path d="M102 350 L102 383" fill="none" stroke="#245ca7" stroke-width="3.4" marker-end="url(#tip)"/>
+<rect x="44" y="383" width="1192" height="84" rx="12" fill="#e8eff8" stroke="none" stroke-width="2"/>
+<text x="82" y="436" font-size="30" font-weight="650" fill="#245ca7" text-anchor="start">02</text>
+<text x="238" y="436" font-size="28" font-weight="550" fill="#173653" text-anchor="start">git/trees/0c804213</text>
+<text x="704" y="436" font-size="27" font-weight="550" fill="#173653" text-anchor="start">根目录的一层，含 flow/</text>
+<path d="M102 467 L102 561" fill="none" stroke="#245ca7" stroke-width="3.4" marker-end="url(#tip)"/>
+<rect x="44" y="561" width="1192" height="84" rx="12" fill="#f1f6fc" stroke="none" stroke-width="2"/>
+<text x="82" y="614" font-size="30" font-weight="650" fill="#245ca7" text-anchor="start">03</text>
+<text x="238" y="614" font-size="28" font-weight="550" fill="#173653" text-anchor="start">git/trees/e5881700</text>
+<text x="704" y="614" font-size="27" font-weight="550" fill="#173653" text-anchor="start">flow 中的 agent/</text>
+<path d="M102 645 L102 678" fill="none" stroke="#245ca7" stroke-width="3.4" marker-end="url(#tip)"/>
+<rect x="44" y="678" width="1192" height="84" rx="12" fill="#f1f6fc" stroke="none" stroke-width="2"/>
+<text x="82" y="731" font-size="30" font-weight="650" fill="#245ca7" text-anchor="start">04</text>
+<text x="238" y="731" font-size="28" font-weight="550" fill="#173653" text-anchor="start">git/trees/ddf624c6</text>
+<text x="704" y="731" font-size="27" font-weight="550" fill="#173653" text-anchor="start">agent 中的 react/</text>
+<path d="M102 762 L102 795" fill="none" stroke="#245ca7" stroke-width="3.4" marker-end="url(#tip)"/>
+<rect x="44" y="795" width="1192" height="84" rx="12" fill="#f1f6fc" stroke="none" stroke-width="2"/>
+<text x="82" y="848" font-size="30" font-weight="650" fill="#245ca7" text-anchor="start">05</text>
+<text x="238" y="848" font-size="28" font-weight="550" fill="#173653" text-anchor="start">git/trees/70a637b1</text>
+<text x="704" y="848" font-size="27" font-weight="550" fill="#173653" text-anchor="start">react 目录的直接子项</text>
+<rect x="163" y="483" width="1073" height="58" rx="14" fill="#dff3ea" stroke="none" stroke-width="2"/>
+<text x="185" y="521" font-size="25" font-weight="650" fill="#006a52" text-anchor="start">目标为 . 时在第 2 次返回。目标更深时，按名称查子树 SHA 再继续。</text>
+<rect x="44" y="924" width="1192" height="65" rx="14" fill="#fce9d2" stroke="none" stroke-width="2"/>
+<text x="640" y="966" font-size="26" font-weight="600" fill="#98410f" text-anchor="middle">若第 3 次读到的祖先树已截断，立即停止。不会发出第 4 次 GET。</text>
+<text x="640" y="1037" font-size="25" font-weight="550" fill="#4c657d" text-anchor="middle">前两次有真实验收。五次为离线推演，证据始终引用提交 2a53e467。</text>
+</svg>
