@@ -1,0 +1,56 @@
+package native
+
+import (
+	"context"
+	"time"
+
+	"xunznux.top/repopilot/internal/core"
+)
+
+// D03 只开放只读的 list_tree，单项超时后默认等待一秒。若引入写操作，需先另行判断能否安全重试。
+const toolRetryDelay = time.Second
+
+// executeWithRetry
+// 输入：任务上下文、已通过预检的调用、同一批中尚未首次执行的调用数。
+// 输出：本调用的唯一最终结果，或终止整轮的错误。每次实际进入工具都消耗一次额度。
+// 逻辑简述：首次超时后为后续项保留额度。还有富余且父任务允许等待时，沿用原调用最多重试一次。
+// case：同轮 a、b 两项，初始额度为 2 时依次执行 a、b。为 3 且 a 首次超时时执行 a、a、b。
+func (s *taskState) executeWithRetry(ctx context.Context, item preparedCall, unstarted int) (core.ToolResult, error) {
+	result, err := s.executeTool(ctx, item)
+	if err != nil || result.Code != "TIMEOUT" || !result.Retryable {
+		// 任务取消、越权、参数错误和普通不可用均不能用原参数自动重试。
+		return result, err
+	}
+
+	// 是否重试由本层决定。若只能回填最终超时，不再提示模型重发同一调用。
+	result.Retryable = false
+	if s.tools.remaining <= unstarted {
+		// 首次执行已经扣费。余额刚好等于尚未执行的工具项数时，再扣一次就会挤占后续项的额度。
+		return result, nil
+	}
+	if deadline, ok := ctx.Deadline(); ok && time.Until(deadline) <= toolRetryDelay {
+		// 等待就会耗尽父任务的剩余时间，直接返回当前失败结果，让下一项或收尾使用这段时间。
+		return result, nil
+	}
+	// 重试前复用 buildToolMessage 的回填校验。若首次 TIMEOUT 夹带证据或摘要无法编码，
+	// 立即中止整轮，避免重试成功后掩盖工具返回的错误数据。
+	// 这里只检查 err，用 _ 丢弃临时消息。runToolRound 只为原调用 ID 回填一次最终结果。
+	if _, err := buildToolMessage(item.call.ID, result); err != nil {
+		return core.ToolResult{}, err
+	}
+
+	select {
+	case <-ctx.Done():
+		// 等待期间取消，未启动的第二次尝试不扣费。
+		return core.ToolResult{}, ctx.Err()
+	case <-time.After(toolRetryDelay):
+	}
+
+	// 再次检查父任务并创建独立的超时上下文。复用查表结果和原始参数，不重新登记 ID。
+	result, err = s.executeTool(ctx, item)
+	if result.Code == "TIMEOUT" {
+		// 两次尝试均超时，只回填一次失败，不递归重试。
+		result.Retryable = false
+	}
+	return result, err
+}

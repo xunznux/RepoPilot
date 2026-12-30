@@ -54,12 +54,15 @@ func (s *taskState) runToolRound(ctx context.Context, assistant core.Message, of
 	round := make([]core.Message, len(batch)+1)
 	round[0] = assistant
 	pending := taskEvidence{trees: slices.Clone(s.evidence.trees)}
-	// 按整批执行后的余额判断。再查一次至少需要一项工具额度、一次生成调用请求和一次生成答案。
-	// 同一批次的请求都在模型收到提示前产生，因此每项看到相同的修正预算。
-	canCorrect := s.correction == correctionAvailable && s.modelRemaining > 1 && s.tools.remaining > len(batch)
-	var hasBadArgs, retryableArgs bool
+	// 先检查修正机会和模型额度。模型还需生成一次修正请求，再根据执行结果生成答案。
+	// 本轮超时重试可能多消耗工具额度，因此要等整批执行完才能确认是否允许修正。
+	canCorrect := s.correction == correctionAvailable && s.modelRemaining > 1
+	var hasBadArgs bool        // 即使所有参数错误都不可修正，也要据此让下一轮只生成答案。
+	var hints []correctionHint // 只保留暂时允许修正的项，便于按最终余额更新对应消息。
 	for i, item := range batch {
-		result, err := s.executeTool(ctx, item)
+		// len(batch)-i-1 是当前项之后尚未执行的调用数，每项都要预留一次额度。
+		// 例如两项共用两次额度，首项超时后仅剩的一次要留给第二项，不能用于重试。
+		result, err := s.executeWithRetry(ctx, item, len(batch)-i-1)
 		if err != nil {
 			// 停止后续调用。已经接纳的 ID 和实际消耗的额度保留，暂存的消息和证据随函数返回丢弃。
 			return fmt.Errorf("tool_calls[%d]：%w", i, err)
@@ -68,12 +71,31 @@ func (s *taskState) runToolRound(ctx context.Context, assistant core.Message, of
 			// 只调整回填副本。工具负责提供字段提示，应用决定本任务还能否尝试修正。
 			hasBadArgs = true
 			result.Retryable = result.Retryable && canCorrect
-			retryableArgs = retryableArgs || result.Retryable
+			if result.Retryable {
+				// 记录原调用下标。同轮可能多次调用 list_tree，按工具名无法定位要更新的消息。
+				hints = append(hints, correctionHint{index: i, result: result})
+			}
 		}
+		// 先校验并暂存每项的最终结果，避免等整批执行完才发现前面的消息无法回填。
 		round[i+1], err = pending.toolMessage(item.call.ID, result)
 		if err != nil {
 			// 任何一项不可编码或格式无效，都无法向模型提供完整的请求与结果配对。
 			return fmt.Errorf("tool_calls[%d]：%w", i, err)
+		}
+	}
+	// 例如初始额度为 3，首项 BAD_ARGS 消耗 1 次，第二项超时后重试又消耗 2 次。
+	// 此时下一轮已无额度执行修正请求，不能让模型同时看到 retryable=true 和工具禁用指令。
+	if s.tools.remaining == 0 {
+		for _, hint := range hints {
+			hint.result.Retryable = false
+			i := hint.index
+			// round[0] 是原始助手消息。沿用第 i 项的 ID，重新编码并覆盖原位置，避免重复回填。
+			// BAD_ARGS 不带证据，直接调用 buildToolMessage 即可，无需再次执行工具或更新证据表。
+			round[i+1], err = buildToolMessage(batch[i].call.ID, hint.result)
+			if err != nil {
+				// 改写失败时不能交付与实际余额矛盾的旧提示，整轮消息和证据一并丢弃。
+				return fmt.Errorf("tool_calls[%d]：%w", i, err)
+			}
 		}
 	}
 	if err := ctx.Err(); err != nil {
@@ -83,12 +105,20 @@ func (s *taskState) runToolRound(ctx context.Context, assistant core.Message, of
 	s.messages = append(s.messages, round...)
 	s.evidence = pending
 	// 只有完整回填的错误才会影响下一轮。中途越权或取消不能留下未交付的修正提示。
-	if retryableArgs {
+	if len(hints) > 0 && s.tools.remaining > 0 {
+		// 至少一项仍可修正。等下一批首项真正启动时，再消耗本任务共享的修正机会。
 		s.correction = correctionPending
 	} else if hasBadArgs {
+		// 本轮有参数错误，但没有可执行的修正机会。保留错误提示，下一轮禁用工具。
 		s.correction = correctionClosed
 	}
 	return nil
+}
+
+// correctionHint 只暂存本轮有机会修正的参数错误，便于按实际余额收紧提示。
+type correctionHint struct {
+	index  int             // 原始调用列表下标，回填位置为 index+1。
+	result core.ToolResult // BAD_ARGS 结果副本，保留字段提示，余额用尽时只改 Retryable。
 }
 
 // executeTool
@@ -101,6 +131,7 @@ func (s *taskState) executeTool(ctx context.Context, item preparedCall) (core.To
 		// 等待上一项时任务可能已取消，尚未发起的调用不扣额度。
 		return core.ToolResult{}, err
 	}
+	// 每次尝试都从父任务创建子上下文，避免重试复用首次尝试已经超时的上下文。
 	callCtx, cancel := context.WithTimeout(ctx, toolTimeout)
 	defer cancel()
 
@@ -108,7 +139,8 @@ func (s *taskState) executeTool(ctx context.Context, item preparedCall) (core.To
 	if s.correction == correctionPending {
 		s.correction = correctionUsed
 	}
-	// prepareBatch 已确认整批额度充足。只有实际发起的调用计数，命中缓存和参数错误也计入。
+	// 同一 ID 首次执行和重试各扣一次工具额度。重试沿用原参数，不额外消耗参数修正机会。
+	// 在 Execute 前扣减，保证缓存命中、参数错误和执行失败都计入实际消耗。
 	s.tools.remaining--
 	result, err := item.tool.Execute(callCtx, s.scope, item.call.Function.Arguments)
 	if cause := ctx.Err(); cause != nil {
@@ -123,7 +155,8 @@ func (s *taskState) executeTool(ctx context.Context, item preparedCall) (core.To
 		return core.ToolResult{}, context.Canceled
 	}
 	if callCtx.Err() == context.DeadlineExceeded || errors.Is(err, context.DeadlineExceeded) {
-		// 只有单次调用超时。丢弃迟到的结果，是否重试由外层结合剩余预算决定。
+		// 父任务仍有效，只有本次尝试超时。丢弃迟到的结果，避免把它登记为有效证据。
+		// Retryable 仅表示可以尝试恢复，是否重试由 executeWithRetry 核对剩余次数和时间后决定。
 		return core.ToolResult{Code: "TIMEOUT", Summary: "工具调用超时", Retryable: true}, nil
 	}
 	if err != nil {

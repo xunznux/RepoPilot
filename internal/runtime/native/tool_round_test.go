@@ -269,7 +269,7 @@ func TestRunToolRoundCanceled(t *testing.T) {
 }
 
 // TestRunToolRoundTimeout
-// 输入：工具等到上下文截止，分别让单次工具和父任务先超时。
+// 输入：两次额度对应两个调用，分别让单次工具和父任务先超时。
 // 输出：单项超时可按原 ID 回填 TIMEOUT，父任务截止则终止整轮。
 // 逻辑简述：使用标准库虚拟时钟，独立核对 10 秒单次时限、较短的总时限与下一项的上下文。
 func TestRunToolRoundTimeout(t *testing.T) {
@@ -280,7 +280,7 @@ func TestRunToolRoundTimeout(t *testing.T) {
 				defer cancel()
 				start := time.Now()
 				calls := 0
-				state := testRoundState(5, func(callCtx context.Context) (core.ToolResult, error) {
+				state := testRoundState(2, func(callCtx context.Context) (core.ToolResult, error) {
 					calls++
 					if calls == 1 {
 						<-callCtx.Done()
@@ -296,17 +296,17 @@ func TestRunToolRoundTimeout(t *testing.T) {
 					t.Fatal("应由较早的截止时间结束首次调用")
 				}
 				if limit == time.Second {
-					if !errors.Is(err, context.DeadlineExceeded) || calls != 1 || state.tools.remaining != 4 || len(state.messages) != 0 {
+					if !errors.Is(err, context.DeadlineExceeded) || calls != 1 || state.tools.remaining != 1 || len(state.messages) != 0 {
 						t.Fatal("任务截止应停止后续执行，不得作为普通工具超时回填")
 					}
 					return
 				}
-				if err != nil || calls != 2 || state.tools.remaining != 3 || len(state.messages) != 3 {
+				if err != nil || calls != 2 || state.tools.remaining != 0 || len(state.messages) != 3 {
 					t.Fatal("单项超时应能继续后续调用并写入完整轮次")
 				}
 				var body toolMessageContent
 				if json.Unmarshal([]byte(state.messages[1].Content), &body) != nil || body.Code != "TIMEOUT" ||
-					!body.Retryable || state.messages[1].ToolCallID != "a" || state.messages[2].ToolCallID != "b" {
+					body.Retryable || state.messages[1].ToolCallID != "a" || state.messages[2].ToolCallID != "b" {
 					t.Fatal("超时消息应关联原调用 ID，不能错配或丢失后续结果")
 				}
 			})
