@@ -16,28 +16,20 @@ var errToolForbidden = errors.New("工具访问被拒绝")
 
 // taskState 由一次任务的循环独占。只有完整轮次的消息与证据可以交给模型和答案校验器。
 type taskState struct {
-	scope    core.Scope     // 应用绑定的只读仓库、锁定提交和路径权限，所有工具调用共用。
-	tools    taskTools      // 预检时登记 ID，进入每次 Execute 前扣减工具额度，后续失败不撤销。
-	messages []core.Message // 初始系统指令、用户问题和已完成轮次的消息，按下一次请求的顺序保存。
-	evidence taskEvidence   // 与已完成历史对应的任务证据表，不含中途终止的轮次产生的新证据。
+	scope          core.Scope     // 应用绑定的只读仓库、锁定提交和路径权限，所有工具调用共用。
+	modelRemaining int            // 本任务还能调用 Generate 的次数。最后一次用于生成候选答案。
+	tools          taskTools      // 预检时登记 ID，进入每次 Execute 前扣减工具额度，后续失败不撤销。
+	messages       []core.Message // 初始系统指令、用户问题和已完成轮次的消息，按下一次请求的顺序保存。
+	evidence       taskEvidence   // 与已完成历史对应的任务证据表，不含中途终止的轮次产生的新证据。
 }
 
 // runToolRound
-// 输入：任务上下文、本轮原始助手消息和本轮实际开放的工具声明。
+// 输入：任务上下文、已经由 classifyReply 判为 replyToolCalls 的原始助手消息和本轮开放的工具声明。
 // 输出：完整回填后返回 nil。预检或执行中止时返回分类错误，原有消息和证据保持不变。
 // 逻辑简述：先整轮预检，再逐项执行并暂存结果。所有调用都可回填时才一起发布消息和证据。
 // case：从 5 次额度开始，根目录成功后第二项返回 BAD_ARGS 或 FORBIDDEN 均剩 3 次。
 // 前者追加 assistant、tool(OK)、tool(BAD_ARGS) 并登记 E1，后者不追加也不登记新证据。
 func (s *taskState) runToolRound(ctx context.Context, assistant core.Message, offered []core.ToolSpec) error {
-	kind, err := classifyReply(assistant, nil)
-	if err != nil {
-		// 截断的调用列表即使能通过名称和 ID 校验也不能启动。
-		return err
-	}
-	if kind != replyToolCalls {
-		// 候选答案应由外层处理，不能当成一次成功的空工具轮次。
-		return errInvalidReply
-	}
 	batch, err := s.tools.prepareBatch(ctx, assistant.ToolCalls, offered)
 	if err != nil {
 		return err

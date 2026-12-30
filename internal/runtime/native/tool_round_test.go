@@ -165,22 +165,15 @@ func TestRunToolRoundCorrection(t *testing.T) {
 }
 
 // TestRunToolRoundRejected
-// 输入：截断、无调用的候选答案或整轮预算不足。
+// 输入：空调用列表或整轮预算不足。
 // 输出：首个工具不能执行，任务状态不变。
-// 逻辑简述：从工具轮次入口验证分类与预检确实发生在执行前。
+// 逻辑简述：验证工具轮次先做整轮预检。截断与候选答案由外层循环在调用本方法前处理。
 func TestRunToolRoundRejected(t *testing.T) {
-	conflict := roundAssistant("a")
-	conflict.ResponseMeta.FinishReason = "length"
-	truncated := core.Message{Role: core.RoleAssistant, Content: "未完", ResponseMeta: &core.ResponseMeta{FinishReason: "length"}}
-	answer := core.Message{Role: core.RoleAssistant, Content: "回答", ResponseMeta: &core.ResponseMeta{FinishReason: "stop"}}
 	for _, tc := range []struct {
 		reply core.Message // 不应启动工具的模型回复。
-		want  error        // errReplyTruncated 为纯文本截断，errInvalidReply 为调用冲突或分支不符，errToolBudgetExhausted 为额度不足。
+		want  error        // errInvalidReply 表示没有调用，errToolBudgetExhausted 表示额度不足。
 	}{
-		// length 携带调用时违反消息约定。只有不带调用的截断正文才属于纯文本截断。
-		{conflict, errInvalidReply},
-		{truncated, errReplyTruncated},
-		{answer, errInvalidReply},
+		{roundAssistant(), errInvalidReply},
 		{roundAssistant("a", "b"), errToolBudgetExhausted},
 	} {
 		state := testRoundState(1, func(context.Context) (core.ToolResult, error) {

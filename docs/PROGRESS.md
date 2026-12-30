@@ -1,10 +1,10 @@
 # RepoPilot 开发记录
 
-**当前进度**　[D03 · 手写最小 ReAct 循环](#d03) · `IN_PROGRESS` · FR03、FR07 · `feat/d03-react-loop` 从已合入 D02 的 `main`（`ad8b1a3`）开出。[单轮模型响应分类](#d03-branch)已提交为 `2933cb2`，[同轮 ID 校验](#d03-call-ids)为 `917495e`，[任务级跨轮查重](#d03-id-scope)为 `06396e0`，[单条工具消息转换](#d03-tool-message)为 `3f10970`，[字段与枚举注释](#d03-field-comments)为 `b345d38`，[任务内目录证据编号与反查](#d03-evidence)为 `6a2d332`，[整轮工具调用预检](#d03-batch)为 `cbd3fe7`。[串行执行和整轮写入](#d03-tool-round)已实现。尚未接入外层模型循环，CLI 只支持 `doctor`。
+**当前进度**　[D03 · 手写最小 ReAct 循环](#d03) · `IN_PROGRESS` · FR03、FR07 · `feat/d03-react-loop` 从已合入 D02 的 `main`（`ad8b1a3`）开出。[单轮模型响应分类](#d03-branch)已提交为 `2933cb2`，[同轮 ID 校验](#d03-call-ids)为 `917495e`，[任务级跨轮查重](#d03-id-scope)为 `06396e0`，[单条工具消息转换](#d03-tool-message)为 `3f10970`，[字段与枚举注释](#d03-field-comments)为 `b345d38`，[任务内目录证据编号与反查](#d03-evidence)为 `6a2d332`，[整轮工具调用预检](#d03-batch)为 `cbd3fe7`。[串行执行和整轮写入](#d03-tool-round)已提交为 `947e0ee`。[包内原生循环](#d03-loop)已能在两项预算内自动回填并取回候选答案。CLI 只支持 `doctor`。
 
-**最近验证**　[整轮执行和本地两次模型请求](#d03-tool-round-tests)通过。两次调用都进入 `Execute` 时，剩余工具额度从 5 降到 3。参数错误时保留完整五条消息，越权时仍只有初始两条。全量离线竞态检查、`go vet` 和 `make verify` 通过。D03 端到端回放和真实模型闭环均未验收。
+**最近验证**　[自动循环与本地协议实验](#d03-loop-tests)通过。模型请求额度从 2 降到 0，第二次 POST 携带完整五条消息，保留工具声明并禁用调用。违规请求未触发工具。全量离线竞态检查、`go vet` 和 `make verify` 通过。D03 端到端回放和真实模型闭环均未验收。
 
-**下一步**　结合[模型与工具预算四问](#d03-budget-exercise)，讨论最后一次模型请求是否禁用工具。外层循环策略待确认。D03 章总结须核对[四类状态的更新时间和失败结果](#d03-state-timing)、[双调用思考题详答](#d03-state-exercise)与[收尾清单](#d03-summary-figure)。
+**下一步**　在[自动循环](#d03-loop)中区分可回填失败与允许再次尝试的次数，先推演 `BAD_ARGS` 如何只给一次修正机会。D03 章总结须核对[四类状态的更新时间和失败结果](#d03-state-timing)、[双调用思考题详答](#d03-state-exercise)与[收尾清单](#d03-summary-figure)。
 
 **阻塞**　离线推演和开发无阻塞。`make doctor` 提示当前终端缺少 `RP_CHAT_BASE_URL`、`RP_CHAT_MODEL`、`RP_CHAT_KEY`，真实模型联调前需恢复运行配置。
 
@@ -24,7 +24,7 @@
 
 | 开发日 | 状态 | 设计思想与原则 | 快速定位 |
 | --- | --- | --- | --- |
-| [D03 · 手写最小 ReAct 循环](#d03) | IN_PROGRESS | [调用身份与完整轮次](#d03-principles) · [跨轮状态](#d03-p03) · [生成与验收](#d03-p04) · [整批校验](#d03-p05) · [编号作用域](#d03-p06) · [并发访问](#d03-p07) · [结果与协议](#d03-p08) · [证据复用](#d03-p09) · [权限检查时机](#d03-p10) · [状态写入时机](#d03-p11) · [收尾预算](#d03-p12) | [设计问答](#d03-qa) · [单轮判断流程图](#d03-branch) · [错误分类](#d03-reply-errors) · [同轮 ID](#d03-call-ids) · [跨轮 ID](#d03-id-scope) · [结果回填](#d03-tool-message) · [目录证据](#d03-evidence) · [整轮预检](#d03-batch) · [串行执行](#d03-tool-round) · [状态表](#d03-state-timing) · [双调用题](#d03-state-exercise) · [预算四问](#d03-budget-exercise) · [验收证据](#d03-tests) · [自测](#d03-learning) |
+| [D03 · 手写最小 ReAct 循环](#d03) | IN_PROGRESS | [调用身份与完整轮次](#d03-principles) · [跨轮状态](#d03-p03) · [生成与验收](#d03-p04) · [整批校验](#d03-p05) · [编号作用域](#d03-p06) · [并发访问](#d03-p07) · [结果与协议](#d03-p08) · [证据复用](#d03-p09) · [权限检查时机](#d03-p10) · [状态写入时机](#d03-p11) · [收尾预算](#d03-p12) | [设计问答](#d03-qa) · [单轮判断流程图](#d03-branch) · [错误分类](#d03-reply-errors) · [同轮 ID](#d03-call-ids) · [跨轮 ID](#d03-id-scope) · [结果回填](#d03-tool-message) · [目录证据](#d03-evidence) · [整轮预检](#d03-batch) · [串行执行](#d03-tool-round) · [自动循环](#d03-loop) · [状态表](#d03-state-timing) · [双调用题](#d03-state-exercise) · [预算四问](#d03-budget-exercise) · [验收证据](#d03-tests) · [自测](#d03-learning) |
 | [D02 · 实现工具契约和注册表](#d02) | DONE | [工具契约与注册](#d02-principles) · [校验位置](#d02-p06) · [抽象时机](#d02-p07) · [授权边界](#d02-p12) · [错误顺序](#d02-p13) · [性能取舍](#d02-p14) · [默认拒绝](#d02-p15) · [零读取](#d02-p16) · [空集判断](#d02-p17) · [提交与目录树](#d02-p18) · [下一次访问前的校验](#d02-p19) · [缓存与授权](#d02-p20) · [并发复用](#d02-p21) · [回放边界](#d02-p22) | [设计问答](#d02-qa) · [验收证据](#d02-tests) · [自测](#d02-learning) · [日终复盘](#d02-review) |
 | [D01 · 锁定仓库与模型协议](#d01) | DONE | [架构演进、协议与验证](#d01-principles) | [设计与选型](#d01-design) · [设计问答](#d01-qa) · [多厂商取舍](#d01-provider-design) · [实现与变更](#d01-changes) · [验收证据](#d01-tests) · [问题与改进](#d01-fixes) · [自测](#d01-learning) · [日终复盘](#d01-review) |
 | [D00 · 工程准备](#d00) | DONE | [可复现性与证据边界](#d00-principles) | [验收证据](#d00-tests) · [问题与改进](#d00-fixes) · [日终复盘](#d00-review) |
@@ -50,7 +50,7 @@ FR03 源码问答、FR07 自主查证 · P0 · 2026-12-30 开工 · [D03 计划]
 - [x] 为本次任务登记目录证据，按原始编号查回，未知编号返回未命中。模型答案解析与引用校验另验。
 - [x] 独立验证整轮启动条件。核对预算、调用 ID、本轮候选和工具实现，失败时零执行、原集合与预算不变。
 - [x] 按预检计划串行执行，逐次扣减工具额度，区分可回填的失败和必须终止的异常。
-- [ ] 接入实际循环，覆盖无调用、一次调用、连续多轮和异常结束。核对下一次请求中的完整历史，同名同参的不同 ID 也各有一条对应结果。
+- [x] 接入包内实际循环，覆盖无调用、一次调用、连续多轮和异常结束。核对下一次请求中的完整历史，同名同参的不同 ID 也各有一条对应结果。
 - [ ] 验证缺失或重复 ID、未知工具、非法参数、越权、工具与模型故障、预算、超时及取消。不得把半轮历史发给模型。
 - [ ] 接入系统提示、`tree` 证据与答案校验，按[输出约定](feishu/TECHNICAL_PLAN.md#L669)处理 `claims`、`unknowns` 和停止原因。
 - [ ] 装配 `ask`。离线脱敏回放验证同轮两次调用的结果数量、顺序、编号与内容。
@@ -74,7 +74,7 @@ FR03 源码问答、FR07 自主查证 · P0 · 2026-12-30 开工 · [D03 计划]
 
 #### 工具执行之后，第二次模型请求怎样获得目录证据？
 
-**已核对契约，闭环待实现**　[Generate](../internal/model/generate.go#L24) 返回助手消息时，第一次非流式请求已经结束。再次调用时，[buildRequest](../internal/model/request.go#L25) 只转换调用方传入的历史。复用客户端、记录日志或命中目录缓存都不会把 Go 返回值自动发给模型。[Tool.Execute](../internal/core/tool_execution.go#L13) 可独立返回 `ToolResult`，由持有原请求的外层负责回填，沿用 [ADR-010](DECISIONS.md#adr-010) 和 [ADR-011](DECISIONS.md#adr-011)。
+**包内已验证，端到端待验收**　[Generate](../internal/model/generate.go#L24) 返回助手消息时，第一次非流式请求已经结束。再次调用时，[buildRequest](../internal/model/request.go#L25) 只转换调用方传入的历史。复用客户端、记录日志或命中目录缓存都不会把 Go 返回值自动发给模型。[Tool.Execute](../internal/core/tool_execution.go#L13) 可独立返回 `ToolResult`，由持有原请求的外层负责回填，沿用 [ADR-010](DECISIONS.md#adr-010) 和 [ADR-011](DECISIONS.md#adr-011)。
 
 | 案例中的历史变化（推演） | 模型请求能够表达的信息 |
 | --- | --- |
@@ -88,7 +88,7 @@ FR03 源码问答、FR07 自主查证 · P0 · 2026-12-30 开工 · [D03 计划]
 
 #### 一次生成已经返回，整次查询也完成了吗？
 
-**已实现单轮判断，外层循环待接入**　以查询 Eino 根目录为例。[classifyReply](../internal/runtime/native/reply.go#L40) 接收 `Generate` 的两个返回值，先检查错误，再结合 `ResponseMeta.FinishReason` 和 `ToolCalls` 判断本轮去向。原消息留给调用方。包内 [replyKind](../internal/runtime/native/reply.go#L11) 的零值为拒绝，两个有效分支只指定下一步要做的校验。选型见 [ADR-020](DECISIONS.md#adr-020)。
+**已接入[包内循环](#d03-loop)**　以查询 Eino 根目录为例。[classifyReply](../internal/runtime/native/reply.go#L40) 接收 `Generate` 的两个返回值，先检查错误，再结合 `ResponseMeta.FinishReason` 和 `ToolCalls` 判断本轮去向。原消息留给调用方。包内 [replyKind](../internal/runtime/native/reply.go#L11) 的零值为拒绝，两个有效分支只指定下一步要做的校验。选型见 [ADR-020](DECISIONS.md#adr-020)。
 
 **单轮判断流程图**　从上往下读，命中任一返回分支就结束本次分类。图中“拒绝”均返回 `replyRejected`，第二个返回值说明原因。
 
@@ -131,7 +131,7 @@ flowchart TD
 
 **为什么同样是 `length`，看到的错误可能不同？**　[D01 的 validateChoice](../internal/model/response.go#L79) 允许非空的截断纯文本通过，D03 读到 `length` 后返回 `errReplyTruncated`。若还带有工具调用，D01 已拒绝整批，D03 直接保留 `Generate` 返回的转换错误。只有在绕过这层校验、直接把矛盾消息和 `nil` 错误传给分类函数时，才会命中表中的调用冲突分支。这一区分沿用 [D01-P11](#d01-p11)。
 
-**后续职责**　[整轮预检](#d03-batch)已接入[调用 ID 校验](#d03-call-ids)，区分模型请求未开放名称与已声明工具查不到实现。工具按实际参数与 `Scope` 检查授权。证据是否支持结论留给答案校验。[串行执行](#d03-tool-round)负责逐项扣减工具额度。模型预算、纠错次数、重试和最终停止原因仍待外层循环处理。
+**后续职责**　[整轮预检](#d03-batch)已接入[调用 ID 校验](#d03-call-ids)，区分模型请求未开放名称与已声明工具查不到实现。工具按实际参数与 `Scope` 检查授权。证据是否支持结论留给答案校验。[串行执行](#d03-tool-round)负责逐项扣减工具额度。[外层循环](#d03-loop)按次扣减模型额度。纠错次数、重试和最终停止原因仍待处理。
 
 **参考实现**　Eino `2a53e467` 的 [NewAgent](https://github.com/cloudwego/eino/blob/2a53e467b071335fc9010f829f7a9aae76743668/flow/agent/react/react.go#L329-L378) 用图状态传递消息，按工具调用检查结果选择下一节点。eino-ext `03db0f5c5bdf69f798db7ca6418fa499cf86a228` 仅作开发参考，[genRequest](https://github.com/cloudwego/eino-ext/blob/03db0f5c5bdf69f798db7ca6418fa499cf86a228/libs/acl/openai/chat_model.go#L689-L723) 按输入转换消息。
 
@@ -153,12 +153,12 @@ eino-ext 的 [buildGenerateResponse](https://github.com/cloudwego/eino-ext/blob/
 
 **调试顺序**　以重复编号为例，首项通过后 `firstIndex` 为 `{"call_001": 0}`。读取第二项得到 `first=0, exists=true`，立即返回重复错误。只检查 `first != 0` 会漏掉与首项的冲突。原始调用列表保持不变。只在判空时使用 `TrimSpace`，比较时沿用 [D01 原样保留的编号](../internal/model/response.go#L118)，不改大小写或前导零。见 [ADR-021](DECISIONS.md#adr-021)。
 
-**调用关系与边界**　下面的前两步和 ID 校验已在[本地模拟](#d03-call-id-tests)中串联。[串行执行与回填](#d03-tool-round-tests)已通过本地模拟服务核对下一次请求，外层循环尚未自动驱动。
+**调用关系与边界**　下面的前两步和 ID 校验已在[本地模拟](#d03-call-id-tests)中串联。[手工串联](#d03-tool-round-tests)后又用[自动循环](#d03-loop-tests)核对第二次请求。
 
 ```text
 Generate → classifyReply
   ├─ Generate 已因缺 ID 返回错误 → replyRejected，保留原错误
-  └─ replyToolCalls → validateToolCallIDs（一次传入整轮）
+  └─ replyToolCalls → 确认本轮允许调用 → prepareBatch → acceptBatch → validateToolCallIDs
        ├─ 缺失或重复 → 返回校验错误，调用方应在执行第一项前停止
        └─ 全部通过 → 保留每次请求及其原始顺序，等待后续检查
 ```
@@ -171,7 +171,7 @@ WeKnora `3d8a8142` 的 [runToolCallAnswered](https://github.com/Tencent/WeKnora/
 
 #### 同一个调用 ID 出现在另一轮和另一次查询中，处理方式相同吗？
 
-**已实现任务级登记，循环待接入**　[技术方案](feishu/TECHNICAL_PLAN.md#L615)要求校验全轮 ID，[D03 任务](feishu/TECHNICAL_PLAN.md#L830)要求限制重复 ID，未明确规定跨轮的唯一范围。按 [ADR-022](DECISIONS.md#adr-022) 以一次 `ask` 为界。[firstIndex](../internal/runtime/native/call_ids.go#L26) 每轮重新记录首次出现的下标，[seenIDs](../internal/runtime/native/call_ids.go#L45) 跨轮保留已接纳的原始 ID。模型新请求的 `ToolCall.ID` 需要查重，结果的 `ToolCallID` 只是引用，不能再次登记。
+**已通过[跨轮调用测试](#d03-loop-tests)**　[技术方案](feishu/TECHNICAL_PLAN.md#L615)要求校验全轮 ID，[D03 任务](feishu/TECHNICAL_PLAN.md#L830)要求限制重复 ID，未明确规定跨轮的唯一范围。按 [ADR-022](DECISIONS.md#adr-022) 以一次 `ask` 为界。[firstIndex](../internal/runtime/native/call_ids.go#L26) 每轮重新记录首次出现的下标，[seenIDs](../internal/runtime/native/call_ids.go#L45) 跨轮保留已接纳的原始 ID。模型新请求的 `ToolCall.ID` 需要查重，结果的 `ToolCallID` 只是引用，不能再次登记。
 
 | 输入 | ID 校验结果 | 判断依据 |
 | --- | --- | --- |
@@ -186,7 +186,7 @@ WeKnora `3d8a8142` 的 [runToolCallAnswered](https://github.com/Tencent/WeKnora/
 | 新编号在前，历史冲突在后 | `[b, a]` | 第二项冲突，整批拒绝 | `{a}` |
 | 单独核对上次被拒的首项 | `[b]` | 通过 | `{a, b}` |
 
-最后一行只验证集合未被污染，不规定外层在出错后继续请求模型。接入时应在循环外声明一份 `taskCallIDs`，在本轮满足启动条件、执行首项前登记一次。工具执行报错后依然要保留已接纳的编号。任务返回后不再持有该集合。
+最后一行只验证集合未被污染，不规定外层在出错后继续请求模型。每次任务在循环外持有一份 `taskCallIDs`，在本轮满足启动条件、执行首项前登记一次。工具执行报错后依然要保留已接纳的编号。任务返回后不再持有该集合。
 
 **同一会话再次提问**　若新的提问启动独立任务，只带上次问答而不带工具历史，则可以重新使用 `call_001`。若把旧工具请求与结果也发回同一个模型上下文，独立的任务集合只能保证各自内部唯一。此时应核对服务商对整份历史的要求。内部按任务 ID 和调用 ID 联合定位，也无法改变模型收到的原始编号。D03 不实现会话存储。
 
@@ -208,7 +208,7 @@ WeKnora `3d8a8142` 的 [runToolCallAnswered](https://github.com/Tencent/WeKnora/
 
 #### 同一次查询的两轮生成是否需要同一个 goroutine 和一条长连接？
 
-**串行循环推演**　一次 `ask` 中，驱动循环的 goroutine 依次调用两次 [Generate](../internal/model/generate.go#L24)，中间执行工具并更新历史。第一次 `Generate` 返回时，外层函数仍在运行，所以循环外声明的 [taskCallIDs](../internal/runtime/native/call_ids.go#L44) 可以跨轮使用。每批校验用的 `firstIndex` 则在校验函数内重新创建。
+**串行循环已实现**　一次 `ask` 中，驱动循环的 goroutine 依次调用两次 [Generate](../internal/model/generate.go#L24)，中间执行工具并更新历史。第一次 `Generate` 返回时，外层函数仍在运行，所以循环外声明的 [taskCallIDs](../internal/runtime/native/call_ids.go#L44) 可以跨轮使用。每批校验用的 `firstIndex` 则在校验函数内重新创建。
 
 **HTTP 请求与对话**　[NewChatModel](../internal/model/client.go#L51) 复用 HTTP 客户端，使用 Go 默认的连接池。两次非流式生成各自发送请求，底层连接可能复用，也可能更换。[buildRequest](../internal/model/request.go#L25) 每次转换显式传入的消息。若用户稍后在同一会话再次提问，前一次任务可能早已返回，不能依赖旧的局部变量或连接延续上下文。需要由调用方传回历史，或由应用按会话标识恢复。
 
@@ -218,7 +218,7 @@ WeKnora `3d8a8142` 的 [runToolCallAnswered](https://github.com/Tencent/WeKnora/
 
 #### 从 ToolResult 到下一次模型请求，谁负责配对，谁负责转换协议？
 
-**当前六个 Go 包的关系**　用 `go list -f '{{.ImportPath}} {{.Imports}}' ./...` 核对生产依赖。[CLI](../cmd/repopilot/main.go#L31) 目前只有 `doctor`，使用 `model` 探测模型、`source/github` 读取清单、`tools` 提供[工具声明](../cmd/repopilot/doctor.go#L77)。`runtime/native` 已有响应分类、ID 校验、单条结果转换、任务证据表、整轮预检和串行执行，尚未与 CLI 相连。这五个包都使用 `core`。模型适配、工具、数据源之间没有相互导入。D02 的[目录回放](../internal/source/github/tree_acceptance_test.go#L98)将 `reader.ReadDir` 传给 [NewListTree](../internal/tools/list_tree.go#L31)，工具通过 [ReadDirFunc](../internal/tools/list_tree.go#L17) 读取目录。
+**当前六个 Go 包的关系**　用 `go list -f '{{.ImportPath}} {{.Imports}}' ./...` 核对生产依赖。[CLI](../cmd/repopilot/main.go#L31) 目前只有 `doctor`，使用 `model` 探测模型、`source/github` 读取清单、`tools` 提供[工具声明](../cmd/repopilot/doctor.go#L77)。`runtime/native` 已有响应分类、ID 校验、单条结果转换、任务证据表、整轮预检、串行执行和[原生循环](#d03-loop)，尚未与 CLI 相连。这五个包都使用 `core`。模型适配、工具、数据源之间没有相互导入。D02 的[目录回放](../internal/source/github/tree_acceptance_test.go#L98)将 `reader.ReadDir` 传给 [NewListTree](../internal/tools/list_tree.go#L31)，工具通过 [ReadDirFunc](../internal/tools/list_tree.go#L17) 读取目录。
 
 | 环节 | 输入与输出 | 谁掌握必要信息 |
 | --- | --- | --- |
@@ -310,14 +310,14 @@ WeKnora 的[普通串行路径](https://github.com/Tencent/WeKnora/blob/3d8a8142
 
 | 状态 | 更新时机 | 为什么此时更新 | 选错时机的反例与实测结果 |
 | --- | --- | --- | --- |
-| 调用 ID 集合 | [整轮预检通过时](../internal/runtime/native/tool_batch.go#L87) | `seenIDs` 用于任务内查重。预算、编号、候选名称和实现全部通过才接纳整批，执行中止也保留已接纳的编号。 | 边检查边登记会让被拒绝的批次占用编号。等执行成功才登记又会漏掉已接纳的请求。[预检失败](../internal/runtime/native/tool_batch_test.go#L42)不增加 ID，[三项中第二项终止](../internal/runtime/native/tool_round_test.go#L202)仍保留三个新 ID。 |
-| 工具剩余预算 | [每次实际调用前](../internal/runtime/native/tool_round.go#L85) | 检查任务仍有效后，紧挨 `Execute` 扣一次。参数错误、权限拒绝、缓存命中都已启动工具。 | 整批预扣会多算未启动的项，成功后扣会漏算失败项。起始 5 次，[首项中途取消](../internal/runtime/native/tool_round_test.go#L258)剩 4 次，[第二项进入后失败](../internal/runtime/native/tool_round_test.go#L69)剩 3 次。 |
-| 消息历史 | [整轮结果可回填时](../internal/runtime/native/tool_round.go#L62) | 每个调用 ID 都有且仅有一条可编码的 `tool` 消息，且任务仍有效，才按原顺序追加原始 `assistant` 和全部结果。可回填的失败也算一条结果。 | 逐条追加会在第二项越权时留下一个没有对应结果的调用。[双调用测试](../internal/runtime/native/tool_round_test.go#L77)中，参数错误时历史从 2 条增至 5 条，越权时仍为 2 条。 |
-| 正式证据表 | [与完整消息历史一起更新](../internal/runtime/native/tool_round.go#L66) | 先在 `pending` 副本上编号，确保下一轮可用的证据和答案校验器可反查的材料一致。 | 提前写入会让未回填的证据可被引用，延后写入会让消息中的编号暂时查不到。[已有 E1 的测试](../internal/runtime/native/tool_round_test.go#L235)中，中止只丢弃本轮新增的 `E2`，旧 `E1` 仍在。 |
+| 调用 ID 集合 | [整轮预检通过时](../internal/runtime/native/tool_batch.go#L87) | `seenIDs` 用于任务内查重。预算、编号、候选名称和实现全部通过才接纳整批，执行中止也保留已接纳的编号。 | 边检查边登记会让被拒绝的批次占用编号。等执行成功才登记又会漏掉已接纳的请求。[预检失败](../internal/runtime/native/tool_batch_test.go#L42)不增加 ID，[三项中第二项终止](../internal/runtime/native/tool_round_test.go#L195)仍保留三个新 ID。 |
+| 工具剩余预算 | [每次实际调用前](../internal/runtime/native/tool_round.go#L77) | 检查任务仍有效后，紧挨 `Execute` 扣一次。参数错误、权限拒绝、缓存命中都已启动工具。 | 整批预扣会多算未启动的项，成功后扣会漏算失败项。起始 5 次，[首项中途取消](../internal/runtime/native/tool_round_test.go#L251)剩 4 次，[第二项进入后失败](../internal/runtime/native/tool_round_test.go#L69)剩 3 次。 |
+| 消息历史 | [整轮结果可回填时](../internal/runtime/native/tool_round.go#L54) | 每个调用 ID 都有且仅有一条可编码的 `tool` 消息，且任务仍有效，才按原顺序追加原始 `assistant` 和全部结果。可回填的失败也算一条结果。 | 逐条追加会在第二项越权时留下一个没有对应结果的调用。[双调用测试](../internal/runtime/native/tool_round_test.go#L77)中，参数错误时历史从 2 条增至 5 条，越权时仍为 2 条。 |
+| 正式证据表 | [与完整消息历史一起更新](../internal/runtime/native/tool_round.go#L58) | 先在 `pending` 副本上编号，确保下一轮可用的证据和答案校验器可反查的材料一致。 | 提前写入会让未回填的证据可被引用，延后写入会让消息中的编号暂时查不到。[已有 E1 的测试](../internal/runtime/native/tool_round_test.go#L228)中，中止只丢弃本轮新增的 `E2`，旧 `E1` 仍在。 |
 
 ```text
-taskState.runToolRound
-  ├─ classifyReply → prepareBatch → 登记本轮全部 ID
+runLoop → classifyReply → 本轮允许执行的 replyToolCalls → taskState.runToolRound
+  ├─ prepareBatch → 登记本轮全部 ID
   ├─ round[0] 暂存原始 assistant，复制正式证据表为 pending
   ├─ 按原顺序调用 executeTool
   │    ├─ 调用前检查任务上下文 → 扣一次工具额度 → Execute
@@ -326,7 +326,7 @@ taskState.runToolRound
   └─ 全部配对且任务仍有效 → 追加整个 round，更新正式证据表
 ```
 
-**一起更新的范围**　[runToolRound](../internal/runtime/native/tool_round.go#L31) 在同一个 goroutine 内先追加历史，再替换证据表，调用方等函数返回后再使用两者。[单条转换](#d03-evidence)只能保证当前一项。整轮暂存多用一份消息切片和证据副本，换来失败时直接丢弃本轮内容。它不提供并发读写或数据库事务保证，也无法撤销既有读取。见 [ADR-026](DECISIONS.md#adr-026)。
+**一起更新的范围**　[runToolRound](../internal/runtime/native/tool_round.go#L32) 在同一个 goroutine 内先追加历史，再替换证据表，调用方等函数返回后再使用两者。[单条转换](#d03-evidence)只能保证当前一项。整轮暂存多用一份消息切片和证据副本，换来失败时直接丢弃本轮内容。它不提供并发读写或数据库事务保证，也无法撤销既有读取。见 [ADR-026](DECISIONS.md#adr-026)。
 
 <a name="d03-state-exercise"></a>
 
@@ -345,9 +345,9 @@ taskState.runToolRound
 
 **注意事项**　若第一项执行期间任务取消，两个 ID 已接纳，第二项未启动，剩 4 次，历史和正式证据表均不变。若在预检阶段就发现重号，本轮不登记任何新 ID，剩 5 次，工具零执行。由此可见，ID 数量、消耗的额度和已回填的结果数可以各不相同。具体理由见[四类状态表](#d03-state-timing)。
 
-**验证边界**　[双调用测试](../internal/runtime/native/tool_round_test.go#L24)断言状态与配对。[本地协议实验](#d03-tool-round-tests)由测试代码决定是否再请求模型，A 组两次 POST，B 组一次。外层自动循环及修正次数上限仍待验收。
+**验证边界**　[双调用测试](../internal/runtime/native/tool_round_test.go#L24)断言状态与配对。[本地协议实验](#d03-tool-round-tests)由测试代码决定是否再请求模型，A 组两次 POST，B 组一次。外层自动循环的独立验证见[循环专项](#d03-loop-tests)，修正次数上限仍待实现。
 
-**超时与错误**　[executeTool](../internal/runtime/native/tool_round.go#L76) 给每一项单独创建[十秒子上下文](feishu/TECHNICAL_PLAN.md#L421)，返回时释放。父任务取消或总时限到达，停止后续调用。仅单项超时且父任务有效，可回填 `TIMEOUT`。`FORBIDDEN` 必须终止，其他未分类 Go 错误用 [toolExecutionError](../internal/runtime/native/tool_round.go#L110) 保留错误链和安全摘要。可回填的失败也需要关联 ID。工具必须配合上下文退出。是否还有机会修正 `BAD_ARGS` 或重试超时，留给外层循环按[错误规则](feishu/TECHNICAL_PLAN.md#L423)决定。
+**超时与错误**　[executeTool](../internal/runtime/native/tool_round.go#L68) 给每一项单独创建[十秒子上下文](feishu/TECHNICAL_PLAN.md#L421)，返回时释放。父任务取消或总时限到达，停止后续调用。仅单项超时且父任务有效，可回填 `TIMEOUT`。`FORBIDDEN` 必须终止，其他未分类 Go 错误用 [toolExecutionError](../internal/runtime/native/tool_round.go#L102) 保留错误链和安全摘要。可回填的失败也需要关联 ID。工具必须配合上下文退出。是否还有机会修正 `BAD_ARGS` 或重试超时，留给外层循环按[错误规则](feishu/TECHNICAL_PLAN.md#L423)决定。
 
 **参考项目与取舍**　Eino [toolsNodePreHandle](https://github.com/cloudwego/eino/blob/2a53e467b071335fc9010f829f7a9aae76743668/flow/agent/react/react.go#L357-L365) 在执行前先保存助手消息，[sequentialRunToolCall](https://github.com/cloudwego/eino/blob/2a53e467b071335fc9010f829f7a9aae76743668/compose/tool_node.go#L1079-L1089) 逐项调用。普通 Go 错误先[记在任务上](https://github.com/cloudwego/eino/blob/2a53e467b071335fc9010f829f7a9aae76743668/compose/tool_node.go#L1025-L1036)，串行遍历结束后由 [Invoke](https://github.com/cloudwego/eino/blob/2a53e467b071335fc9010f829f7a9aae76743668/compose/tool_node.go#L1203-L1209) 检查。正常回到模型前，[modelPreHandle](https://github.com/cloudwego/eino/blob/2a53e467b071335fc9010f829f7a9aae76743668/flow/agent/react/react.go#L333-L341) 追加输入。eino-ext [genRequest](https://github.com/cloudwego/eino-ext/blob/03db0f5c5bdf69f798db7ca6418fa499cf86a228/libs/acl/openai/chat_model.go#L707-L714) 只映射已有消息。
 
@@ -361,7 +361,42 @@ WeKnora [runToolCallAnswered](https://github.com/Tencent/WeKnora/blob/3d8a814284
 
 **参考项目按什么计数**　Eino [NewAgent](https://github.com/cloudwego/eino/blob/2a53e467b071335fc9010f829f7a9aae76743668/flow/agent/react/react.go#L386-L387) 把 `MaxStep` 传给图，[runner.run](https://github.com/cloudwego/eino/blob/2a53e467b071335fc9010f829f7a9aae76743668/compose/graph_run.go#L250-L267) 在调度前检查步数。常规的模型、工具、模型路径走三个图步，向模型发两次请求。WeKnora [executeLoop](https://github.com/Tencent/WeKnora/blob/3d8a814284a4622f48c9353df37044d3c8265142/internal/agent/engine.go#L762-L792) 按迭代结果推进轮数。普通任务退出循环时若未完成、未取消且未挂起，仍可能[额外生成答案](https://github.com/Tencent/WeKnora/blob/3d8a814284a4622f48c9353df37044d3c8265142/internal/agent/finalize.go#L269-L285)。该请求[禁用工具](https://github.com/Tencent/WeKnora/blob/3d8a814284a4622f48c9353df37044d3c8265142/internal/agent/finalize.go#L89-L99)，收到工具调用也会[拒绝执行](https://github.com/Tencent/WeKnora/blob/3d8a814284a4622f48c9353df37044d3c8265142/internal/agent/finalize.go#L183-L192)。
 
-**RepoPilot 的讨论建议，外层循环待实现**　借鉴禁用工具收尾的做法，将这次请求计入六次上限。eino-ext 开发参考 [populateToolChoice](https://github.com/cloudwego/eino-ext/blob/03db0f5c5bdf69f798db7ca6418fa499cf86a228/libs/acl/openai/chat_model.go#L1046-L1049) 和本项目 [toToolChoice](../internal/model/tool_choice.go#L11) 都支持发送 `none`。何时禁用由应用决定。这样给模型留一次整理证据的机会，代价是最后一次不能再补查。见[四问详答及待测分支](#d03-budget-exercise)。
+**RepoPilot 本步采用的策略**　借鉴禁用工具收尾的做法，将这次请求计入六次上限。eino-ext 开发参考 [populateToolChoice](https://github.com/cloudwego/eino-ext/blob/03db0f5c5bdf69f798db7ca6418fa499cf86a228/libs/acl/openai/chat_model.go#L1046-L1049) 和本项目 [toToolChoice](../internal/model/tool_choice.go#L11) 都支持发送 `none`。何时禁用由应用决定。这样给模型留一次整理证据的机会，代价是最后一次不能再补查。见[四问详答及待测分支](#d03-budget-exercise)。
+
+<a name="d03-loop"></a>
+
+#### 谁决定下一次请求能否继续调用工具？
+
+**已实现到候选答案**　[runLoop](../internal/runtime/native/loop.go#L20) 接收任务上下文、`core.Model` 和本次工具声明。初始历史、授权、注册表查找函数和两项余额由调用方在进入循环前设置。每轮向同一个模型接口传入当前历史。原来由工具轮次检查的模型回复现在统一在[循环内分类](../internal/runtime/native/loop.go#L47)，只有通过分类且本轮允许的调用才交给 [runToolRound](../internal/runtime/native/tool_round.go#L32)。这样一次生成只分类一次，候选正文不会误入工具分支。
+
+```text
+检查任务上下文、模型余额和模型实例
+  ↓
+有工具声明、工具余额 > 0 且模型余额 > 1？
+  ├─ 是 → 允许模型自选工具
+  └─ 否 → 禁用工具，保留已有声明
+  ↓
+模型余额减一 → Generate(完整历史) → 再查上下文 → classifyReply
+  ├─ 请求失败、取消或无效回复 → 返回错误
+  ├─ 正常停止且没有调用 → 返回候选，交给后续答案校验
+  └─ 仍请求工具
+       ├─ 本轮已禁用 → 在查表前拒绝
+       └─ 允许调用 → runToolRound
+            ├─ 超额、重号、越权等终止错误 → 停止，不再生成
+            └─ 整轮可回填 → 更新历史与证据，回到顶部
+```
+
+**同一个目录案例的两次请求**　[本地 HTTP 实验](#d03-loop-tests)只给两次模型额度，工具余额从 8 开始。下表简写消息内容。`list_tree` 的声明两次都在，`call_001` 和 `call_002` 都查 `.`。请求按 ID 区分，授权后的根目录结果相同，复用证据 `E1`。
+
+| 阶段 | 模型余额 / 工具余额 | 请求、回复或任务状态 |
+| --- | --- | --- |
+| 第一次进入 `Generate` | 1 / 8 | `tool_choice=auto`，历史为 `[system, user]`。模型返回带两个调用的原始 `assistant`。 |
+| 完成整轮回填 | 1 / 6 | 两次执行，各有一条 `tool`。正式证据表只有一份 `E1`，能反查授权后的 `compose/`。 |
+| 第二次进入 `Generate` | 0 / 6 | `tool_choice=none`，发送 `[system, user, assistant, tool(call_001, E1), tool(call_002, E1)]`。 |
+| 正常分支 | 0 / 6 | 收到无调用的 `stop`，独立返回候选消息。请求历史仍为五条，候选的引用还要校验。 |
+| 违规分支 | 0 / 6 | 若返回 `call_003`，在[本地检查](../internal/runtime/native/loop.go#L55)处拒绝。没有第三次工具执行，没有第三次模型请求。 |
+
+**四种错误如何区分**　模型额度在请求前已为零，返回 `errModelBudgetExhausted`。允许调用但整批数量超过余额，返回 `errToolBudgetExhausted`。工具已禁用仍收到调用，返回 `errToolNotOffered`，此时没有进入工具的授权判断。工具返回权限拒绝时才是 `errToolForbidden`。应用对外的停止原因仍待映射。详见 [ADR-027](DECISIONS.md#adr-027)。
 
 <a name="d03-principles"></a>
 
@@ -371,7 +406,7 @@ WeKnora [runToolCallAnswered](https://github.com/Tencent/WeKnora/blob/3d8a814284
 
 #### D03-P01 · 标识符建立关联，原始请求保留操作含义
 
-**契约已采用，循环待验证**　承接 [D01-P06](#d01-p06) 和 [D02-P02](#d02-p02)。两次 `list_tree` 分别查 `.` 和 `schema`，仅凭 `call_001` 无法知道查了哪里。保留完整调用会占用上下文，但能逐项核对名称、参数、ID 和结果。若两次连参数也相同，仍需区分每次请求，缓存命中次数无法证明结果配对。
+**已在[自动循环](#d03-loop-tests)中验证**　承接 [D01-P06](#d01-p06) 和 [D02-P02](#d02-p02)。两次 `list_tree` 分别查 `.` 和 `schema`，仅凭 `call_001` 无法知道查了哪里。保留完整调用会占用上下文，但能逐项核对名称、参数、ID 和结果。若两次连参数也相同，仍需区分每次请求，缓存命中次数无法证明结果配对。
 
 <a name="d03-p02"></a>
 
@@ -383,7 +418,7 @@ WeKnora [runToolCallAnswered](https://github.com/Tencent/WeKnora/blob/3d8a814284
 
 #### D03-P03 · 用下一轮需要的事实判断状态应保留多久
 
-**设计推演**　延续 [D01-P03](#d01-p03)。一次 `ask` 的授权和预算上限固定，消息历史、已取得的证据和剩余额度随执行更新。若每轮都从初始两条消息开始，工具即使命中缓存，模型依然看不到上轮目录。若每轮重置剩余额度，上限就失效。把这些状态放在本次任务内，避免不同查询共享历史。本轮的 `reply`、`err` 可在分支处理后结束其临时用途，需要重发的助手消息已进入历史。后续应在第二次模型请求上断言历史内容，另用请求计数检查预算。
+**已在包内采用**　延续 [D01-P03](#d01-p03)。一次 `ask` 的授权和预算上限固定，消息历史、已取得的证据和剩余额度随执行更新。若每轮都从初始两条消息开始，工具即使命中缓存，模型依然看不到上轮目录。若每轮重置剩余额度，上限就失效。把这些状态放在本次任务内，避免不同查询共享历史。本轮的 `reply`、`err` 可在分支处理后结束其临时用途，需要重发的助手消息已进入历史。已在[本地自动循环](#d03-loop-tests)中核对第二次请求的历史与剩余额度。
 
 <a name="d03-p04"></a>
 
@@ -443,7 +478,7 @@ WeKnora [runToolCallAnswered](https://github.com/Tencent/WeKnora/blob/3d8a814284
 
 #### D03-P12 · 先确定预算的计量单位，再为交付保留必要的调用
 
-**讨论建议，待验证**　一次工具执行能产生材料，一次后续生成才能让模型依据这些材料回答。若用尽六次模型请求才开始最后一次查证，即便还剩工具额度，也无法再让模型读到结果。建议在请求总额内预留收尾机会。若回放发现经常因此缺少关键证据，应比较提前调整查证顺序和调整总预算的效果，同时核对回答依据、缺口和实际请求次数。见[参考实现与取舍](#d03-model-budget)。
+**已采用并离线验证**　一次工具执行能产生材料，一次后续生成才能让模型依据这些材料回答。若用尽六次模型请求才开始最后一次查证，即便还剩工具额度，也无法再让模型读到结果。[ADR-027](DECISIONS.md#adr-027) 在模型请求总额内预留收尾机会。若回放发现经常因此缺少关键证据，应比较提前调整查证顺序和调整总预算的效果，同时核对回答依据、缺口和实际请求次数。见[参考实现与取舍](#d03-model-budget)。
 
 <a name="d03-tests"></a>
 
@@ -555,16 +590,31 @@ GOPROXY=off RP_LIVE=0 go test -count=1 -v -mod=readonly \
 | --- | --- |
 | [同轮双调用](../internal/runtime/native/tool_round_test.go#L24) | 注册 D02 的 `list_tree`，注入模拟目录。第二项参数错误或越权时只读取一次，两项均成功时读取两次，三组都从 5 次额度降至 3。两次成功时各自回填且共用 `E1`。 |
 | [手工提供第二轮修正请求](../internal/runtime/native/tool_round_test.go#L117) | 第一轮查根目录再漏传路径，第二轮用新编号查 `compose` 和根目录。四次调用、三次读取，保留首轮历史，第二轮依次引用 `E2` 和 `E1`。 |
-| [拒绝启动](../internal/runtime/native/tool_round_test.go#L171)与[中途停止](../internal/runtime/native/tool_round_test.go#L202) | 预检失败零执行。若已有 `E1`，新一轮第二项越权、发生依赖错误或编码失败，第三项不执行。三个新 ID 均保留，只扣两次，旧历史不变且新 `E2` 查不到。 |
-| [取消](../internal/runtime/native/tool_round_test.go#L258)和[超时](../internal/runtime/native/tool_round_test.go#L280) | 首项中途取消只扣一次。用 `testing/synctest` 虚拟时钟核对单项十秒截止后可回填并执行下一项，父任务一秒截止时不执行下一项。 |
+| [拒绝启动](../internal/runtime/native/tool_round_test.go#L171)与[中途停止](../internal/runtime/native/tool_round_test.go#L195) | 预检失败零执行。若已有 `E1`，新一轮第二项越权、发生依赖错误或编码失败，第三项不执行。三个新 ID 均保留，只扣两次，旧历史不变且新 `E2` 查不到。 |
+| [取消](../internal/runtime/native/tool_round_test.go#L251)和[超时](../internal/runtime/native/tool_round_test.go#L273) | 首项中途取消只扣一次。用 `testing/synctest` 虚拟时钟核对单项十秒截止后可回填并执行下一项，父任务一秒截止时不执行下一项。 |
 
 **纠正测试预期**　新增用例把带有工具调用的 `length` 误归入 `errReplyTruncated`。复查 [classifyReply](../internal/runtime/native/reply.go#L50)，有调用但结束原因冲突时会先返回 `errInvalidReply`。拆成带调用和纯文本两例，保留生产判断，两例复验通过。
 
 **本地模型协议实验**　临时 `go test -overlay -race -count=10` 运行 `TestD03RoundSecondPOST`。用本地 HTTP 模拟模型，测试手工连接 D01 的 `Generate`、`runToolRound` 和后续请求。初始请求只有系统和用户消息。第二项缺少路径时，第二次 POST 依次为 `system / user / assistant / tool / tool`，助手原始正文、空白、调用 ID 和实参均保留，未发送响应元数据。`call_001` 对应锁定提交下的 `compose/` 与 `E1`，`call_002` 对应 `BAD_ARGS` 和空证据。越权组由测试按错误停止，只有一次 POST，正式历史仍为两条且没有 `E1`。两组各通过 10 轮。
 
-**回归与边界**　原生包 25 个测试函数、83 个子用例通过，语句覆盖率 99.3%。常规测试未命中[最后一次取消检查的返回分支](../internal/runtime/native/tool_round.go#L64)。另用临时覆盖在最后一条消息编码完成时取消，`TestFinalContextCheck` 通过 20 轮竞态检测，额度已扣、ID 保留、消息和证据未写入。模拟遗漏助手、只扣成功调用、提前整批扣减、提前登记证据、复用首个 ID、提前发布历史、丢旧证据、暴露原始错误、把越权当参数错误和错误时限，10 个变体均检出。临时覆盖已清理。全量离线 `go test -race`、`go vet` 与 `make verify` 通过。尚未验收自动模型循环、纠错次数限制、完整脱敏回放及真实联调。
+**回归与边界**　原生包 25 个测试函数、83 个子用例通过，语句覆盖率 99.3%。常规测试未命中[最后一次取消检查的返回分支](../internal/runtime/native/tool_round.go#L56)。另用临时覆盖在最后一条消息编码完成时取消，`TestFinalContextCheck` 通过 20 轮竞态检测，额度已扣、ID 保留、消息和证据未写入。模拟遗漏助手、只扣成功调用、提前整批扣减、提前登记证据、复用首个 ID、提前发布历史、丢旧证据、暴露原始错误、把越权当参数错误和错误时限，10 个变体均检出。临时覆盖已清理。全量离线 `go test -race`、`go vet` 与 `make verify` 通过。尚未验收自动模型循环、纠错次数限制、完整脱敏回放及真实联调。
 
 **整理状态表与思考题时复核**　飞书方案修订 154、手册 29 与本地一致。`GOPROXY=off RP_LIVE=0 GOFLAGS='-mod=readonly -count=1' make verify` 通过。另用 `go test -mod=readonly -race -count=1` 复跑原生包的 `TestPrepareBatch*`、`TestRunToolRound*` 和模型适配层的 `TestToToolChoice`、`TestGenerateBeforeSend`、`TestGenerateFailures`、`TestGenerateCancelInFlight`，均通过。复核了 D03 与相关工程决策的本地链接和锚点。此次未重跑临时协议实验，未请求真实模型或 GitHub。适配层能正确发送禁用策略，外层何时采用该策略仍待确认。
+
+<a name="d03-loop-tests"></a>
+
+**带预算的原生循环 · 起点 `947e0ee`**　先写测试，首次编译缺少 `taskState.modelRemaining`、`runLoop` 和预算错误。接入[自动循环](#d03-loop)后，把截断纯文本和带调用的截断回复用例从工具轮次移到模型回复入口。前者仍为 `errReplyTruncated`，后者仍为 `errInvalidReply`，两者都在工具查表之前停止。
+
+| 专项 | 验证结果 |
+| --- | --- |
+| [逐次请求与消息](../internal/runtime/native/loop_test.go#L35) | 无调用、一轮工具、同轮同参双调用和连续五轮工具均能返回候选。初始 6 / 12，前五次各查一次根目录，第六次禁用工具，最终余 0 / 7。每次进入模型时核对已扣次数、完整前缀、原始助手消息与逐条结果。 |
+| [启动和回复异常](../internal/runtime/native/loop_test.go#L126) | 模型余额为零时不调用。失败、超时、禁用后仍请求工具、超额、缺号、重号、未知工具和截断均未查表。已进入 `Generate` 的失败仍扣一次，[未装配模型](../internal/runtime/native/loop_test.go#L177)不扣。 |
+| [首轮成功后中止](../internal/runtime/native/loop_test.go#L188) | 第二轮复用 ID 时两轮合计启动一次工具，第二轮越权时合计启动两次。两组都只请求两次模型，第一轮历史和 `E1` 保留。 |
+| [父任务取消与超时](../internal/runtime/native/loop_test.go#L229) | 启动前取消，额度不变。虚拟时钟推进到截止时间，模型仍返回正文，循环丢弃迟到结果并返回 `context.DeadlineExceeded`，已消耗的额度保留。 |
+
+**本地协议实验**　临时 `go test -overlay -race -count=5 -run '^TestD03LoopLastRequestWire$'`。每次只调用一次 `runLoop`，由 D01 的 [NewChatModel](../internal/model/client.go#L29) 请求本机 HTTP 服务，使用 D02 注册表和 `list_tree`，目录读取由测试提供。正常回答和禁用后仍请求工具两组各通过 5 轮。两组都发两次 POST，保留工具声明，策略从 `auto` 变为 `none`。原助手正文、实参内空白、两个调用 ID 和两份结果均一致。合计查表、执行和模拟读取各两次，未经过 GitHub 缓存。两组的[历史与余额变化](#d03-loop)已逐项核对。临时文件已清理。
+
+**回归与边界**　`GOPROXY=off RP_LIVE=0 go test -mod=readonly -race -shuffle=on -count=20 -run '^TestRunLoop' ./internal/runtime/native` 通过。原生包 30 个测试函数、102 个子用例通过，语句覆盖率 99.4%。六包离线 `go test -race`、`go vet` 和 `make verify` 通过。尚未限制 `BAD_ARGS` 的修正次数，未接入超时退避、动态系统提示词、答案校验、对外停止原因或 `ask`。本地协议实验没有调用真实模型或 GitHub，D03 完整脱敏回放和真实联调均未验收。
 
 <a name="d03-learning"></a>
 
@@ -598,7 +648,7 @@ GOPROXY=off RP_LIVE=0 go test -count=1 -v -mod=readonly \
 
 **正确答案**　先校验整轮 ID，再执行第一项。缺失、空白或重复时拒绝整批，不执行工具、不发送半轮历史。同名同参但 ID 不同时保留两次请求，按原顺序各回填一条关联原 ID 的 `tool` 消息。
 
-**注意事项**　边检查边执行可能在发现第二项有误前消耗 GitHub 配额。接入循环后，对无效批次应断言工具执行次数为零。对有效批次应核对每个 ID 与正文，命中缓存仍须完整回填。见[同轮反例](#d03-call-ids)。
+**注意事项**　边检查边执行可能在发现第二项有误前消耗 GitHub 配额。[自动循环测试](#d03-loop-tests)已核对无效编号时查表和执行均为零。对有效批次应核对每个 ID 与正文，命中缓存仍须完整回填。见[同轮反例](#d03-call-ids)。
 
 #### 6. 同一次 ask 跨轮复用编号与独立查询同号，如何区分？
 
@@ -674,23 +724,25 @@ GOPROXY=off RP_LIVE=0 go test -count=1 -v -mod=readonly \
 
 <a name="d03-budget-exercise"></a>
 
-**第 18–21 题共用场景**　同一次 `ask` 要求查询 Eino 根目录并定位 `compose/`。上限为 6 次模型请求、12 次工具调用，已发 5 次模型请求，工具还剩 8 次，已有部分证据。以下区分[方案约束](feishu/TECHNICAL_PLAN.md#L615)和[待确认的收尾策略](#d03-model-budget)，外层循环尚未验收。
+**第 18–21 题共用场景**　同一次 `ask` 要求查询 Eino 根目录并定位 `compose/`。上限为 6 次模型请求、12 次工具调用，已发 5 次模型请求，工具还剩 8 次，已有部分证据。以下区分[方案约束](feishu/TECHNICAL_PLAN.md#L615)和[包内已采用的收尾策略](#d03-model-budget)。
+
+**题设与实测**　模型余 1 次、工具余 8 次是给定的起始状态。当前循环每次继续前至少执行一次工具，尚无只重试模型的分支。从 6 / 12 开始连走五轮、每轮一次工具，实测第六次请求前余 1 / 7。两种余额下都应保留最后一次生成机会。
 
 #### 18. 第六次请求还允许调用工具吗？选 Auto 还是 Forbidden？
 
-**参考答案**　建议普通轮次用默认的 `ToolChoiceAuto`，第六次保留声明并传 `WithToolChoice(core.ToolChoiceForbidden)`。这次请求带上完整历史，要求模型只用已有证据回答，缺什么写入 `unknowns`。若再请求一次 `list_tree`，得到的结果需要第七次模型请求才能被模型使用。
+**正确答案与取舍**　普通轮次用默认的 `ToolChoiceAuto`。当前循环在第六次保留声明并传 `WithToolChoice(core.ToolChoiceForbidden)`，把完整历史交给模型。后续系统提示词还要要求它根据已有证据回答，缺什么写入 `unknowns`。`Auto` 仍可能直接回答，也可能再次请求 `list_tree`。后一条路径需要第七次模型请求才能用上新结果。选择禁用工具的代价是少一次补查机会。
 
-**注意事项**　[已有声明时禁用映射为 none](../internal/model/tool_choice_test.go#L23)。应用也要把本轮可执行的候选设为空，模型仍发起调用时拒绝执行。仅把 [AllowedToolNames](../internal/core/model.go#L33) 留空，在自动模式下仍允许全部已声明工具。保留最后一次回答机会是建议，方案只约定了[工具选择的语义](feishu/TECHNICAL_PLAN.md#L644)。
+**注意事项**　[已有声明时禁用映射为 none](../internal/model/tool_choice_test.go#L23)。应用在[执行前](../internal/runtime/native/loop.go#L55)检查 `canCallTools`，若为假则直接拒绝整批。仅把 [AllowedToolNames](../internal/core/model.go#L33) 留空，在自动模式下仍允许全部已声明工具。预留最后一次回答机会是项目选择，方案约定了[工具选择的语义](feishu/TECHNICAL_PLAN.md#L644)。
 
 #### 19. 若第六次仍允许工具，执行完成后已无模型额度，怎么办？
 
-**正确答案**　不能发第七次请求。假设本轮仅请求一次并已完整回填，模型额度为 0，工具额度从 8 降到 7。保留已接纳的 ID、实际消耗及完整历史和正式证据，明确哪些材料已取得、哪些结论还缺依据。若预算阻止继续生成，按[终止规则](feishu/TECHNICAL_PLAN.md#L683)报告 `budget_exhausted`。不能将目录返回值包装成模型已经给出的答案。
+**正确答案**　结束本次 `ask`，不能发第七次请求。D03 没有暂停后补充额度再恢复的机制。假设本轮仅调用一次工具并已完整回填，模型额度为 0，工具额度从 8 降到 7。保留已接纳的 ID、实际消耗、完整历史和正式证据，用于本次任务收尾。按[终止规则](feishu/TECHNICAL_PLAN.md#L683)报告 `budget_exhausted`，说明已有依据及缺口。写入任务历史不等于模型已读到结果，也不意味着跨任务持久化。不能将目录返回值包装成模型已经给出的答案。
 
 **注意事项**　若还没开始执行，建议先判断是否还有生成机会，避免启动模型无法使用的调用。若该轮已禁用工具却收到调用，应拒绝违规请求。若第六次直接返回可验证的完整答案，则按正常答案处理。区分“刚好用完”和“因预算不足无法继续”。
 
 #### 20. 若工具额度恰好用完，模型还有额度，要立即终止吗？
 
-**参考答案**　若上一轮已经完整写入，任务仍有效，可禁用工具，使用剩余模型额度收尾。已有 `E1` 能证实 `compose/` 就据此作答。证据不够时按[输出约定](feishu/TECHNICAL_PLAN.md#L675)写明缺口，没有可支持的结论则 `claims=[]`。若必须补查却受预算阻断，应说明预算限制。
+**正确答案**　工具额度恰好用完时仍可生成答案。若上一轮已经完整写入，任务仍有效，禁用工具并使用剩余模型额度收尾。例如第五次请求后工具余额从 1 降到 0，`E1` 已能证实 `compose/`，第六次只需读历史。证据不够时按[输出约定](feishu/TECHNICAL_PLAN.md#L675)写明缺口，没有可支持的结论则 `claims=[]`。若必须补查却受预算阻断，应说明预算限制。
 
 **注意事项**　只剩一次工具额度却收到两项请求，已触发整轮超额拒绝，不能拆批或追加请求绕过限制。越权、任务取消、依赖故障等已有停止原因优先处理。工具余额为零本身无法证明答案完整，也不能据此推断正常查证后没有依据。
 
@@ -698,9 +750,9 @@ GOPROXY=off RP_LIVE=0 go test -count=1 -v -mod=readonly \
 
 **正确答案**　外层先检查上下文、剩余次数及本层能判断的请求条件。决定发起时，在调用 `Generate` 前扣一次。进入第六次调用时余额从 1 变成 0，仍要处理这次返回。超时、请求失败或回复无效都不返还已用次数。若外层在调用前已因取消退出，余额仍为 1。
 
-**注意事项**　只在成功时计数会让连续失败绕过上限。每次修正或重试都消耗对应预算。一次 `Generate` 与实际 HTTP 次数要分开观测，[D01 适配器](../internal/model/generate.go#L24)可能在本地构造请求时失败，发送时设 30 秒上限并禁用 SDK 自动重试。工具额度只在进入 `Execute` 前另扣。
+**注意事项**　只在成功时计数会让连续失败绕过上限。每次修正或重试都消耗对应预算。一次 `Generate` 与实际 HTTP 次数要分开观测，[D01 适配器](../internal/model/generate.go#L24)可能在本地构造请求时失败，发送时设 30 秒上限并禁用 SDK 自动重试。工具额度只在进入 `Execute` 前另扣。若第六次请求超时，保留超时原因，不能因剩余次数为零而覆盖它。
 
-**待验证**　接入外层循环后，用可控模型记录实际请求数、工具选择、历史和停止原因，覆盖第六次正常完成、禁用后仍返回调用、工具余额为零、整轮超额、请求前取消和调用失败。以上为自测整理，D03 本人独立讲解尚未验收。
+**验证范围**　[可控模型和本地 HTTP 实验](#d03-loop-tests)已覆盖第六次正常返回候选、禁用后仍返回调用、工具余额为零、整轮超额、请求前取消和调用失败。最终答案与对外停止原因仍待验收。以上为自测整理，D03 本人独立讲解尚未验收。
 
 <a name="d02"></a>
 
