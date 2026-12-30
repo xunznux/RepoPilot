@@ -1,10 +1,10 @@
 # RepoPilot 开发记录
 
-**当前进度**　[D03 · 手写最小 ReAct 循环](#d03) · `IN_PROGRESS` · FR03、FR07 · `feat/d03-react-loop` 从已合入 D02 的 `main`（`ad8b1a3`）开出。[单轮模型响应分类](#d03-branch)已提交为 `2933cb2`，[同轮 ID 校验](#d03-call-ids)已提交为 `917495e`。[任务级跨轮查重](#d03-id-scope)已实现并单测，尚未接入循环。CLI 目前只支持 `doctor`。
+**当前进度**　[D03 · 手写最小 ReAct 循环](#d03) · `IN_PROGRESS` · FR03、FR07 · `feat/d03-react-loop` 从已合入 D02 的 `main`（`ad8b1a3`）开出。[单轮模型响应分类](#d03-branch)已提交为 `2933cb2`，[同轮 ID 校验](#d03-call-ids)为 `917495e`，[任务级跨轮查重](#d03-id-scope)为 `06396e0`。[单条工具消息转换](#d03-tool-message)已实现并单测。尚未接入循环，CLI 只支持 `doctor`。
 
-**最近验证**　[跨轮查重与任务隔离](#d03-task-id-tests)通过 30 轮竞态检测。补测原始 ID 后，五种临时错误实现均被检出。六个包离线竞态检查、`go vet` 和 `make verify` 通过。D03 端到端回放和真实模型闭环均未验收。
+**最近验证**　[工具结果转换与本地 HTTP 检查](#d03-tool-message-tests)通过。成功与参数错误各核对一次 SDK 请求，检出九种临时错误实现。六个包离线竞态检查、`go vet` 和 `make verify` 通过。D03 端到端回放和真实模型闭环均未验收。
 
-**下一步**　在 `native` 中实现[一次调用的结果回填](#d03-tool-message)，用根目录成功和缺少 `path` 的失败分别核对原 ID、正文和证据。收尾时核对[会话与任务关系图、分层架构图](#d03-summary-figure)。
+**下一步**　推演本次任务怎样给 `tree` 证据编号并按 ID 查回。以同轮两次查询根目录为例，区分调用配对、缓存复用和最终引用。收尾时核对[会话与任务关系图、分层架构图](#d03-summary-figure)。
 
 **阻塞**　离线推演和开发无阻塞。`make doctor` 提示当前终端缺少 `RP_CHAT_BASE_URL`、`RP_CHAT_MODEL`、`RP_CHAT_KEY`，真实模型联调前需恢复运行配置。
 
@@ -46,6 +46,8 @@ FR03 源码问答、FR07 自主查证 · P0 · 2026-12-30 开工 · [D03 计划]
 - [x] 独立测试单次生成的结果，区分失败、工具请求、候选答案和截断回复。
 - [x] 单独校验同轮全部调用 ID，拒绝缺失、空白和重复，保留同名同参但编号不同的请求。
 - [x] 以每个任务独占的集合验证跨轮查重、独立任务同号和整批失败后状态不变。
+- [x] 将一次可回填的结果转换成 `tool` 消息，核对成功与参数错误的原始调用 ID、正文和证据字段。
+- [ ] 为本次任务登记目录证据，按模型引用的编号查回，拒绝未知编号。
 - [ ] 接入实际循环，覆盖无调用、一次调用、连续多轮和异常结束。
 - [ ] 接入整轮 ID 校验，失败时断言工具执行次数为零。通过后按名称找工具，同轮串行执行。核对下一次请求中的完整历史，同名同参的不同 ID 也各有一条对应结果。
 - [ ] 验证缺失或重复 ID、未知工具、非法参数、越权、工具与模型故障、预算、超时及取消。不得把半轮历史发给模型。
@@ -212,21 +214,37 @@ WeKnora `3d8a8142` 的 [runToolCallAnswered](https://github.com/Tencent/WeKnora/
 
 #### 从 ToolResult 到下一次模型请求，谁负责配对，谁负责转换协议？
 
-**当前六个 Go 包的关系**　用 `go list -f '{{.ImportPath}} {{.Imports}}' ./...` 核对生产依赖。[CLI](../cmd/repopilot/main.go#L31) 目前只有 `doctor`，使用 `model` 探测模型、`source/github` 读取清单、`tools` 提供[工具声明](../cmd/repopilot/doctor.go#L77)。`runtime/native` 已有响应分类和 ID 校验，尚未与 CLI 相连。这五个包都使用 `core`。模型适配、工具、数据源之间没有相互导入。D02 的[目录回放](../internal/source/github/tree_acceptance_test.go#L98)将 `reader.ReadDir` 传给 [NewListTree](../internal/tools/list_tree.go#L31)，工具通过 [ReadDirFunc](../internal/tools/list_tree.go#L17) 读取目录。
+**当前六个 Go 包的关系**　用 `go list -f '{{.ImportPath}} {{.Imports}}' ./...` 核对生产依赖。[CLI](../cmd/repopilot/main.go#L31) 目前只有 `doctor`，使用 `model` 探测模型、`source/github` 读取清单、`tools` 提供[工具声明](../cmd/repopilot/doctor.go#L77)。`runtime/native` 已有响应分类、ID 校验和单条结果转换，尚未与 CLI 相连。这五个包都使用 `core`。模型适配、工具、数据源之间没有相互导入。D02 的[目录回放](../internal/source/github/tree_acceptance_test.go#L98)将 `reader.ReadDir` 传给 [NewListTree](../internal/tools/list_tree.go#L31)，工具通过 [ReadDirFunc](../internal/tools/list_tree.go#L17) 读取目录。
 
 | 环节 | 输入与输出 | 谁掌握必要信息 |
 | --- | --- | --- |
 | 工具执行，已有 | [Lookup](../internal/tools/registry.go#L70) 按名称找工具。[Execute](../internal/core/tool_execution.go#L13) 接收上下文、授权与参数，返回 `ToolResult, error` | 工具知道目录读取结果。它没有收到模型调用 ID。 |
-| 结果配对，D03 待接入 | 原始 `ToolCall` 和可回填结果组成 [core.Message](../internal/core/message.go#L57)，角色为 `tool`，`ToolCallID` 引用 `call.ID` | 原生循环持有原请求、证据和历史。先保留完整的助手消息，再按调用顺序各追加一条结果。结果引用旧 ID，不再查重登记。 |
+| 单条转换已实现，整批配对待接入 | [buildToolMessage](../internal/runtime/native/tool_message.go#L50) 用 `call.ID` 和可回填结果构造 [core.Message](../internal/core/message.go#L57)，角色为 `tool` | 原生循环负责保留完整的助手消息，按调用顺序各追加一条结果。结果引用旧 ID，不再查重登记。单条转换无法识别调用方传错的非空编号。 |
 | 协议转换，已有 | [Generate](../internal/model/generate.go#L24) 经 [buildRequest](../internal/model/request.go#L25)、[toMessages](../internal/model/message.go#L23) 调用 [toToolResultMessage](../internal/model/message.go#L114) | 模型适配器把已有正文和 ID 交给 SDK。两条结果互换 ID 依然可能通过单条格式检查。 |
 
-**正文要保留哪些事实**　按[结果约定](feishu/TECHNICAL_PLAN.md#L613)和[消息示例](feishu/TECHNICAL_PLAN.md#L632)，`Content` 是含 `code`、`summary`、`retryable`、`truncated`、`evidence` 的 JSON 字符串。[ToolResult](../internal/core/tool_execution.go#L20) 与 [Evidence](../internal/core/evidence.go#L4) 没有 JSON 标签，直接序列化会沿用 Go 字段名，也会带出与目录无关的字段。按用途显式选取授权后的证据，外层消息交给 SDK 编码。
+**正文要保留哪些事实**　按[结果约定](feishu/TECHNICAL_PLAN.md#L613)和[消息示例](feishu/TECHNICAL_PLAN.md#L632)，`Content` 是含 `code`、`summary`、`retryable`、`truncated`、`evidence` 的 JSON 字符串。[ToolResult](../internal/core/tool_execution.go#L20) 与 [Evidence](../internal/core/evidence.go#L4) 没有 JSON 标签，直接序列化会沿用 Go 字段名，也会带出与目录无关的字段。按用途显式选取授权后的证据，外层消息交给 SDK 编码。[结果正文](../internal/runtime/native/tool_message.go#L15)和[目录证据](../internal/runtime/native/tool_message.go#L30)的 11 个字段已逐项注释。
 
 **反例**　[treeResult](../internal/tools/list_tree.go#L177) 先按权限过滤，再排序去重，最多保留 100 项。成功摘要固定为“已列出可见的直接子项”。本次[脱敏回放](../internal/source/github/tree_acceptance_test.go#L114)的 `compose/` 在 `Evidence[0].Text` 中，`Path` 是 `.`。仅发摘要会丢掉目标路径。工具返回时尚未分配证据 ID。后续需按[答案约定](feishu/TECHNICAL_PLAN.md#L681)登记这份目录证据，供模型引用。示例 `E1` 指向依据，`call_001` 指向请求。截断后仍能确认已见项，缺项不能证明不存在。旧轮次压缩留到 [D16](feishu/TECHNICAL_PLAN.md#L962)。
 
 **失败如何配对**　`call_001` 请求 `list_tree({})`。[D01](../internal/model/response.go#L126)接受 JSON 对象，[D02](../internal/tools/list_tree.go#L95)因缺少 `path` 返回 `BAD_ARGS`、[固定字段提示](../internal/tools/list_tree_args.go#L8)、`Retryable=true` 和空的 Go 错误，无证据、无读取。按[错误分类](feishu/TECHNICAL_PLAN.md#L423)，应以原 ID 回填失败，在预算内允许模型修正一次。修正后的 `{"path":"."}` 属于新请求，应使用新 ID。越权或调用方取消时终止，不把底层错误原文交给模型。
 
-**参考实现**　Eino [ToolsNode.Invoke](https://github.com/cloudwego/eino/blob/2a53e467b071335fc9010f829f7a9aae76743668/compose/tool_node.go#L1232-L1241) 将普通输出和任务 ID 交给 [ToolMessage](https://github.com/cloudwego/eino/blob/2a53e467b071335fc9010f829f7a9aae76743668/schema/message.go#L1158-L1168)。eino-ext [genRequest](https://github.com/cloudwego/eino-ext/blob/03db0f5c5bdf69f798db7ca6418fa499cf86a228/libs/acl/openai/chat_model.go#L707-L714) 再映射已有消息。WeKnora [appendToolResults](https://github.com/Tencent/WeKnora/blob/3d8a814284a4622f48c9353df37044d3c8265142/internal/agent/observe.go#L1103-L1118) 先追加助手消息，再按工具取得面向模型的正文，逐项写入原编号。RepoPilot 沿用这种职责划分，D03 只处理串行批次和目录证据。
+**单步调试**　[测试](../internal/runtime/native/tool_message_test.go#L39)收窄授权到 `compose/`、`schema/`，模拟任务为证据赋值 `E7`。这个编号由测试提供，实际证据登记尚未实现。按 [ADR-023](DECISIONS.md#adr-023) 观察两个编号在编码前后的去向。
+
+```text
+call.ID = "call_001"                 result.Evidence[0].ID = "E7"
+         │                                   │
+         │                              选取目录字段，编码正文
+         ▼                                   ▼
+core.Message{Role: RoleTool, ToolCallID: "call_001", Content: JSON 字符串}
+         │
+         └─ SDK 发送 → tool_call_id = "call_001"
+                       content 解码一次 → evidence[0].id = "E7"
+                                          evidence[0].text = "compose/\nschema/"
+```
+
+**越权时怎样关联**　[D02 的并发实验](#d02-learning)证明了按完成顺序分配结果会错配。当时推演把被拒绝的结果也回填。依照[错误约定](feishu/TECHNICAL_PLAN.md#L613)，越权时仍需在本地识别哪次调用被拒绝，外层应直接终止，不发起下一轮生成。[单条转换](../internal/runtime/native/tool_message.go#L70)也拒绝把 `FORBIDDEN` 当作可回填正文。真实的终止原因应由外层从原结果识别，不能等到转换失败才判断。
+
+**参考实现**　Eino [ToolsNode.Invoke](https://github.com/cloudwego/eino/blob/2a53e467b071335fc9010f829f7a9aae76743668/compose/tool_node.go#L1232-L1241) 将普通输出和调用 ID 交给 [ToolMessage](https://github.com/cloudwego/eino/blob/2a53e467b071335fc9010f829f7a9aae76743668/schema/message.go#L1158-L1168)。eino-ext [genRequest](https://github.com/cloudwego/eino-ext/blob/03db0f5c5bdf69f798db7ca6418fa499cf86a228/libs/acl/openai/chat_model.go#L707-L714) 再映射已有消息。WeKnora [appendToolResults](https://github.com/Tencent/WeKnora/blob/3d8a814284a4622f48c9353df37044d3c8265142/internal/agent/observe.go#L1103-L1118) 先追加助手消息，再按工具取得面向模型的正文，逐项写入原编号。[ModelToolResultForTool](https://github.com/Tencent/WeKnora/blob/3d8a814284a4622f48c9353df37044d3c8265142/internal/modelcontext/registry.go#L302-L340) 还处理不同工具的私有标识。RepoPilot 的 D03 只需显式选出目录证据字段。
 
 <a name="d03-principles"></a>
 
@@ -282,7 +300,9 @@ WeKnora `3d8a8142` 的 [runToolCallAnswered](https://github.com/Tencent/WeKnora/
 
 #### D03-P08 · 把结果关联放在持有请求的一层，把协议映射留给适配器
 
-**既有契约，回填待实现**　沿用 [ADR-010](DECISIONS.md#adr-010) 和 [ADR-011](DECISIONS.md#adr-011)。同一工具可独立执行，也可由模型多次请求。让持有请求的调用方决定结果归属和必须保留的证据，换模型协议时就能复用这些判断。代价是需要分别验证[两次转换](#d03-tool-message)。上层用两次同名调用核对每个编号和证据，适配器用已配好的消息检查请求字段。单测 SDK 编码无法发现目录结果互换或只剩摘要。
+**单条转换已验证，整轮待接入**　沿用 [ADR-010](DECISIONS.md#adr-010) 和 [ADR-011](DECISIONS.md#adr-011)。同一工具可独立执行，也可由模型多次请求。让持有请求的调用方决定结果归属和必须保留的证据，换模型协议时就能复用这些判断。代价是需要分别验证[两次转换](#d03-tool-message)。[本地请求](#d03-tool-message-tests)已核对每条消息的正文和原始编号，后续还须在同一轮用两次同名调用核对每个编号与结果。单测 SDK 编码无法发现目录结果互换或只剩摘要。
+
+**用独立预期验证外发范围**　[测试](../internal/runtime/native/tool_message_test.go#L66)刻意在内部证据中填入 URL、Blob 和排名，再把正文解码成独立的键值集合逐项比较。若用生产结构体解码后只检查目录名，多余字段可能被忽略。独立预期需要随协议更新，能阻止新增内部字段意外改变模型输入。见 [ADR-023](DECISIONS.md#adr-023)。
 
 <a name="d03-tests"></a>
 
@@ -339,6 +359,19 @@ GOPROXY=off RP_LIVE=0 go test -count=1 -v -mod=readonly \
 **验证边界**　设置 `GOPROXY=off RP_LIVE=0`。`go test -mod=readonly -count=1 -v -cover ./internal/runtime/native` 的 7 个测试函数、37 个子用例通过，当前包语句覆盖率 100%。`go test -mod=readonly -race -count=30 -shuffle=on -run '^TestTaskCallIDs' ./internal/runtime/native`、全量离线竞态检查和 `go vet` 均通过。没有并发写同一张表。尚未在实际循环中验证任务状态的创建与释放、工具执行次数或消息回填。未请求真实模型。
 
 **回填前的契约复测**　在相同离线环境下运行 `go test -mod=readonly -count=1 -v -run '^(TestToToolResultMessage|TestToToolResultMessageInvalid|TestListTreeReplay|TestListTreeRejectsBeforeRead|TestListTreeFiltersBeforeLimit|TestListTreeIncompleteAndEmpty|TestListTreeCancellation)$' ./internal/model ./internal/tools ./internal/source/github`。7 项通过。[适配器测试](../internal/model/message_test.go#L231)使用手写正文。[工具测试](../internal/tools/list_tree_test.go#L40)验证非法参数和越权均未读取目录。根目录回放核对了 6 个可见项和锁定提交。尚未验证 D03 从工具返回值自动生成消息。
+
+<a name="d03-tool-message-tests"></a>
+
+**单条工具消息 · 起点 `06396e0`**　用本地 `lark-cli` 复核技术方案修订 154 和手册修订 29。先写测试，因函数和错误未定义而编译失败。实现后运行 `GOPROXY=off RP_LIVE=0 go test -mod=readonly -count=1 -v -run '^TestBuildToolMessage' ./internal/runtime/native`。[工具直调](../internal/runtime/native/tool_message_test.go#L20)、[字段筛选](../internal/runtime/native/tool_message_test.go#L66)、[无证据状态](../internal/runtime/native/tool_message_test.go#L93)和[拒绝分支](../internal/runtime/native/tool_message_test.go#L112)通过。后一项证据缺号时返回消息零值，编码失败时不回显原文。
+
+**本地 HTTP 核对**　用临时 `go test -race -overlay` 运行 `TestD03ToolMessageWire`。两组独立测试均手工提供系统要求、问题和助手调用，实际执行 `list_tree`，用新函数生成第四条消息，调用 D01 的 `Generate`。本地 `httptest` 服务各收到一次 POST，原请求的名称、参数和 ID 保留，`tool_call_id` 与原 ID 相同，`content` 一次解码得到对象。
+
+| 请求 | 模拟目录读取次数 | HTTP 请求中的工具结果 |
+| --- | --- | --- |
+| `call_001`，`{"path":"."}` | 1 | `OK`，测试赋值的 `E7` 指向锁定提交下的根目录，只有 `compose/` 和 `schema/` 两个获准目录 |
+| `call_002`，`{}` | 0 | `BAD_ARGS`，保留字段提示和 `retryable=true`，`evidence=[]` |
+
+**反例与复测边界**　临时覆盖分别模拟改写调用 ID、用调用 ID 代替证据 ID、只发摘要、丢弃截断标记、复用首项证据号、多发 URL、重复编码、接纳空白证据号、在错误中回显未知状态。九种变体均被检出，临时文件已清理。原生包 11 个测试函数、53 个子用例通过，语句覆盖率 100%。全量离线竞态检查、`go vet` 与 `make verify` 通过。D02 根目录脱敏回放通过，真实 GitHub 测试按开关跳过。本地 HTTP 核对没有运行真实模型、自动维护历史或验收 D03 的同轮双调用回放。
 
 <a name="d03-learning"></a>
 
