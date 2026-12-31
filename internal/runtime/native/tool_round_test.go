@@ -41,7 +41,7 @@ func TestRunToolRoundListTree(t *testing.T) {
 				scope:          core.Scope{Repos: []core.Repo{repo}},
 				modelRemaining: 2, // 本轮生成已完成，另留一次生成修正请求和一次回答的机会。
 				messages: []core.Message{
-					{Role: core.RoleSystem, Content: "只查询授权目录"},
+					// 每轮的系统提示在请求模型时才加入，执行工具期间只保存任务历史。
 					{Role: core.RoleUser, Content: "查询 Eino 根目录并列出 compose 所在路径。"},
 				},
 			}
@@ -53,7 +53,7 @@ func TestRunToolRoundListTree(t *testing.T) {
 				if name != repo.Name || sha != repo.SHA || dir != "." {
 					t.Fatal("只应读取已授权的根目录")
 				}
-				if state.tools.remaining != 5-reads || len(state.messages) != 2 || len(state.evidence.trees) != 0 {
+				if state.tools.remaining != 5-reads || !reflect.DeepEqual(state.messages, before) || len(state.evidence.trees) != 0 {
 					t.Fatal("调用前应已扣减额度，整轮完成前不能发布部分消息或证据")
 				}
 				return core.TreeListing{Entries: []core.TreeEntry{
@@ -81,12 +81,12 @@ func TestRunToolRoundListTree(t *testing.T) {
 				}
 				return
 			}
-			if err != nil || len(state.messages) != 5 || !reflect.DeepEqual(state.messages[:2], before) {
+			if err != nil || len(state.messages) != len(before)+3 || !reflect.DeepEqual(state.messages[:len(before)], before) {
 				t.Fatalf("应在原有历史后追加完整三条消息，得到错误 %v", err)
 			}
 			want := roundAssistant("call_001", "call_002")
 			want.ToolCalls[1].Function.Arguments = []byte(tc.args)
-			if !reflect.DeepEqual(state.messages[2], want) || !reflect.DeepEqual(assistant, want) {
+			if !reflect.DeepEqual(state.messages[len(before)], want) || !reflect.DeepEqual(assistant, want) {
 				t.Fatal("原助手的正文、调用、参数和响应元数据均须保留")
 			}
 			entry, ok := state.evidence.lookup("E1")
@@ -94,7 +94,7 @@ func TestRunToolRoundListTree(t *testing.T) {
 				t.Fatal("本轮只应发布一份可反查的 E1")
 			}
 			for i, code := range []string{"OK", tc.code} {
-				msg := state.messages[i+3]
+				msg := state.messages[len(before)+1+i]
 				var body toolMessageContent
 				if msg.Role != core.RoleTool || msg.ToolCallID != want.ToolCalls[i].ID ||
 					json.Unmarshal([]byte(msg.Content), &body) != nil || body.Code != code {

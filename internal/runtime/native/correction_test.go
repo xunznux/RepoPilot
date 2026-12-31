@@ -48,7 +48,7 @@ func TestRunLoopCorrectionLimit(t *testing.T) {
 			}
 			state := taskState{
 				modelRemaining: 6, scope: core.Scope{Repos: repos}, tools: taskTools{remaining: 12, lookup: registry.Lookup},
-				messages: []core.Message{{Role: core.RoleSystem, Content: "只查询授权目录"}, {Role: core.RoleUser, Content: "查询根目录并列出 compose 所在路径"}},
+				messages: []core.Message{{Role: core.RoleUser, Content: "查询根目录并列出 compose 所在路径"}},
 			}
 			generations := 0
 			model := loopModelFunc(func(_ context.Context, history []core.Message, opts core.Options) (core.Message, error) {
@@ -73,13 +73,14 @@ func TestRunLoopCorrectionLimit(t *testing.T) {
 						t.Fatal("修正失败后应带着完整历史禁用工具收尾")
 					}
 					checkBadArgs(t, history[3], "call_001", true)
+					checkAskPrompt(t, history, 4, 10, core.ToolChoiceForbidden)
 					checkBadArgs(t, history[5], "call_002", false)
 					return tc.last, nil
 				}
 			})
 			got, err := state.runLoop(t.Context(), model, registry.Specs())
 			if !errors.Is(err, tc.want) || generations != 3 || state.modelRemaining != 3 || state.tools.remaining != 10 ||
-				len(state.tools.ids.seenIDs) != 2 || len(state.evidence.trees) != 0 || len(state.messages) != 6 {
+				len(state.tools.ids.seenIDs) != 2 || len(state.evidence.trees) != 0 || len(state.messages) != 5 {
 				t.Fatalf("应只生成三次、执行两次、无证据，得到 %v", err)
 			}
 			if (tc.want == nil && got.Content != tc.last.Content) || (tc.want != nil && got.Role != "") {
@@ -107,6 +108,7 @@ func TestRunLoopCorrectionBatch(t *testing.T) {
 		t.Fatal(err)
 	}
 	state := taskState{scope: core.Scope{Repos: repos}, modelRemaining: 6, tools: taskTools{remaining: 12, lookup: registry.Lookup}}
+	state.messages = []core.Message{{Role: core.RoleUser, Content: "查询根目录和 compose 目录"}}
 	generations := 0
 	model := loopModelFunc(func(_ context.Context, history []core.Message, opts core.Options) (core.Message, error) {
 		generations++
@@ -120,11 +122,11 @@ func TestRunLoopCorrectionBatch(t *testing.T) {
 			first.ToolCalls[1].Function.Arguments = []byte(`{"path":123}`)
 			return first, nil
 		case 2:
-			if len(history) != 3 || state.tools.remaining != 10 {
+			if len(history) != 5 || state.tools.remaining != 10 {
 				t.Fatal("同轮两项错误应扣两次工具额度并保留两条结果")
 			}
-			checkBadArgs(t, history[1], "a", true)
-			checkBadArgs(t, history[2], "b", true)
+			checkBadArgs(t, history[3], "a", true)
+			checkBadArgs(t, history[4], "b", true)
 			return roundAssistant("c", "d"), nil
 		case 3:
 			next := roundAssistant("e")
@@ -135,10 +137,10 @@ func TestRunLoopCorrectionBatch(t *testing.T) {
 			next.ToolCalls[0].Function.Arguments = []byte(`{}`)
 			return next, nil
 		default:
-			if generations != 5 || opts.ToolChoice != core.ToolChoiceForbidden || len(history) != 10 {
+			if generations != 5 || opts.ToolChoice != core.ToolChoiceForbidden || len(history) != 12 {
 				t.Fatal("同一个任务不能在成功后重新获得修正机会")
 			}
-			checkBadArgs(t, history[9], "f", false)
+			checkBadArgs(t, history[11], "f", false)
 			return core.Message{Role: core.RoleAssistant, Content: "候选", ResponseMeta: &core.ResponseMeta{FinishReason: "stop"}}, nil
 		}
 	})
@@ -169,17 +171,18 @@ func TestCorrectionBudget(t *testing.T) {
 				return core.ToolResult{Code: "BAD_ARGS", Summary: "需要 path", Retryable: true}, nil
 			})
 			state.modelRemaining = tc.models
+			state.scope, state.messages = testAskInput()
 			calls := 0
 			model := loopModelFunc(func(_ context.Context, history []core.Message, opts core.Options) (core.Message, error) {
 				calls++
 				if calls == 1 {
 					return roundAssistant("a", "b"), nil
 				}
-				if calls != 2 || len(history) != 3 || (opts.ToolChoice == core.ToolChoiceAuto) != tc.allow {
+				if calls != 2 || len(history) != 5 || (opts.ToolChoice == core.ToolChoiceAuto) != tc.allow {
 					t.Fatal("修正提示与后续模型请求的策略应一致")
 				}
-				checkBadArgs(t, history[1], "a", tc.allow)
-				checkBadArgs(t, history[2], "b", tc.allow)
+				checkBadArgs(t, history[3], "a", tc.allow)
+				checkBadArgs(t, history[4], "b", tc.allow)
 				return core.Message{Role: core.RoleAssistant, Content: "缺少目录证据", ResponseMeta: &core.ResponseMeta{FinishReason: "stop"}}, nil
 			})
 			_, err := state.runLoop(t.Context(), model, []core.ToolSpec{tools.ListTreeSpec()})

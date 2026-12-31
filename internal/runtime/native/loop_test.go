@@ -50,17 +50,15 @@ func TestRunLoopHistory(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			calls, generations := 0, 0
+			scope, history := testAskInput()
 			state := testRoundState(tc.tools, func(context.Context) (core.ToolResult, error) {
 				calls++
 				return core.ToolResult{Code: "OK", Evidence: []core.Evidence{{
-					Kind: "tree", Repo: "cloudwego/eino", SHA: "test-sha", Path: ".", Text: "compose/",
+					Kind: "tree", Repo: "cloudwego/eino", SHA: scope.Repos[0].SHA, Path: ".", Text: "compose/",
 				}}}, nil
 			})
 			state.modelRemaining = tc.models
-			state.messages = []core.Message{
-				{Role: core.RoleSystem, Content: "只查询授权目录"},
-				{Role: core.RoleUser, Content: "查询 Eino 根目录并列出 compose 所在路径。"},
-			}
+			state.scope, state.messages = scope, history
 			prefix := slices.Clone(state.messages)
 			answer := core.Message{Role: core.RoleAssistant, Content: "候选回答", ResponseMeta: &core.ResponseMeta{FinishReason: "stop"}}
 			model := loopModelFunc(func(_ context.Context, history []core.Message, opts core.Options) (core.Message, error) {
@@ -76,6 +74,9 @@ func TestRunLoopHistory(t *testing.T) {
 				if opts.ToolChoice != choice || !reflect.DeepEqual(opts.Tools, specs) || len(opts.AllowedToolNames) != 0 {
 					t.Fatalf("第 %d 次的声明或工具策略错误，期望 %s", generations, choice)
 				}
+				// 只有本次请求的 system 会随预算变化，之后的用户问题和完整轮次必须原样保留。
+				checkAskPrompt(t, history, tc.models-i, tc.tools-calls, choice)
+				history = history[1:]
 				if len(history) < len(prefix) || !reflect.DeepEqual(history[:len(prefix)], prefix) {
 					t.Fatal("原有历史丢失或被改写")
 				}
@@ -155,6 +156,8 @@ func TestRunLoopRejected(t *testing.T) {
 				t.Fatal("本轮应在查表前被拒绝")
 				return nil, nil
 			}}}
+			state.scope, state.messages = testAskInput()
+			before := slices.Clone(state.messages)
 			generations := 0
 			model := loopModelFunc(func(context.Context, []core.Message, core.Options) (core.Message, error) {
 				generations++
@@ -163,7 +166,7 @@ func TestRunLoopRejected(t *testing.T) {
 			got, err := state.runLoop(t.Context(), model, []core.ToolSpec{tools.ListTreeSpec()})
 			if !errors.Is(err, tc.want) || !reflect.DeepEqual(got, core.Message{}) || generations != min(1, tc.models) ||
 				state.modelRemaining != tc.models-generations || state.tools.remaining != tc.tools || len(state.tools.ids.seenIDs) != 0 ||
-				len(state.messages) != 0 || len(state.evidence.trees) != 0 {
+				!reflect.DeepEqual(state.messages, before) || len(state.evidence.trees) != 0 {
 				t.Fatalf("实际请求 %d 次，错误 %v，期望 %v 且工具状态不变", generations, err, tc.want)
 			}
 		})
@@ -196,16 +199,18 @@ func TestRunLoopStopsAfterRound(t *testing.T) {
 	} {
 		t.Run(tc.id, func(t *testing.T) {
 			calls, generations := 0, 0
+			scope, history := testAskInput()
 			state := testRoundState(12, func(context.Context) (core.ToolResult, error) {
 				calls++
 				if calls == 1 {
 					return core.ToolResult{Code: "OK", Evidence: []core.Evidence{{
-						Kind: "tree", Repo: "cloudwego/eino", SHA: "test-sha", Path: ".", Text: "compose/",
+						Kind: "tree", Repo: "cloudwego/eino", SHA: scope.Repos[0].SHA, Path: ".", Text: "compose/",
 					}}}, nil
 				}
 				return core.ToolResult{Code: "FORBIDDEN"}, nil
 			})
 			state.modelRemaining = 6
+			state.scope, state.messages = scope, history
 			model := loopModelFunc(func(context.Context, []core.Message, core.Options) (core.Message, error) {
 				generations++
 				if generations == 1 {
@@ -215,7 +220,7 @@ func TestRunLoopStopsAfterRound(t *testing.T) {
 			})
 			_, err := state.runLoop(t.Context(), model, []core.ToolSpec{tools.ListTreeSpec()})
 			if !errors.Is(err, tc.want) || generations != 2 || state.modelRemaining != 4 || calls != tc.executed ||
-				state.tools.remaining != 12-calls || len(state.messages) != 2 || len(state.evidence.trees) != 1 {
+				state.tools.remaining != 12-calls || len(state.messages) != 3 || len(state.evidence.trees) != 1 {
 				t.Fatalf("第二轮失败应保留首轮历史及实际消耗，得到 %v", err)
 			}
 		})
@@ -231,6 +236,7 @@ func TestRunLoopContext(t *testing.T) {
 		ctx, cancel := context.WithTimeout(t.Context(), time.Second)
 		defer cancel()
 		state := taskState{modelRemaining: 1}
+		state.scope, state.messages = testAskInput()
 		model := loopModelFunc(func(callCtx context.Context, _ []core.Message, _ core.Options) (core.Message, error) {
 			if callCtx != ctx {
 				t.Fatal("应传入本次任务上下文")

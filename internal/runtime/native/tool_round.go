@@ -34,7 +34,7 @@ type taskState struct {
 	modelRemaining int            // 本任务还能调用 Generate 的次数。最后一次用于生成候选答案。
 	correction     argCorrection  // correctionAvailable 未用、correctionPending 待修正、correctionUsed 已用、correctionClosed 仅可回答。
 	tools          taskTools      // 预检时登记 ID，进入每次 Execute 前扣减工具额度，后续失败不撤销。
-	messages       []core.Message // 初始系统指令、用户问题和已完成轮次的消息，按下一次请求的顺序保存。
+	messages       []core.Message // 用户问题和已完成轮次的消息。每次请求的 system 由循环临时生成，不追加到这里。
 	evidence       taskEvidence   // 与已完成历史对应的任务证据表，不含中途终止的轮次产生的新证据。
 }
 

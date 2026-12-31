@@ -69,7 +69,6 @@ func TestRateLimitLoop(t *testing.T) {
 					scope: core.Scope{Repos: repos}, modelRemaining: 2,
 					tools: taskTools{remaining: tc.budget, lookup: registry.Lookup},
 					messages: []core.Message{
-						{Role: core.RoleSystem, Content: "只查询授权目录"},
 						{Role: core.RoleUser, Content: "查询 Eino 根目录并列出 compose 所在路径。"},
 					},
 				}
@@ -83,6 +82,7 @@ func TestRateLimitLoop(t *testing.T) {
 					if generations != 2 || len(history) != 4 || !reflect.DeepEqual(history[2], assistant) || opts.ToolChoice != core.ToolChoiceForbidden {
 						t.Fatal("重试期间不能调用模型，收尾时应保留完整的原始请求和一条结果")
 					}
+					checkAskPrompt(t, history, 1, tc.budget-tc.calls, core.ToolChoiceForbidden)
 					msg := history[3]
 					var body map[string]any
 					if msg.Role != core.RoleTool || msg.ToolCallID != "call_001" || json.Unmarshal([]byte(msg.Content), &body) != nil ||
@@ -109,7 +109,7 @@ func TestRateLimitLoop(t *testing.T) {
 					t.Fatalf("执行 %d 次，耗时 %v，余额 %d，错误 %v", calls, time.Since(start), state.tools.remaining, err)
 				}
 				if tc.cancel {
-					if !errors.Is(err, context.Canceled) || generations != 1 || len(state.messages) != 2 || len(state.evidence.trees) != 0 {
+					if !errors.Is(err, context.Canceled) || generations != 1 || len(state.messages) != 1 || len(state.evidence.trees) != 0 {
 						t.Fatal("退避时被取消应保留原始历史，禁止第二次生成")
 					}
 				} else if err != nil || generations != 2 || !reflect.DeepEqual(got, answer) {
@@ -136,17 +136,19 @@ func TestRateLimitTaskDeadline(t *testing.T) {
 			return core.ToolResult{Code: "RATE_LIMITED", Retryable: true, RetryAfter: 90 * time.Second}, nil
 		})
 		state.modelRemaining = 2
+		state.scope, state.messages = testAskInput()
 		model := loopModelFunc(func(ctx context.Context, messages []core.Message, _ core.Options) (core.Message, error) {
 			if deadline, ok := ctx.Deadline(); !ok || deadline.Sub(start) != 120*time.Second {
 				t.Fatal("两次生成应共用从任务开始计算的默认截止时间")
 			}
-			if len(messages) == 0 {
+			if len(messages) == 2 {
 				return roundAssistant("a", "b"), nil
 			}
+			checkAskPrompt(t, messages, 1, 1, core.ToolChoiceForbidden)
 			var first, second toolMessageContent
-			if len(messages) != 3 || messages[1].ToolCallID != "a" || messages[2].ToolCallID != "b" ||
-				json.Unmarshal([]byte(messages[1].Content), &first) != nil || first.Code != "EMPTY" ||
-				json.Unmarshal([]byte(messages[2].Content), &second) != nil || second.Code != "UNAVAILABLE" || second.Retryable {
+			if len(messages) != 5 || messages[3].ToolCallID != "a" || messages[4].ToolCallID != "b" ||
+				json.Unmarshal([]byte(messages[3].Content), &first) != nil || first.Code != "EMPTY" ||
+				json.Unmarshal([]byte(messages[4].Content), &second) != nil || second.Code != "UNAVAILABLE" || second.Retryable {
 				t.Fatal("两项应按原顺序分别回填空目录和限流结果")
 			}
 			return core.Message{Role: core.RoleAssistant, Content: "候选", ResponseMeta: &core.ResponseMeta{FinishReason: "stop"}}, nil
