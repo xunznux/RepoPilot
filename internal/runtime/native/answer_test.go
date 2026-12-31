@@ -21,27 +21,28 @@ func testRootAnswer(hasEvidence bool) (core.Message, answerCandidate) {
 		reply.Content = `{"claims":[],"unknowns":["缺少根目录证据"]}`
 		return reply, answerCandidate{Claims: []candidateClaim{}, Unknowns: []string{"缺少根目录证据"}}
 	}
-	reply.Content = `{"claims":[{"text":"根目录有 compose/","evidence_ids":["E1"]}],"unknowns":[]}`
+	reply.Content = `{"claims":[{"text":"存在路径「compose/」","evidence_ids":["E1"]}],"unknowns":[]}`
 	return reply, answerCandidate{
-		Claims:   []candidateClaim{{Text: "根目录有 compose/", EvidenceIDs: []string{"E1"}}},
+		Claims:   []candidateClaim{{Text: "存在路径「compose/」", EvidenceIDs: []string{"E1"}}},
 		Unknowns: []string{},
 	}
 }
 
 // TestRunLoopAnswerFormat
 // 输入：首轮取得 E1，第二轮正常停止，分别返回路径结论、未知编号、越出证据范围的结论或纯文本。
-// 输出：A、C 的编号存在，B 返回引用错误，D 返回格式错误。四组均保留完整工具轮次与实际消耗。
+// 输出：A 转为目录事实，B 返回引用错误，C 只保留材料缺口，D 返回格式错误。四组均保留完整工具轮次与实际消耗。
 // 逻辑简述：固定同一个根目录结果，只改变模型的最终正文，区分结构解析、编号反查和内容核验。
 func TestRunLoopAnswerFormat(t *testing.T) {
 	for _, tc := range []struct {
-		name    string // 课堂案例及本次核对的边界。
-		content string // 无工具调用且正常停止的助手正文。
-		wantErr error  // nil 表示编号可查，尚未检查材料能否支持结论。
+		name     string // 课堂案例及本次核对的边界。
+		content  string // 无工具调用且正常停止的助手正文。
+		wantErr  error  // nil 表示正常返回，是否有可确认的事实另行断言。
+		wantFact bool   // true 表示根目录清单直接支持该路径。
 	}{
-		{"A 目录位置", `{"claims":[{"text":"compose 位于根目录下的 compose/","evidence_ids":["E1"]}],"unknowns":[]}`, nil},
-		{"B 未登记编号", `{"claims":[{"text":"compose 位于根目录下的 compose/","evidence_ids":["E9"]}],"unknowns":[]}`, errInvalidCitation},
-		{"C 无实现依据", `{"claims":[{"text":"compose 内部采用 DAG 实现并发调度","evidence_ids":["E1"]}],"unknowns":[]}`, nil},
-		{"D 纯文本", "查询成功，compose 位于根目录下。", errInvalidAnswerFormat},
+		{"A 目录位置", `{"claims":[{"text":"compose 位于根目录下的 compose/","evidence_ids":["E1"]}],"unknowns":[]}`, nil, true},
+		{"B 未登记编号", `{"claims":[{"text":"compose 位于根目录下的 compose/","evidence_ids":["E9"]}],"unknowns":[]}`, errInvalidCitation, false},
+		{"C 无实现依据", `{"claims":[{"text":"compose 内部采用 DAG 实现并发调度","evidence_ids":["E1"]}],"unknowns":[]}`, nil, false},
+		{"D 纯文本", "查询成功，compose 位于根目录下。", errInvalidAnswerFormat, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			scope, history := testAskInput()
@@ -65,8 +66,13 @@ func TestRunLoopAnswerFormat(t *testing.T) {
 				if !errors.Is(err, tc.wantErr) || !reflect.DeepEqual(got, answerCandidate{}) {
 					t.Fatalf("应返回零值与 %v，得到 %v", tc.wantErr, err)
 				}
-			} else if err != nil || len(got.Claims) != 1 || !reflect.DeepEqual(got.Claims[0].EvidenceIDs, []string{"E1"}) {
-				t.Fatalf("本次实际回填的 E1 应通过编号核验，得到错误 %v", err)
+			} else if tc.wantFact {
+				_, want := testRootAnswer(true)
+				if err != nil || !reflect.DeepEqual(got, want) {
+					t.Fatalf("应只返回程序根据 E1 生成的路径事实，得到错误 %v", err)
+				}
+			} else if err != nil || got.Claims == nil || len(got.Claims) != 0 || len(got.Unknowns) != 1 || strings.Contains(got.Unknowns[0], "DAG") {
+				t.Fatalf("目录清单无法证明调度方式，应删除结论并安全说明缺口，得到错误 %v", err)
 			}
 			if _, ok := state.evidence.lookup("E1"); !ok || len(state.evidence.trees) != 1 ||
 				generations != 2 || calls != 1 || state.modelRemaining != 0 || state.tools.remaining != 11 ||

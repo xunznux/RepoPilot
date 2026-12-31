@@ -15,7 +15,7 @@ import (
 
 // TestRunLoopCitations
 // 输入：同一轮查 Eino 根目录和 compose，回答混用有效、重复和未知编号。
-// 输出：仅移除含未知编号的整条结论，保留其余结论的顺序和原有缺口，单条内按首次出现去重。
+// 输出：移除含未知编号或缺乏直接依据的结论，保留已核实的路径和原有缺口，单条内按首次出现去重。
 // 逻辑简述：执行真实注册表和 list_tree，核对模型所见的两条工具消息，再检查候选、证据表和余额。
 func TestRunLoopCitations(t *testing.T) {
 	scope, history := testAskInput()
@@ -61,7 +61,8 @@ func TestRunLoopCitations(t *testing.T) {
 			"claims":[
 				{"text":"根目录有 compose/","evidence_ids":["E1","E1"]},
 				{"text":"compose/tool_node.go 存在","evidence_ids":["E2","E9"]},
-				{"text":"根目录下的 compose/ 非空","evidence_ids":["E2","E1","E2"]}
+				{"text":"根目录下的 compose/ 非空","evidence_ids":["E2","E1","E2"]},
+				{"text":"存在路径「compose/tool_node.go」","evidence_ids":["E2","E2"]}
 			],
 			"unknowns":["缺少源码"]
 		}`}, nil
@@ -69,10 +70,10 @@ func TestRunLoopCitations(t *testing.T) {
 	got, err := state.runLoop(t.Context(), model, registry.Specs())
 	want := answerCandidate{
 		Claims: []candidateClaim{
-			{Text: "根目录有 compose/", EvidenceIDs: []string{"E1"}},
-			{Text: "根目录下的 compose/ 非空", EvidenceIDs: []string{"E2", "E1"}},
+			{Text: "存在路径「compose/」", EvidenceIDs: []string{"E1"}},
+			{Text: "存在路径「compose/tool_node.go」", EvidenceIDs: []string{"E2"}},
 		},
-		Unknowns: []string{"缺少源码", "第 2 条候选结论引用了本次未返回的证据，已移除。"},
+		Unknowns: []string{"缺少源码", "第 2 条候选结论引用了本次未返回的证据，已移除。", "第 3 条候选结论无法从所引目录清单直接确认，已移除。"},
 	}
 	if err != nil || !reflect.DeepEqual(got, want) {
 		t.Fatalf("应按结论核验、按原顺序保留有效引用并补充缺口，得到错误 %v", err)
@@ -128,7 +129,7 @@ func TestCheckCitationsExactIDs(t *testing.T) {
 			if err != nil || len(candidate.Claims) != 2 || !reflect.DeepEqual(candidate.Claims[0].EvidenceIDs, []string{id, "E1"}) {
 				t.Fatal("解析只检查格式，不能修复或过滤非空编号")
 			}
-			got, err := table.checkCitations(candidate)
+			got, err := table.checkCitations(core.Repo{Name: "cloudwego/eino", SHA: "test-sha"}, candidate)
 			if !errors.Is(err, errInvalidCitation) || errors.Is(err, errInvalidAnswerFormat) ||
 				!reflect.DeepEqual(got, answerCandidate{}) || strings.Contains(err.Error(), "private") {
 				t.Fatalf("全部引用无效时应只返回零值和脱敏的引用错误，得到 %v", err)

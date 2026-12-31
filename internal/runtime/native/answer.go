@@ -10,16 +10,16 @@ import (
 // errInvalidAnswerFormat 仅表示候选正文不符合约定。是否允许修正、如何结束任务由循环判断。
 var errInvalidAnswerFormat = errors.New("候选答案格式无效")
 
-// answerCandidate 只接收模型可以填写的内容。证据原文、运行编号和最终状态由应用提供。
+// answerCandidate 只包含模型可提交的字段。解析时保留原值，核验后另建候选，最终状态由应用提供。
 type answerCandidate struct {
-	Claims   []candidateClaim `json:"claims"`   // 待核对的结论。无法给出结论时传空数组，并在 Unknowns 中说明缺口。
-	Unknowns []string         `json:"unknowns"` // 尚不能确认的事项。没有缺口时也须传空数组。
+	Claims   []candidateClaim `json:"claims"`   // 解析时为原始结论，核验后仅保留有目录依据的路径事实，缺证时为空数组。
+	Unknowns []string         `json:"unknowns"` // 模型说明的缺口及应用移除结论的原因。没有缺口时也须传空数组。
 }
 
-// candidateClaim 记录一条尚未核验证据的结论。
+// candidateClaim 表示一条结论及它所引用的证据编号。
 type candidateClaim struct {
-	Text        string   `json:"text"`         // 模型给出的非空白结论，保留原文供后续核验。
-	EvidenceIDs []string `json:"evidence_ids"` // 至少一个非空白编号，按原顺序保留，后续在本任务证据表中查找。
+	Text        string   `json:"text"`         // 解析时为模型原句，核验后为应用根据清单生成的标准句。
+	EvidenceIDs []string `json:"evidence_ids"` // 解析时按原值保留非空白编号，核验后按首次出现顺序去重。
 }
 
 // parseAnswerCandidate
