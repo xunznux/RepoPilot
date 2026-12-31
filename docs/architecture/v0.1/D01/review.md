@@ -28,7 +28,7 @@ RepoPilot 是一个 Go 命令行程序。运行 `go run ./cmd/repopilot doctor` 
 
 ![main 把参数交给 run，run 校验配置和仓库清单后调用 probeChat。两次探测经 core.Model 进入同一个 Generate 实现，依次组装、发送和转换。结果逐层返回到命令入口](assets/doctor-architecture.png)
 
-- **入口决定能否开始。** `cmd/repopilot` 中的 [main](../../../../cmd/repopilot/main.go#L24) 创建能响应中断信号的上下文，交给 `run`。`run` 先读环境、创建客户端，再请 `internal/source/github` 的 [LoadLock](../../../../internal/source/github/lock.go#L43) 读取本地 `repos.lock`。到这里，网络请求数还是零。
+- **入口决定能否开始。** `cmd/repopilot` 中的 [main](../../../../cmd/repopilot/main.go#L26) 创建能响应中断信号的上下文，交给 `run`。D01 的自检流程（现由 [runDoctor](../../../../cmd/repopilot/main.go#L63) 负责）先读环境、创建客户端，再请 `internal/source/github` 的 [LoadLock](../../../../internal/source/github/lock.go#L43) 读取本地 `repos.lock`。到这里，网络请求数还是零。
 - **探测函数决定要证明什么。** [probeChat](../../../../cmd/repopilot/doctor.go#L26) 先调用 `probeText`，再调用 `probeNamedTool`。它们都向 `core.Model.Generate` 传入上下文、消息列表和本轮选项，期望收到一条助手消息或一个错误。
 - **适配器负责跟模型服务通信。** `internal/core` 定义接口和消息，`internal/model` 的 [(*chatModel).Generate](../../../../internal/model/generate.go#L24) 实现接口。图中蓝条表示同一次 Go 方法调用。该方法先用 `buildRequest` 组装请求，再用官方 Go 客户端库（SDK）的 `m.completions.New` 发送 HTTP POST，收到完整回复才调用 `fromResponse` 转成核心消息。
 - **返回时逐层缩小信息范围。** 探测函数检查消息，通过后只交回本次模型标识。`probeChat` 分开保存两次的标识和能力判断。`run` 加入本地仓库版本、状态和未启用能力，才把结果写到终端。

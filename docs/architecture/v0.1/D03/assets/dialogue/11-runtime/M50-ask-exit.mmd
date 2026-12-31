@@ -1,0 +1,16 @@
+flowchart TD
+    A(["executeAsk 返回，检查 RunID"])
+    A --> C["无 RunID · 任务未启动<br/>只向 stderr 写脱敏提示"]
+    A --> D["有 RunID · 任务已启动<br/>调用 askExitCode 判断退出码"]
+    C --> E(["输入或配置错误 → 2<br/>其他装配失败 → 3"])
+    D --> F["越权或引用核验错误 → 5<br/>部分回答、超时、取消或预算耗尽 → 4<br/>依赖故障、格式持续错误等 → 3<br/>完整回答或正常缺证 → 0"]
+    F --> G["向 stderr 写 run_id 与脱敏提示<br/>向 stdout 写一份 JSON，只尝试一次"]
+    G --> H(["写入成功<br/>返回原退出码"])
+    G --> I["写入失败 · 不重发 JSON<br/>向 stderr 补充脱敏诊断"]
+    I --> J(["原退出码为 5 时保留 5<br/>其他情况返回 3"])
+    classDef decision fill:#fff2d5,stroke:#be8b34,color:#173653
+    classDef ok fill:#e3f4ed,stroke:#43816b,color:#173653
+    classDef error fill:#fcedea,stroke:#ad5a4e,color:#173653
+    class A,G decision
+    class H ok
+    class E,I,J error

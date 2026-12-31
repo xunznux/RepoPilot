@@ -49,7 +49,11 @@ func TestDoctorInvalidConfig(t *testing.T) {
 func TestRunInvalidArgs(t *testing.T) {
 	for _, args := range [][]string{nil, {"unknown"}, {"doctor", "unexpected"}} {
 		var stderr bytes.Buffer
-		if code := run(t.Context(), args, io.Discard, &stderr); code != 2 || stderr.String() != "用法：repopilot doctor\n" {
+		want := "用法：repopilot doctor\n"
+		if len(args) == 0 || args[0] != "doctor" {
+			want += errAskUsage.Error() + "\n"
+		}
+		if code := run(t.Context(), args, io.Discard, &stderr); code != 2 || stderr.String() != want {
 			t.Fatal("命令行参数无效时应仅显示用法")
 		}
 	}

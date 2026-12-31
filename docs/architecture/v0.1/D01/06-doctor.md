@@ -68,7 +68,7 @@ RepoPilot 也复用正式客户端，但要看到一次完整的生成。[本地
 回到图的最上方。有些错误只要读本地配置就能判断。项目中的两个相似命令也经常让人找错排查位置。
 
 - `make doctor` 在本地检查环境变量是否有值。运行成功只能说明这些变量已设置。
-- `go run ./cmd/repopilot doctor` 在仓库根目录编译并运行 [Go 入口包](../../../../cmd/repopilot/main.go#L24)，把 `doctor` 作为程序参数。配置和清单通过后，它会请求所配的模型服务，可能产生费用。
+- `go run ./cmd/repopilot doctor` 在仓库根目录编译并运行 [Go 入口包](../../../../cmd/repopilot/main.go#L26)，把 `doctor` 作为程序参数。配置和清单通过后，它会请求所配的模型服务，可能产生费用。
 
 ### 谁知道缺了哪一项配置？
 
@@ -80,7 +80,7 @@ RepoPilot 也复用正式客户端，但要看到一次完整的生成。[本地
 
 比如收到一个指向仓库的链接，应该读哪个版本？WeKnora 的 [`parseGitHubURL`](https://github.com/Tencent/WeKnora/blob/3d8a814284a4622f48c9353df37044d3c8265142/internal/application/service/tenant_skill_source.go#L401-L417) 解析技能来源时，可以从链接里提取版本，缺省采用会随提交移动的 `HEAD`。RepoPilot 希望将来每次查证都能回到同一份源码，所以要求本地 `repos.lock` 明确固定提交号（SHA）。
 
-[`run`](../../../../cmd/repopilot/main.go#L31) 创建客户端后，先调用 [`LoadLock`](../../../../internal/source/github/lock.go#L43)。首版清单要求 `cloudwego/eino` 与 `Tencent/WeKnora` 各出现一次，接受这两个名称或对应的 GitHub HTTPS 仓库地址。SHA 必须是 40 位小写十六进制。加载器用 Go 的 `encoding/json/v2` 拒绝未知字段、重复键和多份 JSON，避免把拼错的限制当作默认值。
+D01 的 `run`（现由 [runDoctor](../../../../cmd/repopilot/main.go#L63) 负责）创建客户端后，先调用 [`LoadLock`](../../../../internal/source/github/lock.go#L43)。首版清单要求 `cloudwego/eino` 与 `Tencent/WeKnora` 各出现一次，接受这两个名称或对应的 GitHub HTTPS 仓库地址。SHA 必须是 40 位小写十六进制。加载器用 Go 的 `encoding/json/v2` 拒绝未知字段、重复键和多份 JSON，避免把拼错的限制当作默认值。
 
 只有仓库名和版本，仍看不出路径是否越权。假设允许读取 `agent/`，那么 `agent/search*.go` 可以在这个范围内索引，`agent_extra/search.go` 却越界。程序用带末尾斜杠的目录前缀作比较，文件规则按完整路径匹配。先检查原始路径段，避免清理路径时抹掉 `..`。星号只允许出现在索引规则的文件名部分。
 
@@ -111,7 +111,7 @@ RepoPilot 也复用正式客户端，但要看到一次完整的生成。[本地
 
 [本地模拟](../../../../cmd/repopilot/doctor_test.go#L126)让同一个请求名 `chat-alias` 分别得到 `chat-v1` 和 `tool-v1`。如果只记第一个标识，日志就会把第二次的工具调用能力也归给它。于是 `probeChat` 分开保留两个值。真实联调里两者相同，只能说明服务报告了相同标识，无法据此推断服务内部怎样路由。
 
-[`run` 汇总报告](../../../../cmd/repopilot/main.go#L59)时，从每份仓库信息提取 `Revision`，按清单顺序写入仓库名和完整 SHA。成功报告写到标准输出，提示写到标准错误。报告不包含正文、调用 ID 或实参，模型请求也没有携带清单内容。
+[汇总报告](../../../../cmd/repopilot/main.go#L97)时，从每份仓库信息提取 `Revision`，按清单顺序写入仓库名和完整 SHA。成功报告写到标准输出，提示写到标准错误。报告不包含正文、调用 ID 或实参，模型请求也没有携带清单内容。
 
 | 当前程序的退出码 | 含义 |
 | --- | --- |

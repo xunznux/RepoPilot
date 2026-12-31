@@ -1,6 +1,6 @@
 # D03 对话图册 · 手写最小 ReAct 循环
 
-[返回 D03 开发记录](../../../PROGRESS.md#d03) · [设计问答](../../../PROGRESS.md#d03-qa) · [按主题查图](#d03-topics) · [49 张 Mermaid 图](#d03-mermaid)
+[返回 D03 开发记录](../../../PROGRESS.md#d03) · [设计问答](../../../PROGRESS.md#d03-qa) · [按主题查图](#d03-topics) · [50 张 Mermaid 图](#d03-mermaid)
 
 **查询 Eino 根目录并列出 compose 所在路径。** 工具已经返回，模型从哪里知道查到了什么？从 [M02 第一次查询](diagrams/01-start.md#d03-m02) 看起，再对照 [T018 第二次请求](diagrams/01-start.md#d03-t018) 里的两个 `call_001`。前一个在助手消息里标识请求，后一个在 `tool` 消息里标识结果。
 
@@ -16,13 +16,13 @@
 | 引用编号有效，为什么仍然不能确认路径？ | [M30 引用校验](diagrams/08-candidates.md#d03-m30) → [M32 目录事实](diagrams/09-facts.md#d03-m32) → [T148 截断边界](diagrams/09-facts.md#d03-t148) |
 | 格式出错后，模型还能看到什么？ | [T161 首次生成](diagrams/10-delivery.md#d03-t161) → [T162 结果回填](diagrams/10-delivery.md#d03-t162) → [T163 禁用工具后重写](diagrams/10-delivery.md#d03-t163) → [M38 交付与停止](diagrams/10-delivery.md#d03-m38) |
 | 复用一个运行时，两份任务会互相影响吗？ | [M43 常驻服务推演](diagrams/11-runtime.md#d03-m43) → [M46 两份余额](diagrams/11-runtime.md#d03-m46) → [M48 重叠运行实验](diagrams/11-runtime.md#d03-m48) |
-| 脚本怎样读取查询结果和运行状态？ | [T182 命令的三种输出](diagrams/11-runtime.md#d03-t182) → [T183 公开字段与 JSON 编码](diagrams/11-runtime.md#d03-t183) |
+| 脚本怎样读取查询结果和运行状态？ | [T182 命令的三种输出](diagrams/11-runtime.md#d03-t182) → [T183 公开字段与 JSON 编码](diagrams/11-runtime.md#d03-t183) → [M50 标准输出与退出码](diagrams/11-runtime.md#d03-m50) |
 
 <a name="d03-topics"></a>
 
 ## 按主题查图
 
-共 232 张 PNG。M 编号对应 49 张 Mermaid 图，T 编号对应 183 处文字图、调用树和分步示例。每组按讨论先后排列。相同示意用在不同问题时各自保留图注。
+共 233 张 PNG。M 编号对应 50 张 Mermaid 图，T 编号对应 183 处文字图、调用树和分步示例。每组按讨论先后排列。相同示意用在不同问题时各自保留图注。
 
 | 主题 | Mermaid | 文字图 | 阅读线索 |
 | --- | --- | --- | --- |
@@ -36,13 +36,13 @@
 | [08 · 候选答案、引用与配对](diagrams/08-candidates.md) | M27–M30 | T120–T130 | 从模型的候选正文追到它实际收到的证据，判断引用是否有效。 |
 | [09 · 目录事实与证明边界](diagrams/09-facts.md) | M31–M33 | T131–T149 | 用根目录的一行记录判断能证明哪条路径，区分截断、不可见和不存在。 |
 | [10 · 格式修正、停止与交付](diagrams/10-delivery.md) | M34–M40 | T150–T175 | 对照三次请求检查重写前后保留的历史，再看正常和故障时分别能交付什么。 |
-| [11 · 入口授权与任务隔离](diagrams/11-runtime.md) | M41–M49 | T176–T183 | 从授权与装配追到任务状态，再看命令包怎样选择公开字段并写出 JSON。 |
+| [11 · 入口授权与任务隔离](diagrams/11-runtime.md) | M41–M50 | T176–T183 | 从授权与装配追到任务状态，再看命令怎样写出 JSON、报告故障并决定退出码。 |
 
 ## 如何读这些记录
 
 **原理**解释职责和约束。**案例**给出一组输入与结果。**反例**展示错误做法的后果。**推演**保留当时讨论的方案。**阶段记录**说明当时已做到哪一步。**实测**仅覆盖图注所指的测试或回放，可由图下的「对应记录」回查。
 
-首批图示记录到 [Runtime.Run 离线验证](../../../PROGRESS.md#d03-dialogue-runtime)，M49 补充了 [命令包装配实测](../../../PROGRESS.md#d03-assembly-tests)。T182 保留[命令输出推演](../../../PROGRESS.md#d03-cli-output-exercise)，T183 记录命令包内的 [JSON 字段映射](../../../PROGRESS.md#d03-ask-json)。早期图按当时的讨论保留，后续变化见图注。此时 `ask` 命令尚未接通，D03 端到端脱敏回放、真实模型闭环和本人独立讲解仍待验收。收尾报告另按[配图清单](../../../PROGRESS.md#d03-summary-figure)核对。
+首批图示记录到 [Runtime.Run 离线验证](../../../PROGRESS.md#d03-dialogue-runtime)，M49 补充了 [命令包装配实测](../../../PROGRESS.md#d03-assembly-tests)。T182 保留[命令输出推演](../../../PROGRESS.md#d03-cli-output-exercise)，T183 记录命令包内的 [JSON 字段映射](../../../PROGRESS.md#d03-ask-json)。M50 记录本轮接通的 [`ask` 命令分发、诊断与退出码](../../../PROGRESS.md#d03-ask-cli)。早期图保留当时的阶段说明。D03 端到端脱敏回放、真实模型闭环和本人独立讲解仍待验收。收尾报告另按[配图清单](../../../PROGRESS.md#d03-summary-figure)核对。
 
 **复用图源**　PNG 按原始图示重新排版，保存在 `assets/dialogue/主题目录/`。M 图旁有同名 `.mmd`，M18、M43、M47 另附与 PNG 布局一致的 SVG。T 图下可展开原文，保留当时的缩进和箭头。引用时可复制图号的链接，连同图注和验证依据一起查看。
 
@@ -64,6 +64,6 @@
 | [08 · 候选答案、引用与配对](diagrams/08-candidates.md) | [M27 四个候选答案分别卡在哪一关](diagrams/08-candidates.md#d03-m27) · [M28 怎样识别可解析的候选正文](diagrams/08-candidates.md#d03-m28) · [M29 改用候选对象后谁回填调用 ID](diagrams/08-candidates.md#d03-m29) · [M30 混有未知编号的答案如何处理](diagrams/08-candidates.md#d03-m30) |
 | [09 · 目录事实与证明边界](diagrams/09-facts.md) | [M31 目录证据为何可能不完整](diagrams/09-facts.md#d03-m31) · [M32 什么证据足以确认路径存在](diagrams/09-facts.md#d03-m32) · [M33 从候选结论追到一行目录记录](diagrams/09-facts.md#d03-m33) |
 | [10 · 格式修正、停止与交付](diagrams/10-delivery.md) | [M34 格式修正时怎样阻止再次读工具](diagrams/10-delivery.md#d03-m34) · [M35 参数修正和格式修正各用在哪里](diagrams/10-delivery.md#d03-m35) · [M36 格式错误能再生成几次](diagrams/10-delivery.md#d03-m36) · [M37 前两次查证成功，第三次生成超时](diagrams/10-delivery.md#d03-m37) · [M38 回答和错误怎样一起返回](diagrams/10-delivery.md#d03-m38) · [M39 run 与 runLoop 如何分工](diagrams/10-delivery.md#d03-m39) · [M40 正式表有三份材料，最终交付几份](diagrams/10-delivery.md#d03-m40) |
-| [11 · 入口授权与任务隔离](diagrams/11-runtime.md) | [M41 仓库名和提交号为何必须一起匹配](diagrams/11-runtime.md#d03-m41) · [M42 工具服务两仓，任务能访问几仓](diagrams/11-runtime.md#d03-m42) · [M43 常驻服务能复用哪些对象](diagrams/11-runtime.md#d03-m43) · [M44 在本地拒绝哪些 ask 输入](diagrams/11-runtime.md#d03-m44) · [M45 从 CLI 到任务状态的设计边界](diagrams/11-runtime.md#d03-m45) · [M46 同一个运行时能否隔离两份余额](diagrams/11-runtime.md#d03-m46) · [M47 公共契约与原生运行时如何连接](diagrams/11-runtime.md#d03-m47) · [M48 A 用完工具额度，B 还能查吗](diagrams/11-runtime.md#d03-m48) · [M49 从装配到查证，四次请求分别做了什么](diagrams/11-runtime.md#d03-m49) |
+| [11 · 入口授权与任务隔离](diagrams/11-runtime.md) | [M41 仓库名和提交号为何必须一起匹配](diagrams/11-runtime.md#d03-m41) · [M42 工具服务两仓，任务能访问几仓](diagrams/11-runtime.md#d03-m42) · [M43 常驻服务能复用哪些对象](diagrams/11-runtime.md#d03-m43) · [M44 在本地拒绝哪些 ask 输入](diagrams/11-runtime.md#d03-m44) · [M45 从 CLI 到任务状态的设计边界](diagrams/11-runtime.md#d03-m45) · [M46 同一个运行时能否隔离两份余额](diagrams/11-runtime.md#d03-m46) · [M47 公共契约与原生运行时如何连接](diagrams/11-runtime.md#d03-m47) · [M48 A 用完工具额度，B 还能查吗](diagrams/11-runtime.md#d03-m48) · [M49 从装配到查证，四次请求分别做了什么](diagrams/11-runtime.md#d03-m49) · [M50 ask 怎样写出答复并决定退出码](diagrams/11-runtime.md#d03-m50) |
 
 [按主题查图](#d03-topics) · [返回开发记录](../../../PROGRESS.md#d03-dialogue-figures)

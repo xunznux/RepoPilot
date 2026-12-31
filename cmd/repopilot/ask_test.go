@@ -77,6 +77,17 @@ func interceptAsk(t *testing.T, want int, reply func(int, *http.Request) string)
 // 逻辑简述：检查四个请求的顺序、主机、认证和两次生成的消息。多跑一次 doctor 或提前猜测都会失败。
 func queryAskRoot(t *testing.T, finalReply string) (core.Answer, error) {
 	t.Helper()
+	interceptAskRoot(t, finalReply)
+	args := []string{"--repo", "cloudwego/eino", "--ref", askCommit, askQuestion}
+	return executeAsk(t.Context(), writeAskLock(t, askTestLock), args)
+}
+
+// interceptAskRoot
+// 输入：模型收到根目录证据后的最终响应。
+// 输出：为当前测试安装四次请求的离线拦截器，返回时尚未开始查询。
+// 逻辑简述：让装配测试和命令入口测试共用同一套请求顺序、授权与历史断言。
+func interceptAskRoot(t *testing.T, finalReply string) {
+	t.Helper()
 	const root = "https://api.github.com/repos/cloudwego/eino/"
 	interceptAsk(t, 4, func(n int, req *http.Request) string {
 		if _, ok := req.Context().Deadline(); !ok {
@@ -106,8 +117,6 @@ func queryAskRoot(t *testing.T, finalReply string) (core.Answer, error) {
 			{"path":"private","type":"tree","mode":"040000","sha":"dddddddddddddddddddddddddddddddddddddddd"},
 			{"path":"compose","type":"tree","mode":"040000","sha":"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"}]}`
 	})
-	args := []string{"--repo", "cloudwego/eino", "--ref", askCommit, askQuestion}
-	return executeAsk(t.Context(), writeAskLock(t, askTestLock), args)
 }
 
 // TestExecuteAsk

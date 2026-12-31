@@ -4,7 +4,9 @@
 
 **D01 已完成。** `doctor` 已通过本地仓库清单检查，真实模型也通过了普通文本和按名调用 `list_tree` 两项探测。第二份配置只用本地 HTTP 模拟验证。`doctor` 仅检查调用请求，不执行工具。详见[验收记录](docs/PROGRESS.md#d01-live-probes)。
 
-**D02 已完成。** `list_tree` 已通过 Eino 锁定提交的 [GitHub 根目录真实验收](docs/PROGRESS.md#d02-live)和[脱敏回放](docs/PROGRESS.md#d02-replay)。子目录查询和[目录树缓存](docs/PROGRESS.md#d02-cache-tests)已用本地 HTTP 服务验证。工具仍通过 Go 测试直接调用，CLI 只提供 `doctor` 探测。
+**D02 已完成。** `list_tree` 已通过 Eino 锁定提交的 [GitHub 根目录真实验收](docs/PROGRESS.md#d02-live)和[脱敏回放](docs/PROGRESS.md#d02-replay)。子目录查询和[目录树缓存](docs/PROGRESS.md#d02-cache-tests)已用本地 HTTP 服务验证。
+
+**D03 进行中。** `ask` 已接通原生 ReAct 循环和 `list_tree`。已通过[命令入口离线测试](docs/PROGRESS.md#d03-ask-cli-tests)。同轮两次调用的端到端脱敏回放、真实模型闭环和本人独立讲解仍待验收。
 
 [工程学习笔记](docs/architecture/README.md) · [D01 从查询根目录读懂工具调用](docs/architecture/v0.1/D01/README.md) · [D01 复盘与闭卷练习](docs/architecture/v0.1/D01/review.md) · [D02 详细工具调用图](docs/architecture/v0.1/D02/README.md#sequence) · [D02 独立报告](docs/architecture/v0.1/D02/review.md)
 
@@ -24,6 +26,33 @@ make verify
 - `setup` 检查工具及当前模块，预期显示 `xunznux.top/repopilot`。目录检查失败时用 `go env GOMOD` 核对路径。
 - `verify` 检查协作文件、锁清单基本结构、已暂存和未暂存的 Git 差异，调用 `make test`。已有 Go 包时执行 `RP_LIVE=0 go test ./...`，失败会中止检查。`[no test files]` 表示该包尚无测试文件。
 - `make doctor` 仅离线检查 D01 三个环境变量是否非空。缺少时列出变量名并非零退出，不影响 D00。即使返回成功也不能证明模型支持工具调用。
+
+## D03 用 ask 查证目录
+
+在仓库根目录运行。先按下方开发配置设置 `RP_CHAT_BASE_URL`、`RP_CHAT_MODEL`、`RP_CHAT_KEY`。此命令会请求真实模型，可能产生费用。模型请求列目录且授权通过时，工具会查询 GitHub。每次提问独立运行，最多生成 6 次、执行工具 12 次，默认总时限 120 秒。不会额外运行 `doctor`。
+
+```sh
+go run ./cmd/repopilot ask \
+  --repo cloudwego/eino \
+  --ref 2a53e467b071335fc9010f829f7a9aae76743668 \
+  "查询根目录并列出 compose 所在路径"
+```
+
+两个必填选项各出现一次，放在一个非空问题之前。仓库和完整提交必须匹配 `repos.lock` 中同一条记录。D03 只核对目录可见的路径事实。查询根目录得到 `compose/` 时，结论写明 `compose/`，证据的 `path` 是实际读取的根目录 `.`，`sha` 是完整提交。
+
+任务启动后，标准输出写一份含 `run_id`、`status`、`stop_reason`、`claims`、`evidence` 和 `unknowns` 的 JSON。标准错误另写运行编号和诊断。启动前校验失败时，标准输出留空。脚本要取得实际退出码，可先执行 `go build -o ./bin/repopilot ./cmd/repopilot`，再用 `./bin/repopilot ask` 加上相同参数。可用 `> answer.json` 单独保存结果。
+
+| 退出码 | 含义 |
+| --- | --- |
+| 0 | 完整回答，或正常说明证据不足。后者仍需检查 `unknowns`。 |
+| 2 | 参数、仓库、提交、清单或模型配置有误。 |
+| 3 | 依赖、装配、持续格式错误或答复写入失败。 |
+| 4 | 部分回答、取消、超时或预算耗尽。 |
+| 5 | 越权或引用核验失败，应停止自动操作。即使同时写入失败也保留 5。 |
+
+正常写入的失败答复仍可能带有已完成轮次的定位。写入报错时结果可能不完整，程序不会重发。第一次 Ctrl+C 请求取消任务。若下游管道持续阻塞，可再次按 Ctrl+C 强制退出，此时不能保证 JSON 完整或收到表中退出码。
+
+不请求外部服务的命令入口测试可运行 `RP_LIVE=0 go test -count=1 -run '^Test(RunAsk|FinishAsk)' ./cmd/repopilot`。
 
 ## D02 根目录验收
 
@@ -82,7 +111,7 @@ D02 的 GitHub 读取只使用匿名请求，尚未接入 `RP_GITHUB_TOKEN`。�
 | D25–28 | 优先修复 A，满足门槛才对照检索 DAG |
 | D29–30 | 冻结实际版本、演示、闭卷复现与面试 |
 
-计划中的 `ask` 用于查证，`research` 用于追溯经验和比较方案，`verify` 用于核验单份脱敏 Go 输入。三者共享原生执行循环与版本证据。A 关闭 Graph、MCP 和重排仍应独立运行。[repos.lock](repos.lock) 固定 Eino 和 WeKnora 的版本与范围，没有引入它们的运行时。
+`ask` 用于查证。后续的 `research` 用于追溯经验和比较方案，`verify` 用于核验单份脱敏 Go 输入。三者计划共享原生执行循环与版本证据。A 关闭 Graph、MCP 和重排仍应独立运行。[repos.lock](repos.lock) 固定 Eino 和 WeKnora 的版本与范围，没有引入它们的运行时。
 
 ## 接手入口
 
