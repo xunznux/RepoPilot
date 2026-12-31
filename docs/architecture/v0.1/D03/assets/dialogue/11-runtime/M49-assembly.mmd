@@ -1,0 +1,26 @@
+sequenceDiagram
+    participant C as 命令包 executeAsk
+    participant R as 原生 Runtime
+    participant M as 模型适配器
+    participant T as 目录工具 ListTree
+    participant G as GitHub 读取器
+    Note over C,G: 本地装配 · 读取临时锁清单和模型配置，创建客户端，尚无 HTTP 请求
+    C->>G: NewTreeReader（锁记录）
+    C->>T: NewListTree（读取上限，reader.ReadDir）
+    C->>C: 注册 list_tree
+    C->>R: NewRuntime（模型，已注册的工具表）
+    C->>R: Run（问题，单仓 Scope）
+    Note over C,G: 离线拦截四次 HTTP 请求 · 两次生成，一次工具调用，冷缓存
+    R->>M: ① POST · system 和 user
+    M-->>R: assistant · call_001
+    R->>T: 查表后执行 list_tree(".")
+    T->>G: 参数和权限通过，调用 ReadDir
+    Note over G: ② GET 锁定提交<br/>③ GET 根目录树
+    G-->>T: compose/ 和 private/
+    Note over T: 任务允许 compose/ 和 schema/
+    T-->>R: OK · 只保留 compose/
+    Note over R: 登记 E1，整轮回填
+    R->>M: ④ POST · 共四条消息
+    Note over R,M: 原 assistant 调用和 tool 结果同用 call_001
+    M-->>R: 候选结论引用 E1
+    R-->>C: 核验通过 · compose/ 与锁定提交
