@@ -2,7 +2,6 @@ package model
 
 import (
 	"encoding/json"
-	"errors"
 	"fmt"
 	"math"
 	"strings"
@@ -13,7 +12,8 @@ import (
 	"xunznux.top/repopilot/internal/core"
 )
 
-var errInvalidResponse = errors.New("模型响应无效")
+// 与原生循环共享错误身份，具体 SDK 字段的校验仍在适配层完成。
+var errInvalidResponse = core.ErrInvalidModelResponse
 
 // fromResponse 将 SDK 解码的非流式响应转换为一条助手消息，保留正文和完整调用列表。
 func fromResponse(resp *openai.ChatCompletion) (core.Message, error) {

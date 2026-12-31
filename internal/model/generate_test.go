@@ -128,7 +128,7 @@ func TestGenerateNamedTool(t *testing.T) {
 				core.WithToolChoice(core.ToolChoiceForced, "list_tree"),
 			)
 			if tc.wantErr {
-				if !errors.Is(err, errInvalidResponse) || !reflect.DeepEqual(got, core.Message{}) {
+				if !errors.Is(err, core.ErrInvalidModelResponse) || !reflect.DeepEqual(got, core.Message{}) {
 					t.Fatalf("应拒绝整条消息并返回响应校验错误，得到 %v", err)
 				}
 				return

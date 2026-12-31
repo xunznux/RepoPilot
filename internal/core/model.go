@@ -110,3 +110,6 @@ func ResolveOptions(opts ...Option) (Options, error) {
 	}
 	return o, nil
 }
+
+// ErrInvalidModelResponse 表示已取得响应，但内容不满足模型协议。传输故障和请求配置错误另行分类。
+var ErrInvalidModelResponse = errors.New("模型响应无效")

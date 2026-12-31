@@ -36,6 +36,8 @@ type taskState struct {
 	tools          taskTools      // 预检时登记 ID，进入每次 Execute 前扣减工具额度，后续失败不撤销。
 	messages       []core.Message // 用户问题和已完成轮次的消息。每次请求的 system 由循环临时生成，不追加到这里。
 	evidence       taskEvidence   // 与已完成历史对应的任务证据表，不含中途终止的轮次产生的新证据。
+	// readCode 为空表示尚未读取。首次 OK 或 EMPTY 确认查证成功，此前保留最近的 TIMEOUT、UNAVAILABLE 或 RATE_LIMITED。
+	readCode string
 }
 
 // runToolRound
@@ -54,6 +56,7 @@ func (s *taskState) runToolRound(ctx context.Context, assistant core.Message, of
 	round := make([]core.Message, len(batch)+1)
 	round[0] = assistant
 	pending := taskEvidence{trees: slices.Clone(s.evidence.trees)}
+	readCode := s.readCode
 	// 先检查修正机会和模型额度。模型还需生成一次修正请求，再根据执行结果生成答案。
 	// 本轮超时重试可能多消耗工具额度，因此要等整批执行完才能确认是否允许修正。
 	canCorrect := s.correction == correctionAvailable && s.modelRemaining > 1
@@ -66,6 +69,11 @@ func (s *taskState) runToolRound(ctx context.Context, assistant core.Message, of
 		if err != nil {
 			// 停止后续调用。已经接纳的 ID 和实际消耗的额度保留，暂存的消息和证据随函数返回丢弃。
 			return fmt.Errorf("tool_calls[%d]：%w", i, err)
+		}
+		// 只统计重试后的最终结果。BAD_ARGS 没有读取目录，不能掩盖之前的服务故障。
+		// 只要有一次正常查证（包括 EMPTY），就不再属于所有读取均失败的任务。
+		if readCode != "OK" && readCode != "EMPTY" && result.Code != "BAD_ARGS" {
+			readCode = result.Code
 		}
 		if result.Code == "BAD_ARGS" {
 			// 只调整回填副本。工具负责提供字段提示，应用决定本任务还能否尝试修正。
@@ -104,6 +112,7 @@ func (s *taskState) runToolRound(ctx context.Context, assistant core.Message, of
 	}
 	s.messages = append(s.messages, round...)
 	s.evidence = pending
+	s.readCode = readCode
 	// 只有完整回填的错误才会影响下一轮。中途越权或取消不能留下未交付的修正提示。
 	if len(hints) > 0 && s.tools.remaining > 0 {
 		// 至少一项仍可修正。等下一批首项真正启动时，再消耗本任务共享的修正机会。

@@ -1,7 +1,6 @@
 package native
 
 import (
-	"errors"
 	"fmt"
 	"slices"
 
@@ -9,7 +8,8 @@ import (
 )
 
 // errInvalidCitation 表示模型给出了结论，但没有一条结论的引用能全部查回。
-var errInvalidCitation = errors.New("候选答案引用核验失败")
+// 沿用公共错误身份，命令层可用 errors.Is 区分引用失败与正文格式错误。
+var errInvalidCitation = core.ErrInvalidCitation
 
 // checkCitations
 // 输入：应用绑定的单仓版本、已通过结构解析的候选答案。任务表与本次请求的完整历史对应。
