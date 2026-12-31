@@ -5,6 +5,7 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"io/fs"
+	"reflect"
 	"testing"
 
 	"xunznux.top/repopilot/internal/core"
@@ -29,12 +30,13 @@ func checkBadArgs(t *testing.T, msg core.Message, id string, retryable bool) {
 // 输出：两次执行均不读目录，第三次禁用工具，不能登记或执行第三个 ID。
 // 逻辑简述：每次改换调用 ID、参数和助手正文，验证循环只依据工具反馈和轮次决定是否允许修正。
 func TestRunLoopCorrectionLimit(t *testing.T) {
+	answer, wantAnswer := testRootAnswer(false)
 	for _, tc := range []struct {
 		name string       // 收尾请求的响应场景。
 		last core.Message // 无调用的候选答案，或未经允许的第三次工具调用。
 		want error        // 正常收尾为 nil，违规调用为 errToolNotOffered。
 	}{
-		{"说明缺口", core.Message{Role: core.RoleAssistant, Content: `{"claims":[],"unknowns":["缺少根目录清单"]}`, ResponseMeta: &core.ResponseMeta{FinishReason: "stop"}}, nil},
+		{"说明缺口", answer, nil},
 		{"第三次参数正确仍拒绝", roundAssistant("call_003"), errToolNotOffered},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -83,7 +85,11 @@ func TestRunLoopCorrectionLimit(t *testing.T) {
 				len(state.tools.ids.seenIDs) != 2 || len(state.evidence.trees) != 0 || len(state.messages) != 5 {
 				t.Fatalf("应只生成三次、执行两次、无证据，得到 %v", err)
 			}
-			if (tc.want == nil && got.Content != tc.last.Content) || (tc.want != nil && got.Role != "") {
+			expected := wantAnswer
+			if tc.want != nil {
+				expected = answerCandidate{}
+			}
+			if !reflect.DeepEqual(got, expected) {
 				t.Fatal("只有正常收尾才能返回候选")
 			}
 		})
@@ -141,7 +147,8 @@ func TestRunLoopCorrectionBatch(t *testing.T) {
 				t.Fatal("同一个任务不能在成功后重新获得修正机会")
 			}
 			checkBadArgs(t, history[11], "f", false)
-			return core.Message{Role: core.RoleAssistant, Content: "候选", ResponseMeta: &core.ResponseMeta{FinishReason: "stop"}}, nil
+			answer, _ := testRootAnswer(true)
+			return answer, nil
 		}
 	})
 	_, err := state.runLoop(t.Context(), model, registry.Specs())
@@ -183,7 +190,8 @@ func TestCorrectionBudget(t *testing.T) {
 				}
 				checkBadArgs(t, history[3], "a", tc.allow)
 				checkBadArgs(t, history[4], "b", tc.allow)
-				return core.Message{Role: core.RoleAssistant, Content: "缺少目录证据", ResponseMeta: &core.ResponseMeta{FinishReason: "stop"}}, nil
+				answer, _ := testRootAnswer(false)
+				return answer, nil
 			})
 			_, err := state.runLoop(t.Context(), model, []core.ToolSpec{tools.ListTreeSpec()})
 			if err != nil || calls != 2 || state.tools.remaining != tc.tools-2 || state.modelRemaining != tc.models-2 {

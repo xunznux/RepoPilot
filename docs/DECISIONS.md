@@ -2,6 +2,15 @@
 
 按时间倒序记录工程取舍。每条包含当时的问题、选择依据、已知结果和重评条件。结果可包含决策之后的复测，历史提交用 `git log --oneline -- docs/DECISIONS.md` 追踪。标为「回看」的内容是根据现有代码和证据补充的分析。
 
+<a name="adr-032"></a>
+
+## ADR-032 · D03 · 用独立的候选结构接收模型正文
+
+- **问题**　查询 Eino 根目录后，模型可能以 `stop` 返回一句正确的纯文本，也可能返回含 `status: "answered"` 的 JSON。前者不符合[回答格式](feishu/TECHNICAL_PLAN.md#L677)，后者试图填写应用负责的状态。若直接解码为完整的 [Answer](feishu/TECHNICAL_PLAN.md#L580)，以后新增输出字段也可能意外成为模型可写的输入。
+- **选择**　沿用 [ADR-020](#adr-020) 的响应分类，在 [runLoop](../internal/runtime/native/loop.go#L70) 的候选分支调用 [parseAnswerCandidate](../internal/runtime/native/answer.go#L30)。包内 `answerCandidate` 只含 `claims` 与 `unknowns`，每条结论只含 `text` 和 `evidence_ids`。按 [D02 实参解析](../internal/tools/list_tree_args.go#L19) 的办法，用 `encoding/json/v2` 严格解码并逐项检查。非法时整份返回零值和可分类、脱敏的错误，原来已完成的工具轮次与证据保留。
+- **判断边界**　按[提示词](../internal/runtime/native/prompt.go#L23)要求缺证时说明缺口，故两个空数组一起出现时拒绝。JSON 对象键不允许重复，引用数组则按原顺序保留重复值。空白编号被拒绝，非空字符串不改写。`E9` 结构合法，能否在本次任务查回、查回的材料能否支撑结论仍需分别验证。见[四组输入与异常测试](PROGRESS.md#d03-answer-tests)。
+- **代价与重评**　私有候选与最终交付对象需要显式转换，严格解码会拒绝代码围栏或额外说明。若后续真实模型频繁违反格式，用同题回放比较原生结构化输出与提示词的成功率、请求次数和服务兼容性。更换模型或取消服务端结构约束时保留本地校验，防止扩大可写字段范围。
+
 <a name="adr-031"></a>
 
 ## ADR-031 · D03 · 任务保存完整轮次，每次生成单独组装一条系统指令

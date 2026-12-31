@@ -77,7 +77,8 @@ func TestAskPromptHistory(t *testing.T) {
 		if len(requests) == 1 {
 			return roundAssistant("a", "b"), nil
 		}
-		return core.Message{Role: core.RoleAssistant, Content: "候选", ResponseMeta: &core.ResponseMeta{FinishReason: "stop"}}, nil
+		answer, _ := testRootAnswer(true)
+		return answer, nil
 	})
 	_, err := state.runLoop(t.Context(), model, []core.ToolSpec{spec})
 	if err != nil || len(requests) != 2 || len(requests[0]) != 2 || len(requests[1]) != 5 {
@@ -107,12 +108,12 @@ func TestAskPromptHistory(t *testing.T) {
 // TestAskPromptNoTools
 // 输入：另一任务只允许 schema/，有余额但未声明任何工具。
 // 输出：只要求基于现有证据回答，不混入另一任务的目录、工具名或证据。
-// 逻辑简述：对照没有证据时的实际模型输入和返回值，候选格式仍留给后续步骤检查。
+// 逻辑简述：对照没有证据时的实际模型输入和返回值，核对无结论时的空数组和缺口。
 func TestAskPromptNoTools(t *testing.T) {
 	scope, history := testAskInput()
 	scope.Repos[0].Allow = []string{"schema/"}
 	state := taskState{scope: scope, messages: history, modelRemaining: 6, tools: taskTools{remaining: 12}}
-	answer := core.Message{Role: core.RoleAssistant, Content: `{"claims":[],"unknowns":["缺少根目录证据"]}`, ResponseMeta: &core.ResponseMeta{FinishReason: "stop"}}
+	answer, want := testRootAnswer(false)
 	model := loopModelFunc(func(_ context.Context, messages []core.Message, opts core.Options) (core.Message, error) {
 		checkAskPrompt(t, messages, 6, 12, core.ToolChoiceForbidden)
 		prompt := messages[0].Content
@@ -123,7 +124,7 @@ func TestAskPromptNoTools(t *testing.T) {
 		return answer, nil
 	})
 	got, err := state.runLoop(t.Context(), model, nil)
-	if err != nil || !reflect.DeepEqual(got, answer) || len(state.evidence.trees) != 0 || state.modelRemaining != 5 {
+	if err != nil || !reflect.DeepEqual(got, want) || len(state.evidence.trees) != 0 || state.modelRemaining != 5 {
 		t.Fatal("模型无调用时应直接返回候选，不得从授权路径或格式示例登记证据")
 	}
 }

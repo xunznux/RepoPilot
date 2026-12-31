@@ -17,10 +17,10 @@ var (
 
 // runLoop
 // 输入：任务上下文、一次生成的模型实现、当前任务的工具声明。调用方预设单仓范围、一条用户问题和两项预算。
-// 输出：未校验格式与引用的候选答案，或空消息和停止原因。已完成的工具轮次保留在任务中。
-// 逻辑简述：调用前扣减模型额度。收到调用时完成整轮回填再生成，最后一次请求只允许回答。
+// 输出：结构已解析、引用待核验的候选答案，或零值和可分类的错误。已完成的工具轮次保留在任务中。
+// 逻辑简述：生成前扣减模型额度。工具请求整轮回填后再次生成，正常停止时解析候选，最后一次请求只允许回答。
 // case：剩两次生成时，先用 auto 取得 list_tree(".") 请求，执行后携带 E1 以 none 生成候选答案。
-func (s *taskState) runLoop(ctx context.Context, model core.Model, specs []core.ToolSpec) (core.Message, error) {
+func (s *taskState) runLoop(ctx context.Context, model core.Model, specs []core.ToolSpec) (answerCandidate, error) {
 	if _, ok := ctx.Deadline(); !ok {
 		// 只在任务入口设置一次默认截止时间。调用方已设置时沿用原值，不能在每次退避时重置总预算。
 		var cancel context.CancelFunc
@@ -28,24 +28,24 @@ func (s *taskState) runLoop(ctx context.Context, model core.Model, specs []core.
 		defer cancel()
 	}
 	if err := ctx.Err(); err != nil {
-		return core.Message{}, err
+		return answerCandidate{}, err
 	}
 	if model == nil {
 		// 装配失败，没有进入 Generate，不占用请求额度。
-		return core.Message{}, errMissingModel
+		return answerCandidate{}, errMissingModel
 	}
 	// 同一次 ask 的授权与工具声明不变。固定段只生成一次，不把用户问题写入系统指令。
 	fixed, err := s.buildAskPrompt(specs)
 	if err != nil {
-		return core.Message{}, err
+		return answerCandidate{}, err
 	}
 	for {
 		if err := ctx.Err(); err != nil {
 			// 已取消的任务不发请求，不能让预算错误覆盖取消原因。
-			return core.Message{}, err
+			return answerCandidate{}, err
 		}
 		if s.modelRemaining <= 0 {
-			return core.Message{}, errModelBudgetExhausted
+			return answerCandidate{}, errModelBudgetExhausted
 		}
 
 		// 修正失败后即使总额度充足也只允许回答。修正成功后仍可继续查证。
@@ -61,23 +61,23 @@ func (s *taskState) runLoop(ctx context.Context, model core.Model, specs []core.
 		reply, generateErr := model.Generate(ctx, messages, opts...)
 		if err := ctx.Err(); err != nil {
 			// 生成期间任务可能已截止。即使模型返回了完整消息，也不能使用迟到的结果。
-			return core.Message{}, err
+			return answerCandidate{}, err
 		}
 		kind, err := classifyReply(reply, generateErr)
 		if err != nil {
-			return core.Message{}, err
+			return answerCandidate{}, err
 		}
 		if kind == replyAnswerCandidate {
-			// 最后一次请求也可以正常结束。候选尚未核验，单独返回给答案处理层。
-			return reply, nil
+			// 最后一次生成也要校验正文。结构错误与未知证据编号分开处理，不再扣减请求额度。
+			return parseAnswerCandidate(reply.Content)
 		}
 		if !canCallTools {
 			// 服务端可能忽略禁用策略。拒绝整批，避免查表、登记 ID 或消耗工具额度。
-			return core.Message{}, errToolNotOffered
+			return answerCandidate{}, errToolNotOffered
 		}
 		if err := s.runToolRound(ctx, reply, specs); err != nil {
 			// 中止时保留已有完整历史和错误类别，不能再向模型发送部分结果。
-			return core.Message{}, err
+			return answerCandidate{}, err
 		}
 	}
 }

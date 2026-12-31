@@ -73,7 +73,7 @@ func TestRateLimitLoop(t *testing.T) {
 					},
 				}
 				assistant := roundAssistant("call_001")
-				answer := core.Message{Role: core.RoleAssistant, Content: "候选", ResponseMeta: &core.ResponseMeta{FinishReason: "stop"}}
+				answer, want := testRootAnswer(tc.calls == 2)
 				model := loopModelFunc(func(_ context.Context, history []core.Message, opts core.Options) (core.Message, error) {
 					generations++
 					if generations == 1 {
@@ -112,7 +112,7 @@ func TestRateLimitLoop(t *testing.T) {
 					if !errors.Is(err, context.Canceled) || generations != 1 || len(state.messages) != 1 || len(state.evidence.trees) != 0 {
 						t.Fatal("退避时被取消应保留原始历史，禁止第二次生成")
 					}
-				} else if err != nil || generations != 2 || !reflect.DeepEqual(got, answer) {
+				} else if err != nil || generations != 2 || !reflect.DeepEqual(got, want) {
 					t.Fatalf("应在两次生成内收尾，得到 %v", err)
 				}
 			})
@@ -151,7 +151,8 @@ func TestRateLimitTaskDeadline(t *testing.T) {
 				json.Unmarshal([]byte(messages[4].Content), &second) != nil || second.Code != "UNAVAILABLE" || second.Retryable {
 				t.Fatal("两项应按原顺序分别回填空目录和限流结果")
 			}
-			return core.Message{Role: core.RoleAssistant, Content: "候选", ResponseMeta: &core.ResponseMeta{FinishReason: "stop"}}, nil
+			answer, _ := testRootAnswer(false)
+			return answer, nil
 		})
 		_, err := state.runLoop(t.Context(), model, []core.ToolSpec{tools.ListTreeSpec()})
 		if err != nil || calls != 3 || time.Since(start) != 90*time.Second || state.tools.remaining != 1 {

@@ -30,7 +30,7 @@ func (f loopModelFunc) Generate(ctx context.Context, messages []core.Message, op
 
 // TestRunLoopHistory
 // 输入：每轮要返回的调用 ID、两项初始预算和末次预期工具策略。
-// 输出：模型逐次收到完整历史，结束时原样返回候选答案，两个计数器独立扣减。
+// 输出：模型逐次收到完整历史，结束时返回解析后的候选答案，两个计数器独立扣减。
 // 逻辑简述：一轮可含多个同参请求。每次生成时检查上一轮的原始请求、结果顺序和证据编号。
 func TestRunLoopHistory(t *testing.T) {
 	specs := []core.ToolSpec{tools.ListTreeSpec()}
@@ -60,7 +60,7 @@ func TestRunLoopHistory(t *testing.T) {
 			state.modelRemaining = tc.models
 			state.scope, state.messages = scope, history
 			prefix := slices.Clone(state.messages)
-			answer := core.Message{Role: core.RoleAssistant, Content: "候选回答", ResponseMeta: &core.ResponseMeta{FinishReason: "stop"}}
+			answer, wantAnswer := testRootAnswer(len(tc.batches) > 0)
 			model := loopModelFunc(func(_ context.Context, history []core.Message, opts core.Options) (core.Message, error) {
 				i := generations
 				generations++
@@ -105,8 +105,8 @@ func TestRunLoopHistory(t *testing.T) {
 				return roundAssistant(tc.batches[i]...), nil
 			})
 			got, err := state.runLoop(t.Context(), model, specs)
-			if err != nil || !reflect.DeepEqual(got, answer) || !reflect.DeepEqual(state.messages, prefix) {
-				t.Fatalf("应返回独立的候选消息并保留完整请求历史，得到错误 %v", err)
+			if err != nil || !reflect.DeepEqual(got, wantAnswer) || !reflect.DeepEqual(state.messages, prefix) {
+				t.Fatalf("应返回结构化候选并保留完整请求历史，得到错误 %v", err)
 			}
 			wantCalls := 0
 			for _, ids := range tc.batches {
@@ -122,7 +122,7 @@ func TestRunLoopHistory(t *testing.T) {
 
 // TestRunLoopRejected
 // 输入：额度不足、生成失败、无效回复及违反工具策略的回复。
-// 输出：返回对应错误和空消息，不得启动工具或改写历史。
+// 输出：返回对应错误和候选零值，不得启动工具或改写历史。
 // 逻辑简述：区分未进入 Generate 和已进入后失败，检查最后一次调用的错误不会被零余额覆盖。
 func TestRunLoopRejected(t *testing.T) {
 	failure := errors.New("模型服务不可用")
@@ -164,7 +164,7 @@ func TestRunLoopRejected(t *testing.T) {
 				return tc.reply, tc.err
 			})
 			got, err := state.runLoop(t.Context(), model, []core.ToolSpec{tools.ListTreeSpec()})
-			if !errors.Is(err, tc.want) || !reflect.DeepEqual(got, core.Message{}) || generations != min(1, tc.models) ||
+			if !errors.Is(err, tc.want) || !reflect.DeepEqual(got, answerCandidate{}) || generations != min(1, tc.models) ||
 				state.modelRemaining != tc.models-generations || state.tools.remaining != tc.tools || len(state.tools.ids.seenIDs) != 0 ||
 				!reflect.DeepEqual(state.messages, before) || len(state.evidence.trees) != 0 {
 				t.Fatalf("实际请求 %d 次，错误 %v，期望 %v 且工具状态不变", generations, err, tc.want)
@@ -249,7 +249,7 @@ func TestRunLoopContext(t *testing.T) {
 		if _, err := state.runLoop(stopped, model, nil); !errors.Is(err, context.Canceled) || state.modelRemaining != 1 {
 			t.Fatal("请求前取消应保留额度")
 		}
-		if got, err := state.runLoop(ctx, model, nil); !errors.Is(err, context.DeadlineExceeded) || got.Content != "" || state.modelRemaining != 0 {
+		if got, err := state.runLoop(ctx, model, nil); !errors.Is(err, context.DeadlineExceeded) || !reflect.DeepEqual(got, answerCandidate{}) || state.modelRemaining != 0 {
 			t.Fatal("任务截止后不能接受迟到的回答")
 		}
 	})
