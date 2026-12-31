@@ -64,11 +64,11 @@ func missingDependency(dep any) bool {
 	}
 }
 
-// Run
-// 输入：本次任务上下文，以及应用提供的运行编号、问题和单仓授权。
-// 输出：核验后的回答和可分类的错误，失败时也保留运行编号与允许交付的证据定位。
-// 逻辑简述：每次提问只创建一份状态，交给已有的 run 和 runLoop 跨轮使用。调用结束后不在 Runtime 中保留它。
-// case：A 用完工具次数后，B 仍从 6 次生成、12 次执行开始，两个任务都可以首次接纳 call_001。
+// Run 为这次提问复制授权并建立独立的任务状态。模型和注册表可以复用，历史、证据和余额不跨任务。
+//
+//	Request → taskState（用户问题、单仓范围、两项初始预算）
+//	        → runAndBuildAnswer → runLoop → 核验后的结论或失败原因
+//	        ← Answer 和 error（失败时也保留运行编号及允许交付的定位）
 func (r *Runtime) Run(ctx context.Context, req core.Request) (core.Answer, error) {
 	// Scope 按值传递仍会共享仓库切片和两组路径。固定本次范围，保证提示、工具与引用核验使用同一份授权。
 	scope := core.Scope{Repos: slices.Clone(req.Scope.Repos)}
@@ -85,5 +85,5 @@ func (r *Runtime) Run(ctx context.Context, req core.Request) (core.Answer, error
 		modelRemaining: askModelCalls,
 		tools:          taskTools{lookup: r.lookup, remaining: askToolCalls},
 	}
-	return state.run(ctx, req.RunID, r.model, r.specs)
+	return state.runAndBuildAnswer(ctx, req.RunID, r.model, r.specs)
 }

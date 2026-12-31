@@ -19,12 +19,12 @@ type recordedTree struct {
 	truncated bool          // 来自 ToolResult。为 true 时清单不完整，不能据此断定缺项不存在。
 }
 
-// toolMessage
-// 输入：已通过调用 ID 校验的原始编号和工具返回的未编号结果，均只读。
-// 输出：成功返回一条 tool 消息并登记其中的证据。失败返回消息零值和错误，原表不变。
-// 逻辑简述：在副本上试分配编号，整条消息通过结果校验和 JSON 编码后再更新任务表。
-// case：call_001 与 call_002 都查到同一份根目录，两条消息各用原调用 ID，正文都引用 E1。
-func (t *taskEvidence) toolMessage(callID string, result core.ToolResult) (core.Message, error) {
+// recordEvidenceAndBuildMessage 为可见材料编号，构造与原调用配对的 tool 消息。
+// 两个调用查到相同的根目录清单时，各自保留调用 ID，但都可以引用 E1。
+//
+//	有证据 → registerTree 在副本上分配或复用编号 → buildToolMessage 成功后更新接收者
+//	无证据 → buildToolMessage 校验结果并编码，不占用证据编号
+func (t *taskEvidence) recordEvidenceAndBuildMessage(callID string, result core.ToolResult) (core.Message, error) {
 	if len(result.Evidence) == 0 {
 		// 空集和可回填失败不占号。成功却缺少证据等异常仍由转换函数统一拒绝。
 		return buildToolMessage(callID, result)
@@ -32,13 +32,13 @@ func (t *taskEvidence) toolMessage(callID string, result core.ToolResult) (core.
 
 	// ToolResult 按值传递仍共享证据切片。分别复制输入和登记表，避免失败时污染任何一方。
 	result.Evidence = slices.Clone(result.Evidence)
-	pending := taskEvidence{trees: slices.Clone(t.trees)}
+	pendingEvidence := taskEvidence{trees: slices.Clone(t.trees)}
 	for i, e := range result.Evidence {
 		if e.ID != "" {
 			// 工具无权指定或复用任务编号。拒绝预填值，错误中不回显外部内容。
 			return core.Message{}, fmt.Errorf("%w：evidence[%d] 已带编号", errInvalidToolResult, i)
 		}
-		result.Evidence[i].ID = pending.registerTree(e, result.Truncated)
+		result.Evidence[i].ID = pendingEvidence.registerTree(e, result.Truncated)
 	}
 
 	msg, err := buildToolMessage(callID, result)
@@ -46,7 +46,7 @@ func (t *taskEvidence) toolMessage(callID string, result core.ToolResult) (core.
 		// 即使只在最后一项或编码时失败，也不能留下模型没有收到的证据编号。
 		return core.Message{}, err
 	}
-	*t = pending
+	*t = pendingEvidence
 	return msg, nil
 }
 

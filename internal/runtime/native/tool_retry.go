@@ -15,7 +15,7 @@ const toolRetryDelay = time.Second
 // 输出：本调用的唯一最终结果，或终止整轮的错误。每次实际进入工具都消耗一次额度。
 // 逻辑简述：首次超时或限流后为后续项保留额度。还有富余且父任务允许等待时，沿用原调用最多重试一次。
 // case：同轮 a、b 两项，初始额度为 2 时依次执行 a、b。为 3 且 a 首次超时时执行 a、a、b。
-func (s *taskState) executeWithRetry(ctx context.Context, item preparedCall, unstarted int) (core.ToolResult, error) {
+func (s *taskState) executeWithRetry(ctx context.Context, item boundToolCall, callsNotStarted int) (core.ToolResult, error) {
 	result, err := s.executeTool(ctx, item)
 	if err != nil || !result.Retryable || (result.Code != "TIMEOUT" && result.Code != "RATE_LIMITED") {
 		// 任务取消、越权、参数错误和普通不可用均不能用原参数自动重试。
@@ -24,7 +24,7 @@ func (s *taskState) executeWithRetry(ctx context.Context, item preparedCall, uns
 
 	// 是否重试由本层决定。若只能回填最终失败，不再提示模型重发同一调用。
 	result.Retryable = false
-	if s.tools.remaining <= unstarted {
+	if s.tools.remaining <= callsNotStarted {
 		// 首次执行已经扣费。余额刚好等于尚未执行的工具项数时，再扣一次就会挤占后续项的额度。
 		return result, nil
 	}

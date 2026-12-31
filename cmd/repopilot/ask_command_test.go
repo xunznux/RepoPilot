@@ -39,7 +39,7 @@ func TestRunAskLocalErrors(t *testing.T) {
 			interceptAsk(t, 0, nil)
 			t.Setenv("RP_CHAT_KEY", tc.key)
 			var out, diag bytes.Buffer
-			code := run(t.Context(), tc.args, &out, &diag)
+			code := runCLI(t.Context(), tc.args, &out, &diag)
 			if code != 2 || out.Len() != 0 || !strings.Contains(diag.String(), tc.hint) ||
 				strings.Contains(diag.String(), "private") || strings.Contains(diag.String(), "run_id") {
 				t.Fatalf("运行前应只提示本地错误，退出码为 %d", code)
@@ -99,7 +99,7 @@ func TestRunAsk(t *testing.T) {
 				defer cancel()
 			}
 			var out, diag bytes.Buffer
-			code := run(ctx, args, &out, &diag)
+			code := runCLI(ctx, args, &out, &diag)
 			var got askAnswerJSON
 			if err := json.Unmarshal(out.Bytes(), &got); err != nil || got.RunID == "" || got.Status != tc.status ||
 				got.StopReason != tc.reason || code != tc.code || !strings.Contains(diag.String(), "run_id="+got.RunID) {

@@ -15,11 +15,11 @@ var (
 	errMissingModel         = errors.New("未配置模型")
 )
 
-// runLoop
-// 输入：任务上下文、一次生成的模型实现、当前任务的工具声明。调用方预设单仓范围、一条用户问题和两项预算。
-// 输出：已核对的目录路径事实和缺口，或零值和可分类的错误。已完成的工具轮次保留在任务中。
-// 逻辑简述：整轮回填后再次生成，正常停止时解析并核验证据。仅正文格式错误可在共享预算内禁用工具重写一次。
-// case：6/12 开始，查根目录得到 E1，随后收到纯文本。第三次生成只用 E1 修正格式，结束时余 3/11。
+// runLoop 在同一预算内生成并核验答案。只有正文格式错误可禁用工具重写一次，引用失败不重写。
+//
+//	buildAskPrompt → 每轮 requestMessages → Generate → classifyReply
+//	  ├─ 请求工具 → runToolRound → 带完整轮次再次生成
+//	  └─ 候选正文 → parseAnswerCandidate → checkCitations → 返回核验后的结论和缺口
 func (s *taskState) runLoop(ctx context.Context, model core.Model, specs []core.ToolSpec) (answerCandidate, error) {
 	if _, ok := ctx.Deadline(); !ok {
 		// 只在任务入口设置一次默认截止时间。调用方已设置时沿用原值，不能在每次退避时重置总预算。
@@ -35,7 +35,7 @@ func (s *taskState) runLoop(ctx context.Context, model core.Model, specs []core.
 		return answerCandidate{}, errMissingModel
 	}
 	// 同一次 ask 的授权与工具声明不变。固定段只生成一次，不把用户问题写入系统指令。
-	fixed, err := s.buildAskPrompt(specs)
+	basePrompt, err := s.buildAskPrompt(specs)
 	if err != nil {
 		return answerCandidate{}, err
 	}
@@ -59,7 +59,7 @@ func (s *taskState) runLoop(ctx context.Context, model core.Model, specs []core.
 		}
 
 		// 提示和协议选项共用同一次判断。提示中的模型余额包含当前请求，进入 Generate 前才扣减。
-		messages := s.requestMessages(fixed, canCallTools, repairingFormat)
+		messages := s.requestMessages(basePrompt, canCallTools, repairingFormat)
 		s.modelRemaining--
 		reply, generateErr := model.Generate(ctx, messages, opts...)
 		if err := ctx.Err(); err != nil {

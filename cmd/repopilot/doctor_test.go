@@ -59,7 +59,7 @@ func TestDoctorInvalidLock(t *testing.T) {
 				t.Fatal(err)
 			}
 			var stdout, stderr bytes.Buffer
-			code := run(t.Context(), []string{"doctor"}, &stdout, &stderr)
+			code := runCLI(t.Context(), []string{"doctor"}, &stdout, &stderr)
 			if code != 2 || stdout.Len() != 0 || !strings.Contains(stderr.String(), "repos.lock") ||
 				!strings.Contains(stderr.String(), tc.hint) || strings.Contains(stderr.String(), "private") {
 				t.Fatal("无效清单应退出 2，只提示文件名和脱敏原因")
@@ -126,7 +126,7 @@ func setupDoctorProbes(t *testing.T, toolStatus int, toolReply string) {
 func TestDoctorTextAndNamedTool(t *testing.T) {
 	setupDoctorProbes(t, http.StatusOK, doctorToolReply(doctorToolCall))
 	var stdout, stderr bytes.Buffer
-	code := run(t.Context(), []string{"doctor"}, &stdout, &stderr)
+	code := runCLI(t.Context(), []string{"doctor"}, &stdout, &stderr)
 	if code != 0 || !strings.Contains(stderr.String(), "仓库清单") {
 		t.Fatal("清单和两项模型探测都通过时应退出 0")
 	}
@@ -166,7 +166,7 @@ func TestDoctorNamedToolFailures(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			setupDoctorProbes(t, tc.status, tc.body)
 			var stdout, stderr bytes.Buffer
-			code := run(t.Context(), []string{"doctor"}, &stdout, &stderr)
+			code := runCLI(t.Context(), []string{"doctor"}, &stdout, &stderr)
 			if code != 3 || stdout.Len() != 0 || !strings.Contains(stderr.String(), "按名调用 list_tree 探测失败") ||
 				!strings.Contains(stderr.String(), tc.hint) || strings.Contains(stderr.String(), "private") {
 				t.Fatal("按名探测失败应退出 3，只提示失败阶段和脱敏原因")
@@ -204,7 +204,7 @@ func TestDoctorTextFailures(t *testing.T) {
 				io.WriteString(w, tc.body)
 			})
 			var stdout, stderr bytes.Buffer
-			code := run(t.Context(), []string{"doctor"}, &stdout, &stderr)
+			code := runCLI(t.Context(), []string{"doctor"}, &stdout, &stderr)
 			if requests.Load() != 1 {
 				t.Fatal("文本失败后不应继续按名探测")
 			}
@@ -223,7 +223,7 @@ func TestDoctorTextCanceled(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 	var stdout, stderr bytes.Buffer
-	code := run(ctx, []string{"doctor"}, &stdout, &stderr)
+	code := runCLI(ctx, []string{"doctor"}, &stdout, &stderr)
 	if code != 4 || stdout.Len() != 0 || !strings.Contains(stderr.String(), "取消") {
 		t.Fatal("调用方取消后应退出 4，不应输出成功结果")
 	}
@@ -294,7 +294,7 @@ func TestDoctorOutputError(t *testing.T) {
 	reader.Close()
 	defer writer.Close()
 	var stderr bytes.Buffer
-	if code := run(t.Context(), []string{"doctor"}, writer, &stderr); code != 3 || stderr.String() != "无法写入探测结果\n" {
+	if code := runCLI(t.Context(), []string{"doctor"}, writer, &stderr); code != 3 || stderr.String() != "无法写入探测结果\n" {
 		t.Fatal("报告写入失败时不能给出正常完成的提示")
 	}
 }

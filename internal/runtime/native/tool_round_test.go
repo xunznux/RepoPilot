@@ -263,7 +263,7 @@ func TestRunToolRoundCanceled(t *testing.T) {
 	if !errors.Is(err, context.Canceled) || calls != 1 || state.tools.remaining != 4 || len(state.messages) != 0 {
 		t.Fatal("取消后不能使用迟到结果或执行第二项")
 	}
-	if _, err := state.executeTool(ctx, preparedCall{}); !errors.Is(err, context.Canceled) || state.tools.remaining != 4 {
+	if _, err := state.executeTool(ctx, boundToolCall{}); !errors.Is(err, context.Canceled) || state.tools.remaining != 4 {
 		t.Fatal("已取消时不能启动新的调用或扣减额度")
 	}
 }

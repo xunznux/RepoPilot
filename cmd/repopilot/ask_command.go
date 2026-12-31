@@ -9,11 +9,11 @@ import (
 	"xunznux.top/repopilot/internal/model"
 )
 
-// finishAsk
-// 输入：executeAsk 返回的答复和运行错误，以及命令的标准输出和标准错误。
-// 输出：运行后尝试写一份 JSON，诊断单独写入标准错误，返回最终进程退出码。
-// 逻辑简述：先区分任务是否启动。已启动时分别处理运行结果与写入错误，不因运行失败丢掉已有定位。
-// case：第三次生成失败仍交付 E1、E2 的定位。若下游又断开管道，保留两项诊断，不重发答复。
+// finishAsk 根据运行结果和写入结果确定退出码。即使运行失败，答复也可能带有可回查的定位。
+//
+//	RunID 为空 → 只写诊断，区分输入错误和装配失败
+//	RunID 已有 → askExitCode → 写诊断 → writeAskAnswer
+//	                                    └─ 写失败不重发，已有拒绝码 5 则保留，否则返回 3
 func finishAsk(answer core.Answer, runErr error, stdout, stderr io.Writer) int {
 	if answer.RunID == "" {
 		// 启动前没有任务答复。只展示本地参数、清单和模型配置校验产生的脱敏提示。

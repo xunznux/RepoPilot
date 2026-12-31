@@ -36,7 +36,7 @@
 
 - **问题**　命令包需要启动原生循环。直接公开 `taskState` 会让调用方依赖内部字段的初始化顺序。若把它放在可复用的运行时中，前一个任务耗尽的工具次数和已用的 `call_001` 可能影响下一个任务。换 `RunID` 只能改变追踪编号，加锁也无法防止顺序执行时读到旧余额。
 - **选择**　按[运行契约](feishu/TECHNICAL_PLAN.md#L231)提供 [core.Runtime](../internal/core/runtime.go#L6)。[NewRuntime](../internal/runtime/native/runtime.go#L40) 接收模型和只提供 `Specs`、`Lookup` 的注册表接口，声明与查找来自同一来源。装配时拒绝缺失的依赖，允许明确提供无工具的空表。由命令包创建实际工具，原生运行时不依赖注册表实现或 GitHub 适配器。
-- **生命周期**　[Run](../internal/runtime/native/runtime.go#L72) 复制本次单仓授权，用一条用户消息、[6 次生成和 12 次工具执行](feishu/TECHNICAL_PLAN.md#L616)新建状态，复用 [ADR-036](#adr-036) 的 `run → runLoop`。同一任务保留消息、调用 ID、证据、修正状态和余额，下一次运行重新创建。授权来自 [ADR-037](#adr-037) 的可信选择，运行时不解析锁文件，工具仍要在读取前校验路径。
+- **生命周期**　[Run](../internal/runtime/native/runtime.go#L72) 复制本次单仓授权，用一条用户消息、[6 次生成和 12 次工具执行](feishu/TECHNICAL_PLAN.md#L616)新建状态，复用 [ADR-036](#adr-036) 的 `runAndBuildAnswer → runLoop`。同一任务保留消息、调用 ID、证据、修正状态和余额，下一次运行重新创建。授权来自 [ADR-037](#adr-037) 的可信选择，运行时不解析锁文件，工具仍要在读取前校验路径。
 - **代价与边界**　装配时复制声明切片，任务开始时复制仓库及路径切片。嵌套工具参数只读，注册表须先完成注册。共享模型及各工具依赖要单独保证并发安全。调用方不能在复制过程中改写输入。[离线对照](PROGRESS.md#d03-runtime-tests)覆盖顺序复用、两次运行重叠、在途取消和移除复制的反例。
 - **分期与重评**　[目标 Request](feishu/TECHNICAL_PLAN.md#L468) 按任务逐步补齐。D03 仅接收运行编号、问题和授权，截止时间由上下文和现有循环控制。引入会话、多步研究或恢复时，再定义模式、约束及剩余预算的传入方式，必须验证已耗尽的额度不会被默认值补满。若依赖不能跨任务安全复用，可改为按请求装配并保留同一个调用入口。
 
@@ -54,9 +54,9 @@
 ## ADR-036 · D03 · 先判定停止原因，再交付核验后的结论和证据定位
 
 - **问题**　查询 Eino 时，两次目录读取先后取得 `E1`、`E2`，第三次生成遇到网络错误。按证据数量判断会误报部分成功，只返回错误又会丢掉运行编号和已完成轮次的定位。另一种情况是读目录始终不可用，模型正常写出缺口。单看生成错误也会漏掉这类故障。
-- **选择**　[包内入口 run](../internal/runtime/native/delivery.go#L42) 先确定任务编号，只调用一次现有 `runLoop`。沿用 [ADR-026](#adr-026) 的整轮发布时机，[同步记录](../internal/runtime/native/tool_round.go#L113)是否取得过 `OK` 或 `EMPTY`。先看循环错误，再判定是否所有实际读取都失败，最后才用核验后的结论与缺口区分完整回答、部分回答和正常缺证。最终余额为零不能覆盖已经得到的结果。依照[技术方案](feishu/TECHNICAL_PLAN.md#L684)，本项目为正常部分回答选用 `partial / insufficient_evidence`，为异常结束选用 `failed`。
-- **交付字段**　按 [ADR-032](#adr-032) 至 [ADR-034](#adr-034) 限定模型可写内容。[正常答复](../internal/runtime/native/delivery.go#L70)只附保留结论引用的原编号和应用构建的定位。中止时结论和缺口数组为空，保留正式表中已完成轮次的授权定位。越权时收起全部定位。公开字段与内部材料分开选取，避免把原文、排名、未确认的链接或半轮结果交给调用方。对外 JSON 留给命令适配层显式转换。
-- **错误边界**　共享 [模型响应错误](../internal/core/model.go#L115)和[引用核验错误](../internal/core/answer.go#L6)，避免原生循环依赖厂商 SDK 或命令解析错误字符串。同为 `invalid_output` 时也能按[退出码约定](feishu/TECHNICAL_PLAN.md#L1480)区分引用失败与格式错误。`Answer` 可与非空错误一起返回，[错误摘要](../internal/runtime/native/delivery.go#L156)隐藏原文，保留 `errors.Is/As` 判断能力。详见[交付四问](PROGRESS.md#d03-delivery-exercise)与[离线验证](PROGRESS.md#d03-delivery-tests)。
+- **选择**　[包内入口 runAndBuildAnswer](../internal/runtime/native/delivery.go#L29) 先确定任务编号，只调用一次现有 `runLoop`。沿用 [ADR-026](#adr-026) 的整轮发布时机，[同步记录](../internal/runtime/native/tool_round.go#L113)是否取得过 `OK` 或 `EMPTY`。先看循环错误，再判定是否所有实际读取都失败，最后才用核验后的结论与缺口区分完整回答、部分回答和正常缺证。最终余额为零不能覆盖已经得到的结果。依照[技术方案](feishu/TECHNICAL_PLAN.md#L684)，本项目为正常部分回答选用 `partial / insufficient_evidence`，为异常结束选用 `failed`。
+- **交付字段**　按 [ADR-032](#adr-032) 至 [ADR-034](#adr-034) 限定模型可写内容。[正常答复](../internal/runtime/native/delivery.go#L56)只附保留结论引用的原编号和应用构建的定位。中止时结论和缺口数组为空，保留正式表中已完成轮次的授权定位。越权时收起全部定位。公开字段与内部材料分开选取，避免把原文、排名、未确认的链接或半轮结果交给调用方。对外 JSON 留给命令适配层显式转换。
+- **错误边界**　共享 [模型响应错误](../internal/core/model.go#L115)和[引用核验错误](../internal/core/answer.go#L6)，避免原生循环依赖厂商 SDK 或命令解析错误字符串。同为 `invalid_output` 时也能按[退出码约定](feishu/TECHNICAL_PLAN.md#L1480)区分引用失败与格式错误。`Answer` 可与非空错误一起返回，[错误摘要](../internal/runtime/native/delivery.go#L142)隐藏原文，保留 `errors.Is/As` 判断能力。详见[交付四问](PROGRESS.md#d03-delivery-exercise)与[离线验证](PROGRESS.md#d03-delivery-tests)。
 - **代价与重评**　D03 只识别全程读取失败，无法判断某个失败是否恰好影响未回答的子问题。正常分支的 `complete` 也只说明保留结论有据且候选未留下缺口。若后续多目标任务频繁遗漏关键读取故障，按目标关联所需证据、读取结果与已验证子结论，用同一组任务对照误报和遗漏。若不能证明关联，保留定位和明确的错误分类，停止交付受影响的结论。
 
 <a name="adr-035"></a>
@@ -165,7 +165,7 @@
 
 - **问题**　`call_001` 和 `call_002` 可以查到相同的根目录。若用工具调用 ID 引用依据，同一份材料会有多个编号。若让工具各自编号，不同来源又可能同时占用 `E1`。只凭缓存键判断也不够，[同一棵 Git 树](PROGRESS.md#d03-evidence-tests)在两种授权下分别返回 6 项和 1 项。
 - **选择**　按[本次证据表约定](feishu/TECHNICAL_PLAN.md#L682)，在 `native` 中每个任务独占一份 [taskEvidence](../internal/runtime/native/evidence.go#L12)。目录类型、仓库、提交、路径、可见文本和截断标记一致时复用编号，否则按首次出现顺序从 `E1` 递增。共号规则是本项目选择。沿用 [ADR-023](#adr-023)，不同调用仍按原 ID 分别构造消息。工具不得预填编号。
-- **失败边界**　[toolMessage](../internal/runtime/native/evidence.go#L27) 复制工具证据切片与任务表，在副本上登记。结果校验或编码失败时丢弃本次变更，保留旧表，下一项成功时不会跳号。这里只保证单次转换。[lookup](../internal/runtime/native/evidence.go#L77) 精确查回本次任务中的证据及截断标记。能查到的依据是否支持结论仍要[单独验证](feishu/TECHNICAL_PLAN.md#L443)。
+- **失败边界**　[recordEvidenceAndBuildMessage](../internal/runtime/native/evidence.go#L27) 复制工具证据切片与任务表，在副本上登记。结果校验或编码失败时丢弃本次变更，保留旧表，下一项成功时不会跳号。这里只保证单次转换。[lookup](../internal/runtime/native/evidence.go#L77) 精确查回本次任务中的证据及截断标记。能查到的依据是否支持结论仍要[单独验证](feishu/TECHNICAL_PLAN.md#L443)。
 - **取舍与重评**　[ask 预置 12 次工具调用](feishu/TECHNICAL_PLAN.md#L616)，当前一次成功列目录只产出一条证据。小切片线性查找和复制有开销，但只有一份记录需要维护。若以后检索一次产生大量片段，先按来源定义稳定标识，并实测查找与复制成本，再评估双向索引。若出现只能用于定位、还未获准引用的来源，再单列可引用状态。回退时保留编号顺序、反查及[失败不登记测试](PROGRESS.md#d03-evidence-tests)。
 
 <a name="adr-023"></a>

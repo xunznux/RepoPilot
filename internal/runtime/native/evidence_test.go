@@ -46,7 +46,7 @@ func TestTaskEvidenceListTree(t *testing.T) {
 		if err != nil || result.Code != "OK" || len(result.Evidence) != 1 || result.Evidence[0].ID != "" {
 			t.Fatal("list_tree 应返回一条未编号的目录证据")
 		}
-		msg, err := table.toolMessage(call.ID, result)
+		msg, err := table.recordEvidenceAndBuildMessage(call.ID, result)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -165,7 +165,7 @@ func TestTaskEvidenceFailure(t *testing.T) {
 			var table taskEvidence
 			checkEvidenceIDs(t, &table, "a", core.ToolResult{Code: "OK", Evidence: []core.Evidence{root}}, "E1")
 			before := slices.Clone(tc.result.Evidence)
-			msg, err := table.toolMessage(tc.id, tc.result)
+			msg, err := table.recordEvidenceAndBuildMessage(tc.id, tc.result)
 			if !errors.Is(err, tc.want) || strings.Contains(err.Error(), "private") || !reflect.DeepEqual(msg, core.Message{}) {
 				t.Fatal("应返回脱敏的分类错误和消息零值")
 			}
@@ -188,7 +188,7 @@ func TestTaskEvidenceFailure(t *testing.T) {
 func checkEvidenceIDs(t *testing.T, table *taskEvidence, id string, result core.ToolResult, want ...string) {
 	t.Helper()
 	before := slices.Clone(result.Evidence)
-	msg, err := table.toolMessage(id, result)
+	msg, err := table.recordEvidenceAndBuildMessage(id, result)
 	if err != nil {
 		t.Fatal(err)
 	}

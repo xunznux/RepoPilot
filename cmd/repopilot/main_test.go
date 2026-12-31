@@ -28,7 +28,7 @@ func TestDoctorMissingConfig(t *testing.T) {
 			t.Setenv("RP_CHAT_MODEL", tc.modelID)
 			t.Setenv("RP_CHAT_KEY", tc.key)
 			var stderr bytes.Buffer
-			if code := run(t.Context(), []string{"doctor"}, io.Discard, &stderr); code != 2 || stderr.String() != tc.want {
+			if code := runCLI(t.Context(), []string{"doctor"}, io.Discard, &stderr); code != 2 || stderr.String() != tc.want {
 				t.Fatal("应以退出码 2 结束，且只提示缺失的变量名")
 			}
 		})
@@ -40,7 +40,7 @@ func TestDoctorInvalidConfig(t *testing.T) {
 	t.Setenv("RP_CHAT_MODEL", "private-model")
 	t.Setenv("RP_CHAT_KEY", "private-key")
 	var stderr bytes.Buffer
-	code := run(t.Context(), []string{"doctor"}, io.Discard, &stderr)
+	code := runCLI(t.Context(), []string{"doctor"}, io.Discard, &stderr)
 	if code != 2 || !strings.Contains(stderr.String(), "BaseURL") || strings.Contains(stderr.String(), "private") {
 		t.Fatal("变量齐全但地址非法时应返回脱敏的配置错误")
 	}
@@ -53,7 +53,7 @@ func TestRunInvalidArgs(t *testing.T) {
 		if len(args) == 0 || args[0] != "doctor" {
 			want += errAskUsage.Error() + "\n"
 		}
-		if code := run(t.Context(), args, io.Discard, &stderr); code != 2 || stderr.String() != want {
+		if code := runCLI(t.Context(), args, io.Discard, &stderr); code != 2 || stderr.String() != want {
 			t.Fatal("命令行参数无效时应仅显示用法")
 		}
 	}

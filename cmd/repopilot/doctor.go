@@ -25,19 +25,19 @@ type doctorReport struct {
 
 // probeChat 复用同一个客户端，分别用独立的消息历史验证文本和按名调用。
 func probeChat(ctx context.Context, chat core.Model) (doctorReport, error) {
-	textID, err := probeText(ctx, chat)
+	textModelID, err := probeText(ctx, chat)
 	if err != nil {
 		return doctorReport{}, fmt.Errorf("普通文本探测失败：%w", err)
 	}
-	toolID, err := probeNamedTool(ctx, chat)
+	toolModelID, err := probeNamedTool(ctx, chat)
 	if err != nil {
 		return doctorReport{}, fmt.Errorf("普通文本探测通过，按名调用 list_tree 探测失败：%w", err)
 	}
 	// 网关可能将同一别名路由到不同模型，分别报告两次的实际 ID。
 	return doctorReport{
-		ModelID:            textID,
+		ModelID:            textModelID,
 		TextAvailable:      true,
-		ToolModelID:        toolID,
+		ToolModelID:        toolModelID,
 		NamedToolAvailable: true,
 	}, nil
 }

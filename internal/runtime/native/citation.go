@@ -11,11 +11,11 @@ import (
 // 沿用公共错误身份，命令层可用 errors.Is 区分引用失败与正文格式错误。
 var errInvalidCitation = core.ErrInvalidCitation
 
-// checkCitations
-// 输入：应用绑定的单仓版本、已通过结构解析的候选答案。任务表与本次请求的完整历史对应。
-// 输出：有直接依据的目录事实及缺口。若每条结论都引用了未知编号，返回零值和 errInvalidCitation。
-// 逻辑简述：按原序逐条处理。先确认所有编号可查，再要求每份引用都能直接证明同一条路径事实。
-// case：E1 列出 compose/。引用 [E1,E1] 的存在结论保留一个 E1，引用 E1 推断调度方式则只说明缺口。
+// checkCitations 按原序逐条核实候选结论。每条都引用了未知编号时，返回 errInvalidCitation。
+//
+//	lookup → 核对本条全部编号，缺一个就移除整条
+//	       → treeFactText → matchTreeEntry，检查每份目录清单是否直接支持同一路径
+//	       → 保留标准句和去重编号，或将无法证实的结论记为缺口
 func (t *taskEvidence) checkCitations(repo core.Repo, candidate answerCandidate) (answerCandidate, error) {
 	if len(candidate.Claims) == 0 {
 		// 模型明确说明缺少材料，没有提出需要查证的结论。保留原有空数组和缺口。
@@ -26,8 +26,8 @@ func (t *taskEvidence) checkCitations(repo core.Repo, candidate answerCandidate)
 		Claims:   make([]candidateClaim, 0, len(candidate.Claims)),
 		Unknowns: slices.Clone(candidate.Unknowns),
 	}
-	// 是否至少有一条候选结论的全部引用编号都能在当前任务中查回
-	var hasKnownReferences bool
+	// 只要有一条结论的编号全部可查，后续路径核验失败就记为缺口，避免误报全部引用无效。
+	var hasClaimWithKnownIDs bool
 claims:
 	for i, claim := range candidate.Claims {
 		var ids []string
@@ -46,7 +46,7 @@ claims:
 			}
 		}
 		// 同一轮遍历保留原始序号。即使第 2 条缺号，第 3 条材料不足也仍应报告第 3 条。
-		hasKnownReferences = true
+		hasClaimWithKnownIDs = true
 		text, ok := treeFactText(repo, sources, claim.Text)
 		if !ok {
 			// 有编号但没有直接依据，保留缺口。不能让未核实的原文进入结论或错误提示。
@@ -55,7 +55,7 @@ claims:
 		}
 		checked.Claims = append(checked.Claims, candidateClaim{Text: text, EvidenceIDs: ids})
 	}
-	if !hasKnownReferences {
+	if !hasClaimWithKnownIDs {
 		// 不能把全部引用失败伪装成模型主动说明证据不足，也不能触发 JSON 格式修正。
 		return answerCandidate{}, errInvalidCitation
 	}

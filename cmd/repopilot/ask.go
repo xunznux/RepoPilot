@@ -16,11 +16,11 @@ import (
 // errAskInvalidInput 归类命令参数和本地清单错误，保留原始原因，供命令层与运行中故障区分。
 var errAskInvalidInput = errors.New("ask 输入无效")
 
-// executeAsk
-// 输入：任务上下文、包含 repos.lock 的目录、ask 之后的选项和一个问题。
-// 输出：装配失败时返回空回答和分类错误。任务启动后原样返回 Run 的回答和错误。
-// 逻辑简述：先校验本地输入与模型配置，装配并注册目录工具，最后启动一次原生循环。
-// case：查询 Eino 根目录时，首次 Generate 可请求 list_tree(".")，回填 E1 后再次生成并核验 compose/。
+// executeAsk 校验命令行参数，装配依赖并启动一次查证。启动前失败返回空回答，启动后保留回答和错误。
+//
+//	prepareAsk → chatConfigFromEnv → model.NewChatModel   选定仓库版本，检查配置
+//	registerAskTools → native.NewRuntime                  先注册，再保存工具声明
+//	Runtime.Run → 返回 Answer 和 error                    仅在运行阶段访问外部服务
 func executeAsk(ctx context.Context, dir string, args []string) (core.Answer, error) {
 	input, err := prepareAsk(dir, args)
 	if err != nil {
@@ -44,12 +44,12 @@ func executeAsk(ctx context.Context, dir string, args []string) (core.Answer, er
 		return core.Answer{}, err
 	}
 	// NewRuntime 在构造时复制声明。先注册再取快照，确保模型看到的工具与实际查表一致。
-	rt, err := native.NewRuntime(chat, registry)
+	askRuntime, err := native.NewRuntime(chat, registry)
 	if err != nil {
 		return core.Answer{}, err
 	}
 	// 只传本次问题和任务范围。运行中即使失败，回答仍可能带有运行编号、停止原因和已取得的证据定位。
-	return rt.Run(ctx, core.Request{Question: input.question, Scope: input.scope})
+	return askRuntime.Run(ctx, core.Request{Question: input.question, Scope: input.scope})
 }
 
 // registerAskTools
@@ -60,7 +60,7 @@ func executeAsk(ctx context.Context, dir string, args []string) (core.Answer, er
 func registerAskTools(registry *tools.Registry, locked github.Repository) error {
 	reader := github.NewTreeReader([]github.Repository{locked})
 	// Allow 限制读取，IndexInclude 只限制入库。上限不能取自可独立修改的任务 Scope。
-	limit := core.Repo{Name: locked.Repo, SHA: locked.SHA, Allow: locked.Allow}
+	readLimit := core.Repo{Name: locked.Repo, SHA: locked.SHA, Allow: locked.Allow}
 	// 方法值绑定当前读取器，同一次提问内的多次查询共用它的目录缓存和限流状态。
-	return registry.Register(tools.NewListTree([]core.Repo{limit}, reader.ReadDir))
+	return registry.Register(tools.NewListTree([]core.Repo{readLimit}, reader.ReadDir))
 }

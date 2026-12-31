@@ -30,17 +30,17 @@ func main() {
 	// 首次中断取消任务并恢复系统处理。若管道仍打开却无人读取，阻塞的 Write 不响应 ctx，
 	// 用户可以再次按 Ctrl+C 终止进程。正常返回时撤销回调，直接释放信号监听。
 	stopCallback := context.AfterFunc(ctx, stop)
-	code := run(ctx, os.Args[1:], os.Stdout, os.Stderr)
+	code := runCLI(ctx, os.Args[1:], os.Stdout, os.Stderr)
 	stopCallback()
 	stop()
 	os.Exit(code)
 }
 
-// run
-// 输入：进程上下文、去掉程序名的参数、标准输出和标准错误。
-// 输出：由 main 返回给调用进程的退出码。
-// 逻辑简述：先选择子命令，只有 doctor 执行协议探测。未知命令不加载配置，也不回显原始参数。
-func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
+// runCLI 分发子命令并返回进程退出码。未知命令只打印用法，不加载配置或回显参数。
+//
+//	ask    → executeAsk → finishAsk    查证后分别写答复和诊断
+//	doctor → runDoctor                 只探测模型协议，不执行工具
+func runCLI(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	switch {
 	case len(args) > 0 && args[0] == "ask":
 		answer, err := executeAsk(ctx, ".", args[1:])
@@ -56,10 +56,10 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	}
 }
 
-// runDoctor
-// 输入：进程上下文、标准输出和标准错误。
-// 输出：两次探测的脱敏报告和退出码，或失败诊断与非零退出码。
-// 逻辑简述：先检查本地配置和清单，再验证普通文本和按名调用协议，不实际执行工具。
+// runDoctor 先验证配置和清单，两项探测都通过后才向标准输出写入脱敏报告。
+//
+//	chatConfigFromEnv → model.NewChatModel → github.LoadLock    全部在本地完成
+//	probeChat → probeText → probeNamedTool                    前一项失败即停止
 func runDoctor(ctx context.Context, stdout, stderr io.Writer) int {
 	cfg, missing := chatConfigFromEnv()
 	if len(missing) > 0 {

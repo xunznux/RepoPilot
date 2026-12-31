@@ -64,7 +64,7 @@ func (s *taskState) buildAskPrompt(specs []core.ToolSpec) (string, error) {
 // 输出：仅供本次 Generate 读取的消息列表，第一条是本轮唯一的 system。
 // 逻辑简述：按实际剩余次数生成新指令，另建切片接上完整历史。嵌套的调用列表与实参只读共享。
 // case：取得 E1 后遇到纯文本，修正请求仍为 [system, user, assistant(call_001), tool(call_001, E1)]。
-func (s *taskState) requestMessages(fixed string, canCallTools, repairingFormat bool) []core.Message {
+func (s *taskState) requestMessages(basePrompt string, canCallTools, repairingFormat bool) []core.Message {
 	policy := "本轮禁止调用工具，请根据已有证据直接输出最终 JSON，缺少依据时说明缺口。"
 	if repairingFormat {
 		// 仅提供应用写定的格式要求。候选正文和解码错误可能含外部指令，不能提升为系统指令。
@@ -72,7 +72,7 @@ func (s *taskState) requestMessages(fixed string, canCallTools, repairingFormat 
 	} else if canCallTools {
 		policy = "本轮允许调用工具，调用数量不得超过剩余工具执行次数。"
 	}
-	content := fmt.Sprintf("%s模型请求剩余 %d 次（含本次），工具执行剩余 %d 次。%s", fixed, s.modelRemaining, s.tools.remaining, policy)
+	content := fmt.Sprintf("%s模型请求剩余 %d 次（含本次），工具执行剩余 %d 次。%s", basePrompt, s.modelRemaining, s.tools.remaining, policy)
 	messages := make([]core.Message, 1, 1+len(s.messages))
 	messages[0] = core.Message{Role: core.RoleSystem, Content: content}
 	return append(messages, s.messages...)

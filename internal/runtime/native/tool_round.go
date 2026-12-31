@@ -36,16 +36,16 @@ type taskState struct {
 	tools          taskTools      // 预检时登记 ID，进入每次 Execute 前扣减工具额度，后续失败不撤销。
 	messages       []core.Message // 用户问题和已完成轮次的消息。每次请求的 system 由循环临时生成，不追加到这里。
 	evidence       taskEvidence   // 与已完成历史对应的任务证据表，不含中途终止的轮次产生的新证据。
-	// readCode 为空表示尚未读取。首次 OK 或 EMPTY 确认查证成功，此前保留最近的 TIMEOUT、UNAVAILABLE 或 RATE_LIMITED。
-	readCode string
+	// readOutcome 汇总已完成轮次的读取结果。保留首次 OK 或 EMPTY，否则记录最近的读取故障。空值表示尚无读取结果。
+	readOutcome string
 }
 
-// runToolRound
-// 输入：任务上下文、已经由 classifyReply 判为 replyToolCalls 的原始助手消息和本轮开放的工具声明。
-// 输出：完整回填后返回 nil。预检或执行中止时返回分类错误，原有消息和证据保持不变。
-// 逻辑简述：先整轮预检，再逐项执行并暂存结果。所有调用都可回填时才一起发布消息和证据。
-// case：从 5 次额度开始，根目录成功后第二项返回 BAD_ARGS 或 FORBIDDEN 均剩 3 次。
-// 前者追加 assistant、tool(OK)、tool(BAD_ARGS) 并登记 E1，后者不追加也不登记新证据。
+// runToolRound 按原顺序串行执行。中途越权会丢弃本轮消息和证据，已登记的 ID 和消耗的次数仍然保留。
+//
+//	prepareBatch → 检查整批调用，绑定工具并登记 ID
+//	每项执行     → executeWithRetry → executeTool → Tool.Execute
+//	每项回填     → recordEvidenceAndBuildMessage，用原 ID 配对最终结果
+//	整轮完成     → 按余额调整 BAD_ARGS 提示，一次写入消息和证据
 func (s *taskState) runToolRound(ctx context.Context, assistant core.Message, offered []core.ToolSpec) error {
 	batch, err := s.tools.prepareBatch(ctx, assistant.ToolCalls, offered)
 	if err != nil {
@@ -53,15 +53,15 @@ func (s *taskState) runToolRound(ctx context.Context, assistant core.Message, of
 	}
 
 	// 消息先写入独立切片，避免 append 复用历史的底层数组，留下尚未完成的半轮。
-	round := make([]core.Message, len(batch)+1)
-	round[0] = assistant
-	pending := taskEvidence{trees: slices.Clone(s.evidence.trees)}
-	readCode := s.readCode
+	roundMessages := make([]core.Message, len(batch)+1)
+	roundMessages[0] = assistant
+	pendingEvidence := taskEvidence{trees: slices.Clone(s.evidence.trees)}
+	readOutcome := s.readOutcome
 	// 先检查修正机会和模型额度。模型还需生成一次修正请求，再根据执行结果生成答案。
 	// 本轮超时重试可能多消耗工具额度，因此要等整批执行完才能确认是否允许修正。
 	canCorrect := s.correction == correctionAvailable && s.modelRemaining > 1
-	var hasBadArgs bool        // 即使所有参数错误都不可修正，也要据此让下一轮只生成答案。
-	var hints []correctionHint // 只保留暂时允许修正的项，便于按最终余额更新对应消息。
+	var hasBadArgs bool                        // 即使所有参数错误都不可修正，也要据此让下一轮只生成答案。
+	var pendingCorrections []argCorrectionHint // 只保留暂时允许修正的项，便于按最终余额更新对应消息。
 	for i, item := range batch {
 		// len(batch)-i-1 是当前项之后尚未执行的调用数，每项都要预留一次额度。
 		// 例如两项共用两次额度，首项超时后仅剩的一次要留给第二项，不能用于重试。
@@ -72,8 +72,8 @@ func (s *taskState) runToolRound(ctx context.Context, assistant core.Message, of
 		}
 		// 只统计重试后的最终结果。BAD_ARGS 没有读取目录，不能掩盖之前的服务故障。
 		// 只要有一次正常查证（包括 EMPTY），就不再属于所有读取均失败的任务。
-		if readCode != "OK" && readCode != "EMPTY" && result.Code != "BAD_ARGS" {
-			readCode = result.Code
+		if readOutcome != "OK" && readOutcome != "EMPTY" && result.Code != "BAD_ARGS" {
+			readOutcome = result.Code
 		}
 		if result.Code == "BAD_ARGS" {
 			// 只调整回填副本。工具负责提供字段提示，应用决定本任务还能否尝试修正。
@@ -81,11 +81,11 @@ func (s *taskState) runToolRound(ctx context.Context, assistant core.Message, of
 			result.Retryable = result.Retryable && canCorrect
 			if result.Retryable {
 				// 记录原调用下标。同轮可能多次调用 list_tree，按工具名无法定位要更新的消息。
-				hints = append(hints, correctionHint{index: i, result: result})
+				pendingCorrections = append(pendingCorrections, argCorrectionHint{callIndex: i, result: result})
 			}
 		}
 		// 先校验并暂存每项的最终结果，避免等整批执行完才发现前面的消息无法回填。
-		round[i+1], err = pending.toolMessage(item.call.ID, result)
+		roundMessages[i+1], err = pendingEvidence.recordEvidenceAndBuildMessage(item.call.ID, result)
 		if err != nil {
 			// 任何一项不可编码或格式无效，都无法向模型提供完整的请求与结果配对。
 			return fmt.Errorf("tool_calls[%d]：%w", i, err)
@@ -94,12 +94,12 @@ func (s *taskState) runToolRound(ctx context.Context, assistant core.Message, of
 	// 例如初始额度为 3，首项 BAD_ARGS 消耗 1 次，第二项超时后重试又消耗 2 次。
 	// 此时下一轮已无额度执行修正请求，不能让模型同时看到 retryable=true 和工具禁用指令。
 	if s.tools.remaining == 0 {
-		for _, hint := range hints {
+		for _, hint := range pendingCorrections {
 			hint.result.Retryable = false
-			i := hint.index
-			// round[0] 是原始助手消息。沿用第 i 项的 ID，重新编码并覆盖原位置，避免重复回填。
+			i := hint.callIndex
+			// roundMessages[0] 是原始助手消息。沿用第 i 项的 ID，重新编码并覆盖原位置，避免重复回填。
 			// BAD_ARGS 不带证据，直接调用 buildToolMessage 即可，无需再次执行工具或更新证据表。
-			round[i+1], err = buildToolMessage(batch[i].call.ID, hint.result)
+			roundMessages[i+1], err = buildToolMessage(batch[i].call.ID, hint.result)
 			if err != nil {
 				// 改写失败时不能交付与实际余额矛盾的旧提示，整轮消息和证据一并丢弃。
 				return fmt.Errorf("tool_calls[%d]：%w", i, err)
@@ -110,11 +110,11 @@ func (s *taskState) runToolRound(ctx context.Context, assistant core.Message, of
 		// 最后一条消息编码期间也可能收到取消，发布之前再确认任务仍在运行。
 		return err
 	}
-	s.messages = append(s.messages, round...)
-	s.evidence = pending
-	s.readCode = readCode
+	s.messages = append(s.messages, roundMessages...)
+	s.evidence = pendingEvidence
+	s.readOutcome = readOutcome
 	// 只有完整回填的错误才会影响下一轮。中途越权或取消不能留下未交付的修正提示。
-	if len(hints) > 0 && s.tools.remaining > 0 {
+	if len(pendingCorrections) > 0 && s.tools.remaining > 0 {
 		// 至少一项仍可修正。等下一批首项真正启动时，再消耗本任务共享的修正机会。
 		s.correction = correctionPending
 	} else if hasBadArgs {
@@ -124,10 +124,10 @@ func (s *taskState) runToolRound(ctx context.Context, assistant core.Message, of
 	return nil
 }
 
-// correctionHint 只暂存本轮有机会修正的参数错误，便于按实际余额收紧提示。
-type correctionHint struct {
-	index  int             // 原始调用列表下标，回填位置为 index+1。
-	result core.ToolResult // BAD_ARGS 结果副本，保留字段提示，余额用尽时只改 Retryable。
+// argCorrectionHint 将可修正的参数错误关联到原调用，便于重试耗尽预算后改写对应提示。
+type argCorrectionHint struct {
+	callIndex int             // 原始调用列表下标，回填位置为 callIndex+1。
+	result    core.ToolResult // BAD_ARGS 结果副本，保留字段提示，余额用尽时只改 Retryable。
 }
 
 // executeTool
@@ -135,7 +135,7 @@ type correctionHint struct {
 // 输出：可回填的结果和 nil，或结果零值和必须终止的错误。消息编码另行校验结果结构。
 // 逻辑简述：单项调用使用独立超时。父任务终止、越权与普通执行错误不能转成可继续的消息。
 // case：工具进入 Execute 后发现缺少 path，仍消耗一次额度，返回 BAD_ARGS 供模型修正。
-func (s *taskState) executeTool(ctx context.Context, item preparedCall) (core.ToolResult, error) {
+func (s *taskState) executeTool(ctx context.Context, item boundToolCall) (core.ToolResult, error) {
 	if err := ctx.Err(); err != nil {
 		// 等待上一项时任务可能已取消，尚未发起的调用不扣额度。
 		return core.ToolResult{}, err

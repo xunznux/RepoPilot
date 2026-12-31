@@ -11,7 +11,7 @@ import (
 	"xunznux.top/repopilot/internal/core"
 )
 
-const listTreeLimit = 100
+const maxVisibleEntries = 100
 
 // ReadDirFunc 只读取指定仓库和提交的一层目录。实现须遵守 ctx，外部请求由适配器设置超时。
 type ReadDirFunc func(ctx context.Context, repo, sha, dir string) (core.TreeListing, error)
@@ -59,35 +59,35 @@ func ListTreeSpec() core.ToolSpec {
 // 逻辑简述：调用 ListTreeSpec 生成声明，无需访问实例的授权清单或目录数据。
 func (*ListTree) Spec() core.ToolSpec { return ListTreeSpec() }
 
-/*
-完整调用流程（模拟列出 flow）                             示例输入 → 输出
-ToolCall                                                  模型请求列出 flow → Name="list_tree", Arguments={"path":"flow"}
-    │
-    ▼
-Registry.Lookup("list_tree")                              "list_tree" → core.Tool（实际类型 *ListTree）, nil
-    │                                                     应用绑定单仓 cloudwego/eino，S 表示锁定的提交 SHA。
-    ▼                                                     本次 Scope 只授权 flow/agent/react/。
-ListTree.Execute(ctx, scope, raw)                         ctx, scope, {"path":"flow"} → ToolResult{Code:"OK", …}, nil
-    │
-    ├── parseListTreeArgs       参数校验                  {"path":"flow"} → listTreeArgs{Path:"flow"}, nil
-    ├── allowsRepo              仓库、SHA、授权上限校验   cloudwego/eino@S, Allow=["flow/agent/react/"] → true
-    ├── checkListTreePermission 目录权限判断              ["flow/agent/react/"], "flow" → accessPartial, Children=["agent/"]
-    │
-    ▼
-readDir(ctx, repo, sha, path)   读取数据                  ctx, "cloudwego/eino", S, "flow" → 两个目录 retriever、agent，未截断
-    │
-    ├── allowsChild             逐项过滤                  ("retriever", fs.ModeDir) → false，("agent", fs.ModeDir) → true
-    ├── 排序、去重、截断                                  ["agent/"] → ["agent/"], Truncated=false
-    │
-    ▼
-ToolResult                                                ["agent/"] → Code="OK", Evidence[0]={Path:"flow", Text:"agent/", …}
-*/
-
-// Execute
-// 输入：ctx 控制取消和截止时间，scope 指定单仓任务范围，raw 是待校验的原始 JSON。
-// 输出：返回 core.ToolResult 和 error。调用方取消或截止时返回零值和上下文错误，error 为 nil 时仍须检查 Code 和 Truncated。
-// 逻辑简述：解析实参，核对授权上限与目标目录，读取一层后过滤子项并生成证据。直调和查表调用共用此入口。
-// case：缺少 path 返回 BAD_ARGS，越界路径返回 FORBIDDEN，两种情况都不会调用数据源。
+// Execute 接收应用绑定的单仓范围和模型给出的 JSON 参数，只返回获准展示的直接子项。
+//
+//	执行前   parseListTreeArgs → allowsRepo → checkListTreePermission
+//	读取     readDir → 成功交给 treeResult，失败交给 treeReadFailure
+//	筛选     treeResult → allowsChild → 排序、去重、限量 → ToolResult
+//
+// 以查询 flow 为例，Registry.Lookup("list_tree") 返回当前 *ListTree。
+// 应用锁定 cloudwego/eino 的提交 S，本次任务只允许读取 flow/agent/react/。
+//
+//	输入    Scope 中的仓库、S、Allow，以及 {"path":"flow"}
+//	          │
+//	          ├─ parseListTreeArgs       取出相对路径 flow
+//	          ├─ allowsRepo              仓库与 S 匹配，任务授权未超出清单
+//	          └─ checkListTreePermission 只能展示通向授权目标的 agent/
+//	          ↓
+//	读取    readDir(ctx, "cloudwego/eino", S, "flow")
+//	          └─ 假设返回 retriever、agent 两个目录，未截断
+//	          ↓
+//	筛选    allowsChild 按名称和类型判断
+//	          ├─ retriever  隐藏，未获授权
+//	          └─ agent      保留，目录名补上 /
+//	          ↓
+//	输出    Code="OK"，Evidence[0] 的 Path="flow"、Text="agent/"
+//
+// 允许经过 flow 去查更深的目录，并不意味着可以看到 flow 下的所有内容。
+// 若上游没有返回 agent，授权规则本身也不能证明它存在。
+//
+// 缺少 path 返回 BAD_ARGS，越界返回 FORBIDDEN，两者都不会读取目录。
+// 调用方取消或截止时返回上下文错误。即使 error 为 nil，也要检查 Code 和 Truncated。
 func (t *ListTree) Execute(ctx context.Context, scope core.Scope, raw json.RawMessage) (core.ToolResult, error) {
 	if err := ctx.Err(); err != nil {
 		return core.ToolResult{}, err
@@ -181,7 +181,7 @@ func treeReadFailure(err error) (core.ToolResult, error) {
 // 逻辑简述：只过滤实际返回的条目，给目录名补上 /，按可见路径排序去重后最多保留 100 项，同时保留上游截断标记。
 // case：无可见项且响应完整时返回 EMPTY。若上游已截断，返回 UNAVAILABLE 并保留 Truncated=true。
 func treeResult(repo core.Repo, dir string, access listTreeAccess, listing core.TreeListing) core.ToolResult {
-	var names []string
+	var visibleNames []string
 	for _, entry := range listing.Entries {
 		if !access.allowsChild(entry.Name, entry.Mode) {
 			continue
@@ -190,16 +190,16 @@ func treeResult(repo core.Repo, dir string, access listTreeAccess, listing core.
 		if entry.Mode.IsDir() {
 			name += "/"
 		}
-		names = append(names, name)
+		visibleNames = append(visibleNames, name)
 	}
 	// 本地上限按可见路径计算，隐藏项和重复项不能占用名额。上游已截断时仍须保留标记。
-	slices.Sort(names)
-	names = slices.Compact(names)
-	truncated := listing.Truncated || len(names) > listTreeLimit
-	if len(names) > listTreeLimit {
-		names = names[:listTreeLimit]
+	slices.Sort(visibleNames)
+	visibleNames = slices.Compact(visibleNames)
+	truncated := listing.Truncated || len(visibleNames) > maxVisibleEntries
+	if len(visibleNames) > maxVisibleEntries {
+		visibleNames = visibleNames[:maxVisibleEntries]
 	}
-	if len(names) == 0 {
+	if len(visibleNames) == 0 {
 		if truncated {
 			// 上游返回不完整，未看到条目不足以断言本次授权下没有内容。
 			return core.ToolResult{Code: "UNAVAILABLE", Summary: "目录响应不完整，无法确认可见子项", Truncated: true}
@@ -209,7 +209,7 @@ func treeResult(repo core.Repo, dir string, access listTreeAccess, listing core.
 	return core.ToolResult{
 		Code: "OK", Summary: "已列出可见的直接子项", Truncated: truncated,
 		Evidence: []core.Evidence{{
-			Kind: "tree", Repo: repo.Name, SHA: repo.SHA, Path: dir, Text: strings.Join(names, "\n"),
+			Kind: "tree", Repo: repo.Name, SHA: repo.SHA, Path: dir, Text: strings.Join(visibleNames, "\n"),
 		}},
 	}
 }

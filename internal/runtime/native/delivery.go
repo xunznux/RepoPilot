@@ -17,41 +17,27 @@ var (
 	errTreeUnavailable = errors.New("目录读取不可用")
 )
 
-// run
-// 输入：本次任务上下文、可信调用方分配的运行编号（可空）、模型和工具声明。每次使用新任务状态。
-// 输出：一次任务的 Answer 和可分类的错误。失败时仍返回运行编号、停止原因和允许保留的证据定位。
-// 逻辑简述：先确定编号，再驱动唯一的循环。先处理任务失败，正常结束时才按已核验的结论和缺口分类。
-// 第一阶段    初始化任务标识和返回对象
+// runAndBuildAnswer 沿用或生成运行编号，把循环结果转换成可交付的 Answer。
+// 若实际读取全部失败，即使模型正常停止，也按读取故障处理。
 //
-//	↓
+//	runLoop → 检查读取结果
+//	          ├─ 异常 → failureReason → failed，越权时隐藏所有定位
+//	          ├─ 只有缺口 → abstained，返回缺口
+//	          └─ 有结论 → answered 或 partial → locations 只选被引用的定位
 //
-// 第二阶段    调用 runLoop 执行业务
-//
-//	↓
-//
-// 第三阶段    判断任务是否真正正常结束
-//
-//	↓
-//
-// 第四阶段    根据核验结果确定回答状态
-//
-//	↓
-//
-// 第五阶段    筛选证据，组装最终 Answer
-// case：前两轮查到 E1、E2，第三次生成遇到网络错误，返回 failed/dependency_error、两份定位和空结论。
-func (s *taskState) run(ctx context.Context, runID string, model core.Model, specs []core.ToolSpec) (core.Answer, error) {
+// 例如前两轮取得 E1、E2，第三次生成失败。保留两份定位便于回查，不把目录材料当成结论。
+func (s *taskState) runAndBuildAnswer(ctx context.Context, runID string, model core.Model, specs []core.ToolSpec) (core.Answer, error) {
 	if strings.TrimSpace(runID) == "" {
 		// 即使首次生成前就已取消，也能用同一个编号追溯本次任务。
 		runID = rand.Text()
 	}
 	answer := core.Answer{RunID: runID, Claims: []core.Claim{}, Evidence: []core.Evidence{}, Unknowns: []string{}}
 	// 入口可能在检查旧表之前就因取消退出，不能把旧任务的证据当成本次已完成的结果。
-	startedEmpty := len(s.evidence.trees) == 0
-	// ReAct 循环
+	evidenceInitiallyEmpty := len(s.evidence.trees) == 0
 	candidate, err := s.runLoop(ctx, model, specs)
 	if err == nil {
 		// 工具故障可以回填给模型。若所有读取都失败，模型正常停止也不能证明查证完成。
-		switch s.readCode {
+		switch s.readOutcome {
 		case "TIMEOUT":
 			err = errTreeTimeout
 		case "UNAVAILABLE", "RATE_LIMITED":
@@ -61,7 +47,7 @@ func (s *taskState) run(ctx context.Context, runID string, model core.Model, spe
 	if err != nil {
 		answer.Status, answer.StopReason = "failed", failureReason(err)
 		// 只保留完整轮次的定位，不把失败时的材料提升为结论。权限拒绝时收起全部定位。
-		if startedEmpty && answer.StopReason != "forbidden" && len(s.scope.Repos) == 1 {
+		if evidenceInitiallyEmpty && answer.StopReason != "forbidden" && len(s.scope.Repos) == 1 {
 			answer.Evidence = s.evidence.locations(s.scope.Repos[0], nil)
 		}
 		return answer, &deliveryError{reason: answer.StopReason, cause: err}

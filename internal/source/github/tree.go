@@ -26,12 +26,12 @@ var (
 
 // TreeReader 按锁定版本读取 GitHub 的目录元数据。任务授权和可见子项过滤由 list_tree 负责。
 type TreeReader struct {
-	locked  map[Revision][]string         // 按仓库和提交查找清单允许读取的路径。
-	baseURL string                        // 生产请求固定使用 GitHub API 地址，测试可替换为本地服务。
-	client  http.Client                   // 发送提交及目录树请求，禁止自动跟随重定向。
-	roots   objectCache[Revision, string] // 仓库 + 提交 SHA → 根树 SHA。命中时跳过提交查询。
-	trees   objectCache[treeKey, gitTree] // 仓库 + 树 SHA → 单层目录。根树和子树共用此表，同仓不同提交可复用同一棵树。
-	limit   rateLimitWindow               // 同一读取器的提交和目录请求共享服务端指定的等待期限，不影响缓存命中。
+	locked    map[Revision][]string         // 按仓库和提交查找清单允许读取的路径。
+	baseURL   string                        // 生产请求固定使用 GitHub API 地址，测试可替换为本地服务。
+	client    http.Client                   // 发送提交及目录树请求，禁止自动跟随重定向。
+	roots     objectCache[Revision, string] // 仓库 + 提交 SHA → 根树 SHA。命中时跳过提交查询。
+	trees     objectCache[treeKey, gitTree] // 仓库 + 树 SHA → 单层目录。根树和子树共用此表，同仓不同提交可复用同一棵树。
+	rateLimit rateLimitWindow               // 同一读取器的提交和目录请求共享服务端指定的等待期限，不影响缓存命中。
 }
 
 // NewTreeReader
@@ -53,13 +53,13 @@ func NewTreeReader(repos []Repository) *TreeReader {
 	}
 }
 
-// ReadDir
-// 输入：ctx 控制查询期限，repo 是 owner/repo，sha 是锁定的提交 SHA，dir 是 "." 或规范相对目录。
-// 输出：返回目标层的直接子项和截断标记。祖先截断时只返回截断标记，其他失败返回零值和错误。
-// 逻辑简述：先检查清单上限，再逐段定位。只复用已校验的对象，每次为调用方生成独立列表，按任务过滤由工具负责。
-// case：首次查 flow/agent/react 要读提交和四棵树。缓存全部命中时不发请求，仍只返回 react 的直接子项。
-func (r *TreeReader) ReadDir(ctx context.Context, repo, sha, dir string) (core.TreeListing, error) {
-	revision := Revision{Repo: repo, SHA: sha}
+// ReadDir 从锁定提交逐层走到 dir，返回尚未按任务过滤的直接子项。祖先树截断时只返回截断标记。
+//
+//	allowsTreeDir → cachedRoot → rootTreeSHA（缓存未命中时用提交 SHA 找根树）
+//	              → cachedTree → readTree（逐层按树 SHA 查找，未命中才请求）
+//	              → listing（复制目标层子项，交给工具按任务授权筛选）
+func (r *TreeReader) ReadDir(ctx context.Context, repo, commitSHA, dir string) (core.TreeListing, error) {
+	revision := Revision{Repo: repo, SHA: commitSHA}
 	if !allowsTreeDir(r.locked[revision], dir) {
 		return core.TreeListing{}, fs.ErrPermission
 	}
@@ -121,11 +121,11 @@ func allowsTreeDir(allow []string, dir string) bool {
 }
 
 // rootTreeSHA
-// 输入：ctx 是请求上下文，repo 是仓库名，sha 是锁定的提交 SHA。
+// 输入：ctx 是请求上下文，repo 是仓库名，commitSHA 是锁定的提交 SHA。
 // 输出：成功返回根树 SHA，失败返回空字符串和错误。
-// 逻辑简述：请求 commits/{sha}，核对响应的提交号，再校验 commit.tree.sha 的格式。校验失败时停止查树。
+// 逻辑简述：请求 commits/{commitSHA}，核对响应的提交号，再校验 commit.tree.sha 的格式。校验失败时停止查树。
 // case：Eino 提交 2a53e467 指向根树 0c804213（仅展示前八位）。查树用后者，证据保留前者。
-func (r *TreeReader) rootTreeSHA(ctx context.Context, repo, sha string) (string, error) {
+func (r *TreeReader) rootTreeSHA(ctx context.Context, repo, commitSHA string) (string, error) {
 	var result struct {
 		SHA    string `json:"sha"` // GitHub 返回的提交号，必须与请求的锁定提交一致。
 		Commit struct {
@@ -134,11 +134,11 @@ func (r *TreeReader) rootTreeSHA(ctx context.Context, repo, sha string) (string,
 			} `json:"tree"` // 该提交指向的根树。
 		} `json:"commit"` // 提交对象的元数据，只解码根树引用。
 	}
-	if err := r.getJSON(ctx, repo, "commits/"+sha, &result); err != nil {
+	if err := r.getJSON(ctx, repo, "commits/"+commitSHA, &result); err != nil {
 		return "", err
 	}
 	// 响应中的 URL 不能决定下一跳。只有提交一致且树 SHA 合法时才构造第二个请求。
-	if result.SHA != sha || !fullSHA.MatchString(result.Commit.Tree.SHA) {
+	if result.SHA != commitSHA || !fullSHA.MatchString(result.Commit.Tree.SHA) {
 		return "", errInvalidTreeResponse
 	}
 	return result.Commit.Tree.SHA, nil
@@ -198,22 +198,22 @@ func (tree gitTree) listing() core.TreeListing {
 }
 
 // readTree
-// 输入：ctx 是请求上下文，repo 是仓库名，sha 是要列举的目录树 SHA。
+// 输入：ctx 是请求上下文，repo 是仓库名，treeSHA 是要列举的目录树 SHA。
 // 输出：成功返回按名称查找的 gitTree，保留对象 SHA、文件模式和上游截断标记。失败返回零值和错误。
 // 逻辑简述：省略 recursive 参数读取一层，核对树标识、条目列表和截断标记，再检查每项的名称、对象 SHA 和文件类型。
 // case：同名同属性的条目只保留一份。同名条目指向不同对象时拒绝整层，不返回部分数据。
-func (r *TreeReader) readTree(ctx context.Context, repo, sha string) (gitTree, error) {
+func (r *TreeReader) readTree(ctx context.Context, repo, treeSHA string) (gitTree, error) {
 	var result struct {
 		SHA       string         `json:"sha"`       // 响应的树 SHA，须与请求的树标识一致。
 		Tree      []gitTreeEntry `json:"tree"`      // 目标层的直接子项，允许空数组，拒绝缺失或 null。
 		Truncated *bool          `json:"truncated"` // true 表示上游截断，false 表示完整，nil 表示未提供有效标记。
 	}
 	// GitHub 只要收到 recursive 参数就会递归，传 false 也一样。读取一层要省略整个参数。
-	if err := r.getJSON(ctx, repo, "git/trees/"+sha, &result); err != nil {
+	if err := r.getJSON(ctx, repo, "git/trees/"+treeSHA, &result); err != nil {
 		return gitTree{}, err
 	}
 	// 缺少 tree 或 truncated 时无法判断目录是否完整，不能按 Go 零值推断为空。
-	if result.SHA != sha || result.Tree == nil || result.Truncated == nil {
+	if result.SHA != treeSHA || result.Tree == nil || result.Truncated == nil {
 		return gitTree{}, errInvalidTreeResponse
 	}
 	tree := gitTree{entries: make(map[string]gitObject, len(result.Tree)), truncated: *result.Truncated}
@@ -244,7 +244,7 @@ func (r *TreeReader) readTree(ctx context.Context, repo, sha string) (gitTree, e
 // case：HTTP 403 且剩余额度为 0 时返回带有 errRateLimited 的分类错误，等待与重试交给应用。
 func (r *TreeReader) getJSON(ctx context.Context, repo, endpoint string, out any) error {
 	// 命中缓存不会进入 getJSON。新调用即使换了 ID，也必须遵守同一服务端的等待要求。
-	if delay := r.limit.remaining(); delay > 0 {
+	if delay := r.rateLimit.remaining(); delay > 0 {
 		return &core.RateLimitError{RetryAfter: delay, Cause: errRateLimited}
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, r.baseURL+"/repos/"+repo+"/"+endpoint, nil)
@@ -267,7 +267,7 @@ func (r *TreeReader) getJSON(ctx context.Context, repo, endpoint string, out any
 				// 403 只有明确的限流信号才能重试。损坏的等待提示不能把权限拒绝变成临时失败。
 				return fs.ErrPermission
 			}
-			r.limit.extend(now.Add(delay))
+			r.rateLimit.extend(now.Add(delay))
 			return &core.RateLimitError{RetryAfter: delay, Cause: errRateLimited}
 		case status == http.StatusUnauthorized:
 			return fs.ErrPermission

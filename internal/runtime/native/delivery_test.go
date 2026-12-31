@@ -74,7 +74,7 @@ func TestDeliveryOutcomes(t *testing.T) {
 				}
 				return core.Message{Role: core.RoleAssistant, Content: tc.content, ResponseMeta: &core.ResponseMeta{FinishReason: "stop"}}, nil
 			})
-			got, err := state.run(t.Context(), "demo-01", model, []core.ToolSpec{tools.ListTreeSpec()})
+			got, err := state.runAndBuildAnswer(t.Context(), "demo-01", model, []core.ToolSpec{tools.ListTreeSpec()})
 			want := core.Answer{RunID: "demo-01", Status: tc.status, StopReason: tc.reason, Claims: tc.claims,
 				Evidence: []core.Evidence{}, Unknowns: tc.gaps}
 			for _, id := range tc.ids {
@@ -136,7 +136,7 @@ func TestDeliveryReadOutcomes(t *testing.T) {
 				reply, _ := testRootAnswer(tc.status == "answered")
 				return reply, nil
 			})
-			got, err := state.run(t.Context(), "read", model, []core.ToolSpec{tools.ListTreeSpec()})
+			got, err := state.runAndBuildAnswer(t.Context(), "read", model, []core.ToolSpec{tools.ListTreeSpec()})
 			if !errors.Is(err, tc.cause) || got.Status != tc.status || got.StopReason != tc.reason || n != len(tc.codes) ||
 				(got.Status == "abstained") != (len(got.Unknowns) == 1) || (got.Status == "answered") != (len(got.Claims) == 1) {
 				t.Fatalf("读取结果分类错误，得到 %s/%s，错误 %v", got.Status, got.StopReason, err)
@@ -184,7 +184,7 @@ func TestDeliveryStopAfterEvidence(t *testing.T) {
 				}
 				return tc.reply, tc.modelErr
 			})
-			got, err := state.run(t.Context(), "run-test", model, []core.ToolSpec{tools.ListTreeSpec()})
+			got, err := state.runAndBuildAnswer(t.Context(), "run-test", model, []core.ToolSpec{tools.ListTreeSpec()})
 			if !errors.Is(err, tc.wantErr) || strings.Contains(err.Error(), "private") || got.Status != "failed" || got.StopReason != tc.reason ||
 				len(got.Claims) != 0 || len(got.Unknowns) != 0 || len(state.messages) != 3 || len(state.evidence.trees) != 1 || state.modelRemaining != 4 {
 				t.Fatalf("终止原因或完整轮次错误，得到 %s/%s", got.Status, got.StopReason)
@@ -228,7 +228,7 @@ func TestDeliveryEarlyStop(t *testing.T) {
 			t.Fatal("不应发起请求")
 			return core.Message{}, nil
 		})
-		got, err := state.run(tc.ctx, "", model, nil)
+		got, err := state.runAndBuildAnswer(tc.ctx, "", model, nil)
 		want := core.Answer{RunID: got.RunID, Status: "failed", StopReason: tc.reason, Claims: []core.Claim{}, Evidence: []core.Evidence{}, Unknowns: []string{}}
 		if !errors.Is(err, tc.cause) || got.RunID == "" || ids[got.RunID] || !reflect.DeepEqual(got, want) {
 			t.Fatalf("首次请求前应有独立运行编号，分类 %s，保留空数组", tc.reason)
@@ -296,7 +296,7 @@ func TestDeliveryThirdGenerationFails(t *testing.T) {
 			return reply, cause
 		}
 	})
-	got, err := state.run(t.Context(), "demo-02", model, registry.Specs())
+	got, err := state.runAndBuildAnswer(t.Context(), "demo-02", model, registry.Specs())
 	if original, ok := errors.AsType[*net.OpError](err); !ok || original != cause || !errors.Is(err, cause.Err) ||
 		strings.Contains(err.Error(), "private") || got.RunID != "demo-02" || got.Status != "failed" || got.StopReason != "dependency_error" {
 		t.Fatalf("应保留运行编号和网络错误链并隐藏错误原文，得到 %s/%s", got.Status, got.StopReason)
@@ -340,9 +340,9 @@ func TestDeliveryInterruptedRound(t *testing.T) {
 		}
 		return roundAssistant("b", "c"), nil
 	})
-	got, err := state.run(t.Context(), "abort", model, []core.ToolSpec{tools.ListTreeSpec()})
+	got, err := state.runAndBuildAnswer(t.Context(), "abort", model, []core.ToolSpec{tools.ListTreeSpec()})
 	if !errors.Is(err, cause) || strings.Contains(err.Error(), "private") || got.Status != "failed" || got.StopReason != "dependency_error" ||
-		len(got.Evidence) != 0 || len(state.evidence.trees) != 0 || state.readCode != "UNAVAILABLE" || len(state.messages) != 3 ||
+		len(got.Evidence) != 0 || len(state.evidence.trees) != 0 || state.readOutcome != "UNAVAILABLE" || len(state.messages) != 3 ||
 		len(state.tools.ids.seenIDs) != 3 || state.tools.remaining != 9 || state.modelRemaining != 4 {
 		t.Fatal("只发布完整轮次的材料和读取状态，保留已接纳的编号与实际消耗")
 	}

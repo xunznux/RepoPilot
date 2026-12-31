@@ -65,14 +65,14 @@ func validateChoice(choice *openai.ChatCompletionChoice) error {
 		return fmt.Errorf("%w：缺少有效的结束原因", errInvalidResponse)
 	}
 	// 旧版 function_call 没有可用于配对的调用 ID，不把它降级成普通文本。
-	if choice.FinishReason == "function_call" || hasValue(msg.JSON.FunctionCall) {
+	if choice.FinishReason == "function_call" || hasNonNullValue(msg.JSON.FunctionCall) {
 		return fmt.Errorf("%w：不支持旧版 function_call", errInvalidResponse)
 	}
-	if hasValue(msg.JSON.ToolCalls) && !msg.JSON.ToolCalls.Valid() {
+	if hasNonNullValue(msg.JSON.ToolCalls) && !msg.JSON.ToolCalls.Valid() {
 		return fmt.Errorf("%w：tool_calls 应为数组", errInvalidResponse)
 	}
 	// 调用消息可省略正文或返回 null。有正文时只接受字符串，避免 SDK 隐式转换。
-	if hasValue(msg.JSON.Content) && !isJSONString(msg.JSON.Content) {
+	if hasNonNullValue(msg.JSON.Content) && !isJSONString(msg.JSON.Content) {
 		return fmt.Errorf("%w：正文应为字符串", errInvalidResponse)
 	}
 
@@ -97,8 +97,8 @@ func validateChoice(choice *openai.ChatCompletionChoice) error {
 	return nil
 }
 
-// hasValue 区分字段未提供（缺失或 null）和提供了错误类型，后者不能静默忽略。
-func hasValue(field respjson.Field) bool {
+// hasNonNullValue 区分字段未提供（缺失或 null）和提供了错误类型，后者不能静默忽略。
+func hasNonNullValue(field respjson.Field) bool {
 	return field.Raw() != respjson.Omitted && field.Raw() != respjson.Null
 }
 

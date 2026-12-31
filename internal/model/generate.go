@@ -20,7 +20,7 @@ type chatModel struct {
 
 var _ core.Model = (*chatModel)(nil)
 
-// Generate 发起一次非流式请求，返回助手消息。若消息中有工具调用，留给上层处理。
+// Generate 通过 buildRequest → completions.New → fromResponse 完成一次非流式生成，工具调用交给上层处理。
 func (m *chatModel) Generate(ctx context.Context, messages []core.Message, opts ...core.Option) (core.Message, error) {
 	req, err := buildRequest(m.modelID, messages, opts...)
 	if err != nil {

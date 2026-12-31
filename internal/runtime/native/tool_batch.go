@@ -27,8 +27,8 @@ type taskTools struct {
 	ids       taskCallIDs                     // 跨模型轮次保留已接纳的原始调用 ID，拒绝整批时保持不变。
 }
 
-// preparedCall 将一个请求和对应的 Go 实现绑定，避免按名称合并同名调用。
-type preparedCall struct {
+// boundToolCall 将一个请求和对应的 Go 实现绑定，避免按名称合并同名调用。
+type boundToolCall struct {
 	call core.ToolCall // 保留原始 ID、名称和实参。实参单独复制，保护历史中的助手消息。
 	tool core.Tool     // 已按本轮开放名称查到的实现。执行时仍由工具校验参数和资源权限。
 }
@@ -38,7 +38,7 @@ type preparedCall struct {
 // 输出：成功时按请求顺序返回执行计划并登记整轮 ID，失败时返回 nil 和分类错误，不占用新 ID。
 // 逻辑简述：先检查取消和容量，再在副本上校验 ID，逐项确认候选与实现。全部通过后才接纳本轮。
 // case：两个不同 ID 都查根目录，只剩一次额度时不查表。额度充足但第二项未开放时也不执行第一项。
-func (t *taskTools) prepareBatch(ctx context.Context, calls []core.ToolCall, offered []core.ToolSpec) ([]preparedCall, error) {
+func (t *taskTools) prepareBatch(ctx context.Context, calls []core.ToolCall, offered []core.ToolSpec) ([]boundToolCall, error) {
 	if err := ctx.Err(); err != nil {
 		// 请求已取消或截止时保留原始原因，不用预算不足覆盖它。
 		return nil, err
@@ -57,11 +57,11 @@ func (t *taskTools) prepareBatch(ctx context.Context, calls []core.ToolCall, off
 	}
 
 	// map 直接赋值仍会共享底层数据。先在独立副本上接纳 ID，后续查表失败时丢弃整份副本。
-	pending := taskCallIDs{seenIDs: maps.Clone(t.ids.seenIDs)}
-	if err := pending.acceptBatch(calls); err != nil {
+	pendingIDs := taskCallIDs{seenIDs: maps.Clone(t.ids.seenIDs)}
+	if err := pendingIDs.acceptBatch(calls); err != nil {
 		return nil, err
 	}
-	batch := make([]preparedCall, len(calls))
+	batch := make([]boundToolCall, len(calls))
 	for i, call := range calls {
 		name := call.Function.Name
 		if !slices.ContainsFunc(offered, func(spec core.ToolSpec) bool { return spec.Name == name }) {
@@ -82,8 +82,8 @@ func (t *taskTools) prepareBatch(ctx context.Context, calls []core.ToolCall, off
 			return nil, fmt.Errorf("%w：tool_calls[%d]", errToolLookup, i)
 		}
 		call.Function.Arguments = bytes.Clone(call.Function.Arguments)
-		batch[i] = preparedCall{call: call, tool: tool}
+		batch[i] = boundToolCall{call: call, tool: tool}
 	}
-	t.ids = pending
+	t.ids = pendingIDs
 	return batch, nil
 }
