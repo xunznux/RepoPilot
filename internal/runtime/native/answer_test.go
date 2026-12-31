@@ -30,18 +30,18 @@ func testRootAnswer(hasEvidence bool) (core.Message, answerCandidate) {
 
 // TestRunLoopAnswerFormat
 // 输入：首轮取得 E1，第二轮正常停止，分别返回路径结论、未知编号、越出证据范围的结论或纯文本。
-// 输出：A、B、C 的结构均可解析，D 返回格式错误。四组均保留完整工具轮次与实际消耗。
+// 输出：A、C 的编号存在，B 返回引用错误，D 返回格式错误。四组均保留完整工具轮次与实际消耗。
 // 逻辑简述：固定同一个根目录结果，只改变模型的最终正文，区分结构解析、编号反查和内容核验。
 func TestRunLoopAnswerFormat(t *testing.T) {
 	for _, tc := range []struct {
-		name    string // 课堂案例及本次只检查的格式边界。
+		name    string // 课堂案例及本次核对的边界。
 		content string // 无工具调用且正常停止的助手正文。
-		wantID  string // 预期原样保留的编号。空字符串表示格式错误，不能返回部分候选。
+		wantErr error  // nil 表示编号可查，尚未检查材料能否支持结论。
 	}{
-		{"A 目录位置", `{"claims":[{"text":"compose 位于根目录下的 compose/","evidence_ids":["E1"]}],"unknowns":[]}`, "E1"},
-		{"B 未登记编号", `{"claims":[{"text":"compose 位于根目录下的 compose/","evidence_ids":["E9"]}],"unknowns":[]}`, "E9"},
-		{"C 无实现依据", `{"claims":[{"text":"compose 内部采用 DAG 实现并发调度","evidence_ids":["E1"]}],"unknowns":[]}`, "E1"},
-		{"D 纯文本", "查询成功，compose 位于根目录下。", ""},
+		{"A 目录位置", `{"claims":[{"text":"compose 位于根目录下的 compose/","evidence_ids":["E1"]}],"unknowns":[]}`, nil},
+		{"B 未登记编号", `{"claims":[{"text":"compose 位于根目录下的 compose/","evidence_ids":["E9"]}],"unknowns":[]}`, errInvalidCitation},
+		{"C 无实现依据", `{"claims":[{"text":"compose 内部采用 DAG 实现并发调度","evidence_ids":["E1"]}],"unknowns":[]}`, nil},
+		{"D 纯文本", "查询成功，compose 位于根目录下。", errInvalidAnswerFormat},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			scope, history := testAskInput()
@@ -61,17 +61,17 @@ func TestRunLoopAnswerFormat(t *testing.T) {
 				return core.Message{Role: core.RoleAssistant, Content: tc.content, ResponseMeta: &core.ResponseMeta{FinishReason: "stop"}}, nil
 			})
 			got, err := state.runLoop(t.Context(), model, []core.ToolSpec{tools.ListTreeSpec()})
-			if tc.wantID == "" {
-				if !errors.Is(err, errInvalidAnswerFormat) || !reflect.DeepEqual(got, answerCandidate{}) {
-					t.Fatalf("纯文本应返回零值与格式错误，得到 %v", err)
+			if tc.wantErr != nil {
+				if !errors.Is(err, tc.wantErr) || !reflect.DeepEqual(got, answerCandidate{}) {
+					t.Fatalf("应返回零值与 %v，得到 %v", tc.wantErr, err)
 				}
-			} else if err != nil || len(got.Claims) != 1 || !reflect.DeepEqual(got.Claims[0].EvidenceIDs, []string{tc.wantID}) {
-				t.Fatalf("结构解析应原样保留引用 %s，得到错误 %v", tc.wantID, err)
+			} else if err != nil || len(got.Claims) != 1 || !reflect.DeepEqual(got.Claims[0].EvidenceIDs, []string{"E1"}) {
+				t.Fatalf("本次实际回填的 E1 应通过编号核验，得到错误 %v", err)
 			}
 			if _, ok := state.evidence.lookup("E1"); !ok || len(state.evidence.trees) != 1 ||
 				generations != 2 || calls != 1 || state.modelRemaining != 0 || state.tools.remaining != 11 ||
 				len(state.messages) != 3 || state.messages[2].ToolCallID != "call_001" {
-				t.Fatal("解析不得重发请求、撤销已有证据或把候选答案写入工具历史")
+				t.Fatal("解析与引用核验不得重发请求、撤销已有证据或把候选答案写入工具历史")
 			}
 		})
 	}

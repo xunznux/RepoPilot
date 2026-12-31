@@ -22,7 +22,7 @@ const askRules = `你是只读的开源代码研究助手，只分析本次授�
 每条结论只引用实际返回且支持该结论的证据 ID。不要自行生成链接、行号或新证据 ID。
 没有依据时将 claims 置为 []，在 unknowns 中用中文写明缺少的材料。`
 
-var errInvalidAskInput = errors.New("ask 需要一条非空的用户问题")
+var errInvalidAskInput = errors.New("ask 需要一条非空的用户问题和空的初始证据表")
 
 // buildAskPrompt
 // 输入：应用为单次 ask 绑定的任务状态和工具声明，初始历史只含用户问题。
@@ -30,8 +30,8 @@ var errInvalidAskInput = errors.New("ask 需要一条非空的用户问题")
 // 逻辑简述：只写入应用提供的规则、单仓读取范围和工具简介。参数约束由 WithTools 单独传递。
 // case：允许查询 compose/ 时，提示中有该授权路径，仍需实际查询才能确认目录存在。
 func (s *taskState) buildAskPrompt(specs []core.ToolSpec) (string, error) {
-	if len(s.messages) != 1 {
-		// D03 每次 ask 从一个问题启动。拒绝外部拼入的系统指令或旧任务证据，不能把它们带入新任务。
+	if len(s.messages) != 1 || len(s.evidence.trees) != 0 {
+		// D03 从一条问题启动。若旧表仍有 E1，模型只看系统示例也能猜中本次并未回填的编号。
 		return "", errInvalidAskInput
 	}
 	user := s.messages[0]

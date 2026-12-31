@@ -17,8 +17,8 @@ var (
 
 // runLoop
 // 输入：任务上下文、一次生成的模型实现、当前任务的工具声明。调用方预设单仓范围、一条用户问题和两项预算。
-// 输出：结构已解析、引用待核验的候选答案，或零值和可分类的错误。已完成的工具轮次保留在任务中。
-// 逻辑简述：生成前扣减模型额度。工具请求整轮回填后再次生成，正常停止时解析候选，最后一次请求只允许回答。
+// 输出：引用编号可查、内容待核实的候选答案，或零值和可分类的错误。已完成的工具轮次保留在任务中。
+// 逻辑简述：生成前扣减模型额度。工具请求整轮回填后再次生成，正常停止时先解析正文再逐条查证编号。
 // case：剩两次生成时，先用 auto 取得 list_tree(".") 请求，执行后携带 E1 以 none 生成候选答案。
 func (s *taskState) runLoop(ctx context.Context, model core.Model, specs []core.ToolSpec) (answerCandidate, error) {
 	if _, ok := ctx.Deadline(); !ok {
@@ -68,8 +68,13 @@ func (s *taskState) runLoop(ctx context.Context, model core.Model, specs []core.
 			return answerCandidate{}, err
 		}
 		if kind == replyAnswerCandidate {
-			// 最后一次生成也要校验正文。结构错误与未知证据编号分开处理，不再扣减请求额度。
-			return parseAnswerCandidate(reply.Content)
+			candidate, err := parseAnswerCandidate(reply.Content)
+			if err != nil {
+				// 结构不完整时不能抽取部分结论查表。格式错误与引用失败保留各自的错误类别。
+				return answerCandidate{}, err
+			}
+			// 本次请求包含全部已完成的工具轮次，任务表中的编号均随结果提供给了模型。
+			return s.evidence.checkCitations(candidate)
 		}
 		if !canCallTools {
 			// 服务端可能忽略禁用策略。拒绝整批，避免查表、登记 ID 或消耗工具额度。
