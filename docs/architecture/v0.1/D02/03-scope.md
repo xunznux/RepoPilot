@@ -40,7 +40,7 @@ RepoPilot 把这个办法用在**授权规则**上。它只能算出候选，还
 
 下一次请求仍从原授权算起。假如只看路径判断，把刚展示的 `agent/` 拼成 `flow/agent/` 传给 `checkListTreePermission`，它会把整个目录判为可见，连 `multiagent/` 也能通过。走完整的 `Execute` 时，正式清单在这条分支只允许 `flow/agent/react/`，[allowsRepo](../../../../internal/tools/list_tree.go#L129-L148) 会先拒绝被放宽的任务授权，根本走不到路径判断。如果清单本来就允许整个 `flow/`，应用仍须保存任务原先的窄授权，否则清单上限拦不住这次放宽。
 
-[连续导航测试](../../../../internal/tools/list_tree_test.go#L112-L144)用读取替身，除上述三级授权外还允许 `README.md` 和 `compose/`。沿原规则从根走到 `flow/agent/react`，共读四次。再请求 `flow/agent/multiagent`，得到 `FORBIDDEN`，调用计数仍是四次。只查错误码会漏掉“先读后拒绝”的错误。见 [ADR-016](../../../DECISIONS.md#adr-016)、[D02-P11](../../../PROGRESS.md#d02-p11)、[D02-P15](../../../PROGRESS.md#d02-p15) 和 [D02-P16](../../../PROGRESS.md#d02-p16)。
+[连续导航测试](../../../../internal/tools/list_tree_test.go#L113-L145)用读取替身，除上述三级授权外还允许 `README.md` 和 `compose/`。沿原规则从根走到 `flow/agent/react`，共读四次。再请求 `flow/agent/multiagent`，得到 `FORBIDDEN`，调用计数仍是四次。只查错误码会漏掉“先读后拒绝”的错误。见 [ADR-016](../../../DECISIONS.md#adr-016)、[D02-P11](../../../PROGRESS.md#d02-p11)、[D02-P15](../../../PROGRESS.md#d02-p15) 和 [D02-P16](../../../PROGRESS.md#d02-p16)。
 
 <a name="overlap"></a>
 
@@ -74,7 +74,7 @@ RepoPilot 保留 `docs/` 的尾斜杠，`docs-old/` 会排在它前面。这个�
 
 ## 一个名字都没留下，能说目录为空吗？
 
-回到根目录。按正式六条授权做的[真实验收](../../../PROGRESS.md#d02-live)从 25 项中留下 6 项。若按开头的单条授权推演，只会留下 `flow/`。[treeResult](../../../../internal/tools/list_tree.go#L177) 先过滤，再排序去重，最后取前 100 项。否则排在最前的隐藏项也会占掉展示名额。
+回到根目录。按正式六条授权做的[真实验收](../../../PROGRESS.md#d02-live)从 25 项中留下 6 项。若按开头的单条授权推演，只会留下 `flow/`。[treeResult](../../../../internal/tools/list_tree.go#L183) 先过滤，再排序去重，最后取前 100 项。否则排在最前的隐藏项也会占掉展示名额。
 
 若过滤后没有可见项，完整响应允许报告 `EMPTY`，含义仅限本次授权。上游已经截断时，余下部分可能还藏着获准的目标，只能报告 `UNAVAILABLE` 并保留 `Truncated=true`。见 [D02-P17](../../../PROGRESS.md#d02-p17)。
 
@@ -85,7 +85,7 @@ RepoPilot 保留 `docs/` 的尾斜杠，`docs-old/` 会排在它前面。这个�
 <details>
 <summary>展开核对</summary>
 
-两次都允许导航，各读一次。唯一候选是 `react/`，两次都没有可见证据。完整时返回 `EMPTY`，截断时返回 `UNAVAILABLE` 并标记不完整。若直接返回 `FORBIDDEN`，就混淆了查询权限与查询后的可见数量。可对照[空集与截断测试](../../../../internal/tools/list_tree_test.go#L226)。
+两次都允许导航，各读一次。唯一候选是 `react/`，两次都没有可见证据。完整时返回 `EMPTY`，截断时返回 `UNAVAILABLE` 并标记不完整。若直接返回 `FORBIDDEN`，就混淆了查询权限与查询后的可见数量。可对照[空集与截断测试](../../../../internal/tools/list_tree_test.go#L227)。
 
 </details>
 

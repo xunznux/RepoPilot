@@ -20,9 +20,9 @@
 
 | 可缓存的对象 | 保留了什么 | B 再来时会怎样 |
 | --- | --- | --- |
-| [gitTree](../../../../internal/source/github/tree.go#L177) | 名称、类型和子项 SHA | 能重新筛选，还能凭 `flow` 的树 SHA 继续查下一级 |
-| [TreeListing](../../../../internal/source/github/tree.go#L191) | 名称和 Go 文件类型 | 能重新筛选，进入 `flow` 时得另找子树 SHA |
-| [ToolResult](../../../../internal/tools/list_tree.go#L177) | A 已获准查看的结果 | 若只按仓库、提交和路径复用，就会把 A 的可见范围交给 B |
+| [gitTree](../../../../internal/source/github/tree.go#L178) | 名称、类型和子项 SHA | 能重新筛选，还能凭 `flow` 的树 SHA 继续查下一级 |
+| [TreeListing](../../../../internal/source/github/tree.go#L192) | 名称和 Go 文件类型 | 能重新筛选，进入 `flow` 时得另找子树 SHA |
+| [ToolResult](../../../../internal/tools/list_tree.go#L183) | A 已获准查看的结果 | 若只按仓库、提交和路径复用，就会把 A 的可见范围交给 B |
 
 RepoPilot 选第一层。每次都要新建列表、过滤和排序，换来了任务间的权限隔离。[离线实验](../../../PROGRESS.md#d02-cache-tests)把同一问题放到 `flow/agent/react` 下。A 可以读整个目录，B 只能读 `callback.go`。按 A、B、A 的顺序查询，三次分别看到 6、1、6 个文件，新增 GET 分别为 5、0、0。
 
@@ -32,7 +32,7 @@ RepoPilot 选第一层。每次都要新建列表、过滤和排序，换来了�
 
 ## 一个根目录为什么要查两张表？
 
-[ReadDir](../../../../internal/source/github/tree.go#L60) 先核对清单上限，再依次查两张表。以下省略了 SHA 后面的字符，实际使用完整值。
+[ReadDir](../../../../internal/source/github/tree.go#L61) 先核对清单上限，再依次查两张表。以下省略了 SHA 后面的字符，实际使用完整值。
 
 1. [roots](../../../../internal/source/github/tree_cache.go#L22) 用 `cloudwego/eino` 和提交 `2a53e467` 查到根树 SHA `0c804213`。没有这一项就要请求提交。
 2. [trees](../../../../internal/source/github/tree_cache.go#L34) 用同一仓库名和 `0c804213` 查到根目录的单层 `gitTree`。没有这一项就要请求树。子目录也按自己的树 SHA 查这张表。
@@ -87,7 +87,7 @@ A 和 B 共用空缓存，提交读取成功，B 已在等 A 的根树。若根�
 <details>
 <summary>展开核对两张表各留下了什么</summary>
 
-新增一次。提交对应的根树 SHA 已保留，C 只需重新读取树。A、B 收到同一批截断数据，各自过滤。即使 B 一个可见项都没找到，也只能报告 `UNAVAILABLE` 并保留截断标记。把 B 的结果当成空目录，会把上游漏掉的内容误判为不存在。见[恢复测试](../../../../internal/source/github/tree_cache_test.go#L98)和[空结果判断](../../../../internal/tools/list_tree.go#L196)。
+新增一次。提交对应的根树 SHA 已保留，C 只需重新读取树。A、B 收到同一批截断数据，各自过滤。即使 B 一个可见项都没找到，也只能报告 `UNAVAILABLE` 并保留截断标记。把 B 的结果当成空目录，会把上游漏掉的内容误判为不存在。见[恢复测试](../../../../internal/source/github/tree_cache_test.go#L98)和[空结果判断](../../../../internal/tools/list_tree.go#L202)。
 
 </details>
 

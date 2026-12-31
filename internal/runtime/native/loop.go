@@ -3,9 +3,12 @@ package native
 import (
 	"context"
 	"errors"
+	"time"
 
 	"xunznux.top/repopilot/internal/core"
 )
+
+const defaultTaskTimeout = 120 * time.Second // 未指定任务截止时间时，所有模型请求、工具执行和退避共享这一时限。
 
 var (
 	errModelBudgetExhausted = errors.New("模型请求预算不足")
@@ -18,6 +21,12 @@ var (
 // 逻辑简述：调用前扣减模型额度。收到调用时完成整轮回填再生成，最后一次请求只允许回答。
 // case：剩两次生成时，先用 auto 取得 list_tree(".") 请求，执行后携带 E1 以 none 生成候选答案。
 func (s *taskState) runLoop(ctx context.Context, model core.Model, specs []core.ToolSpec) (core.Message, error) {
+	if _, ok := ctx.Deadline(); !ok {
+		// 只在任务入口设置一次默认截止时间。调用方已设置时沿用原值，不能在每次退避时重置总预算。
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, defaultTaskTimeout)
+		defer cancel()
+	}
 	for {
 		if err := ctx.Err(); err != nil {
 			// 已取消的任务不发请求，不能让预算错误覆盖取消原因。

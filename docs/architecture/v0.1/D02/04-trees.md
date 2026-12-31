@@ -33,12 +33,12 @@ RepoPilot 也把单层读取交给后端。为了让读者以后还能回到同�
 
 ![空缓存先以提交 2a53e467 定位根树 0c804213，再按 flow、agent、react 逐层取树，祖先截断则停止，证据保留提交号](assets/trees.png)
 
-[ReadDir](../../../../internal/source/github/tree.go#L60) 先用仓库名和提交号查清单。即使有人绕过工具直调读取器，[allowsTreeDir](../../../../internal/source/github/tree.go#L106) 也会在联网前拒绝无关目录。这个读取器只知道清单上限，任务进一步收窄的权限仍由[工具层](03-scope.md#scope)检查。
+[ReadDir](../../../../internal/source/github/tree.go#L61) 先用仓库名和提交号查清单。即使有人绕过工具直调读取器，[allowsTreeDir](../../../../internal/source/github/tree.go#L107) 也会在联网前拒绝无关目录。这个读取器只知道清单上限，任务进一步收窄的权限仍由[工具层](03-scope.md#scope)检查。
 
-1. 第一次 GET 由 [cachedRoot](../../../../internal/source/github/tree_cache.go#L22) 未命中时的 [rootTreeSHA](../../../../internal/source/github/tree.go#L127) 发起。它用提交号请求 [Get a commit](https://docs.github.com/en/rest/commits/commits#get-a-commit)，核对响应顶层的 `sha` 与清单相同，再取出并检查 `commit.tree.sha`。两处任一不合格，第二次请求就不会发出。
-2. 第二次 GET 由 [cachedTree](../../../../internal/source/github/tree_cache.go#L34) 未命中时的 [readTree](../../../../internal/source/github/tree.go#L204) 发起。请求路径以 `git/trees/0c804213…` 结尾。按 GitHub 的 [Get a tree](https://docs.github.com/en/rest/git/trees#get-a-tree) 约定，`recursive` 参数只要出现就会触发递归，传 `false` 也一样。这里省略整个参数。
+1. 第一次 GET 由 [cachedRoot](../../../../internal/source/github/tree_cache.go#L22) 未命中时的 [rootTreeSHA](../../../../internal/source/github/tree.go#L128) 发起。它用提交号请求 [Get a commit](https://docs.github.com/en/rest/commits/commits#get-a-commit)，核对响应顶层的 `sha` 与清单相同，再取出并检查 `commit.tree.sha`。两处任一不合格，第二次请求就不会发出。
+2. 第二次 GET 由 [cachedTree](../../../../internal/source/github/tree_cache.go#L34) 未命中时的 [readTree](../../../../internal/source/github/tree.go#L205) 发起。请求路径以 `git/trees/0c804213…` 结尾。按 GitHub 的 [Get a tree](https://docs.github.com/en/rest/git/trees#get-a-tree) 约定，`recursive` 参数只要出现就会触发递归，传 `false` 也一样。这里省略整个参数。
 
-如果请求是 `.`，根树就是目标。[真实根目录验收](../../../PROGRESS.md#d02-live)记录了两次匿名 GET，均返回 HTTP 200。根树有 25 项，工具按正式授权交出 6 项。[treeResult](../../../../internal/tools/list_tree.go#L203) 从任务指定的 `repo.SHA` 取出提交号写入 `Evidence.SHA`。两种 SHA 在 Go 里都是字符串，即使传反也能编译。[根目录测试](../../../../internal/source/github/tree_test.go#L55)给它们安排不同的值，分别核对第二次请求的完整路径和最后证据中的版本。
+如果请求是 `.`，根树就是目标。[真实根目录验收](../../../PROGRESS.md#d02-live)记录了两次匿名 GET，均返回 HTTP 200。根树有 25 项，工具按正式授权交出 6 项。[treeResult](../../../../internal/tools/list_tree.go#L209) 从任务指定的 `repo.SHA` 取出提交号写入 `Evidence.SHA`。两种 SHA 在 Go 里都是字符串，即使传反也能编译。[根目录测试](../../../../internal/source/github/tree_test.go#L55)给它们安排不同的值，分别核对第二次请求的完整路径和最后证据中的版本。
 
 若请求的是 `flow/agent/react`，就要继续在根树里找 `flow`。
 
@@ -49,15 +49,15 @@ RepoPilot 也把单层读取交给后端。为了让读者以后还能回到同�
 | `agent` 树 | `react` | 取 `react` 的树标识 `70a637b1` |
 | `react` 树 | 空字符串 | 返回这一层的直接子项 |
 
-每轮 [strings.Cut](../../../../internal/source/github/tree.go#L85) 只消费一段路径。找到对应目录后，把它的 SHA 和剩余路径带到下一轮。这里的空字符串表示最后一段已经走完。外部调用仍须显式传入有效路径。表中后三棵树的标识来自[本地 Git 对象核对](../../../PROGRESS.md#d02-github-root)，五次 GET 的顺序用[模拟 HTTP 服务](../../../../internal/source/github/tree_path_test.go#L23)验证，子目录没有做真实联调。
+每轮 [strings.Cut](../../../../internal/source/github/tree.go#L86) 只消费一段路径。找到对应目录后，把它的 SHA 和剩余路径带到下一轮。这里的空字符串表示最后一段已经走完。外部调用仍须显式传入有效路径。表中后三棵树的标识来自[本地 Git 对象核对](../../../PROGRESS.md#d02-github-root)，五次 GET 的顺序用[模拟 HTTP 服务](../../../../internal/source/github/tree_path_test.go#L23)验证，子目录没有做真实联调。
 
 <a name="validation"></a>
 
 ## 第一项刚好叫 agent，能立刻发第四次请求吗？
 
-假设第三次响应的开头是目录 `agent`，末尾又有同名链接。看到第一项就发请求，等发现矛盾时已经访问了未经确认的子树。为此 [readTree](../../../../internal/source/github/tree.go#L214) 要先核对整份响应。
+假设第三次响应的开头是目录 `agent`，末尾又有同名链接。看到第一项就发请求，等发现矛盾时已经访问了未经确认的子树。为此 [readTree](../../../../internal/source/github/tree.go#L215) 要先核对整份响应。
 
-先确认树标识一致、条目数组和截断标记都在。`truncated` 解码为 `*bool`，才能区分明确的 `false` 与缺失或 `null`。再逐项检查单段名称、对象 SHA 和 [Git 类型与模式](../../../../internal/source/github/tree.go#L158)。例如 `tree + 040000` 对应 Go 目录，`blob + 120000` 对应链接。直接强转 Git 模式会让 Go 把链接误判成普通文件。检查通过的条目按名称存进映射，同名同模式同标识可以合并，出现冲突就拒绝整层。
+先确认树标识一致、条目数组和截断标记都在。`truncated` 解码为 `*bool`，才能区分明确的 `false` 与缺失或 `null`。再逐项检查单段名称、对象 SHA 和 [Git 类型与模式](../../../../internal/source/github/tree.go#L159)。例如 `tree + 040000` 对应 Go 目录，`blob + 120000` 对应链接。直接强转 Git 模式会让 Go 把链接误判成普通文件。检查通过的条目按名称存进映射，同名同模式同标识可以合并，出现冲突就拒绝整层。
 
 查表还得先看 `child, ok` 的 `ok`。缺项时 Go 返回的模式零值也能通过 `IsRegular()`，先判类型会把“找不到”误报成“这里有个文件”。
 
@@ -67,7 +67,7 @@ RepoPilot 也把单层读取交给后端。为了让读者以后还能回到同�
 | `agent` 是普通文件 | 无法进入，`fs.ErrInvalid` | `UNAVAILABLE` |
 | `agent` 是链接或子模块 | 禁止跟随，`fs.ErrPermission` | `FORBIDDEN` |
 
-整条路径共用 15 秒期限。[getJSON](../../../../internal/source/github/tree.go#L244) 只接收 HTTP 200 且不超过 8 MiB 的 JSON。请求统一由固定的 GitHub API 地址构造，忽略响应里的 URL，[禁止跟随重定向](../../../../internal/source/github/tree.go#L49)。一次外部响应能提供下一棵树的编号，不能指定程序去访问其他主机。
+整条路径共用 15 秒期限。[getJSON](../../../../internal/source/github/tree.go#L245) 只接收 HTTP 200 且不超过 8 MiB 的 JSON。请求统一由固定的 GitHub API 地址构造，忽略响应里的 URL，[禁止跟随重定向](../../../../internal/source/github/tree.go#L50)。一次外部响应能提供下一棵树的编号，不能指定程序去访问其他主机。
 
 即使同为 HTTP 403，也要先看剩余额度是否为零，或有没有 `Retry-After`。出现这两种信号之一，读取器把它归为限流，[工具](../../../../internal/tools/list_tree.go#L158)返回 `UNAVAILABLE`。普通 403 按权限拒绝处理，工具返回 `FORBIDDEN`。[本地测试](../../../../internal/source/github/tree_test.go#L217)对比了普通 403 和剩余额度为零的 403，真实验收没有触发限流。
 
@@ -75,9 +75,9 @@ RepoPilot 也把单层读取交给后端。为了让读者以后还能回到同�
 
 ## 同样是截断，为什么有时还能交出文件名？
 
-判断依据是这一层接下来要做什么。[ReadDir 的循环](../../../../internal/source/github/tree.go#L77) 先看是否已到目标。若还要选下一棵树，截断就意味着无法排除后面的同名冲突。即使已经看见 `agent`，也在第三次 GET 处停止，只返回截断标记。工具给出 `UNAVAILABLE`，不会把祖先条目当成目标证据。代价是某些实际可达的目录也会暂时查不到。
+判断依据是这一层接下来要做什么。[ReadDir 的循环](../../../../internal/source/github/tree.go#L78) 先看是否已到目标。若还要选下一棵树，截断就意味着无法排除后面的同名冲突。即使已经看见 `agent`，也在第三次 GET 处停止，只返回截断标记。工具给出 `UNAVAILABLE`，不会把祖先条目当成目标证据。代价是某些实际可达的目录也会暂时查不到。
 
-若已到目标，[listing](../../../../internal/source/github/tree.go#L191) 只带回名称、Go 文件类型和截断标记。工具可以展示其中已确认且有权看到的项目。[子目录模拟用例](../../../../internal/source/github/tree_path_test.go#L56)的第五次响应只交出 `callback.go`，结果为 `OK` 且 `Truncated=true`。证据路径仍是完整的 `flow/agent/react`，版本仍是最初的提交。能确认这个文件存在，其他文件是否存在还不能下结论。见 [D02-P19](../../../PROGRESS.md#d02-p19)。
+若已到目标，[listing](../../../../internal/source/github/tree.go#L192) 只带回名称、Go 文件类型和截断标记。工具可以展示其中已确认且有权看到的项目。[子目录模拟用例](../../../../internal/source/github/tree_path_test.go#L56)的第五次响应只交出 `callback.go`，结果为 `OK` 且 `Truncated=true`。证据路径仍是完整的 `flow/agent/react`，版本仍是最初的提交。能确认这个文件存在，其他文件是否存在还不能下结论。见 [D02-P19](../../../PROGRESS.md#d02-p19)。
 
 ## 纸上预测
 

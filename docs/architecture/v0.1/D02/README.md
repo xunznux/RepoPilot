@@ -4,7 +4,7 @@
 
 **应用按名称查回已经注册的 Go 对象，调用它的 `Execute`。工具先判断能否读，再判断读到的每一项能否展示。** 这次根目录查询得到一条证据，里面确实有 `compose/`。学完这一章，你可以沿着一条请求指出哪个函数有权继续、会发出几次网络请求、结果交给谁，以及哪一步还没接通。
 
-> [第一篇](../README.md) · [FR01 / D02](../../../feishu/TECHNICAL_PLAN.md#L820) · 基线 `17d1f08` → 代码快照 `5614c5d`。[双调用复测](../../../PROGRESS.md#d02-shared-root)使用临时测试，另见[日终复盘](../../../PROGRESS.md#d02-review)。本文中的 `v0.1` 表示阶段目标。
+> [第一篇](../README.md) · [FR01 / D02](../../../feishu/TECHNICAL_PLAN.md#L821) · 基线 `17d1f08` → 代码快照 `5614c5d`。[双调用复测](../../../PROGRESS.md#d02-shared-root)使用临时测试，另见[日终复盘](../../../PROGRESS.md#d02-review)。本文中的 `v0.1` 表示阶段目标。
 
 [详细工具调用图](#sequence) · [项目技术架构](#architecture) · [一次用户提问与回复](#roundtrip) · [六个小节](#sections) · [单页报告和练习](review.md)
 
@@ -37,7 +37,7 @@
 1. [Register](../../../../internal/tools/registry.go#L43) 从 `Spec().Name` 取到 `list_tree`。重名时不覆盖旧对象。[Lookup](../../../../internal/tools/registry.go#L70) 按精确名称返回 `core.Tool`，未知名称在这里停止。调用方才是执行 `tool.Execute(ctx, scope, raw)` 的一方。
 2. [Execute](../../../../internal/tools/list_tree.go#L91) 先检查调用方是否取消。[parseListTreeArgs](../../../../internal/tools/list_tree_args.go#L19) 严格解码出点号。传入额外的 `limit` 会收到 `BAD_ARGS`，不再查权限。
 3. [allowsRepo](../../../../internal/tools/list_tree.go#L129) 核对单仓任务的仓库、提交和所有授权规则。[checkListTreePermission](../../../../internal/tools/list_tree_access.go#L27) 再看完整的目标路径。`../private` 在这里得到 `FORBIDDEN`。根目录则是部分可见，先算出允许展示的直接子项候选。此时还不知道哪几个实际存在。
-4. 通过后才调用 [ReadDir](../../../../internal/source/github/tree.go#L60)。它按仓库与提交复查清单上限，给整个查询设置最长 15 秒的期限。调用方原有的更短期限仍生效。若 GitHub 在收到请求后返回普通 403，工具也会给出 `FORBIDDEN`。要判断有没有发过 GET，得看拒绝发生在哪一步。
+4. 通过后才调用 [ReadDir](../../../../internal/source/github/tree.go#L61)。它按仓库与提交复查清单上限，给整个查询设置最长 15 秒的期限。调用方原有的更短期限仍生效。若 GitHub 在收到请求后返回普通 403，工具也会给出 `FORBIDDEN`。要判断有没有发过 GET，得看拒绝发生在哪一步。
 
 ### 03–04 · 两次 HTTP 往返各自解决什么问题？
 
@@ -48,13 +48,13 @@ Git 用 SHA 标识对象。本例中的提交记录了根目录树的标识，�
 | 1 | `/repos/cloudwego/eino/commits/2a53e467b071335fc9010f829f7a9aae76743668` | 响应顶层的 `sha` 与提交一致，`commit.tree.sha` 给出下一行的树号 |
 | 2 | `/repos/cloudwego/eino/git/trees/0c8042133737f262f8c767372f5fd8267456ab98` | 树号一致，`tree` 有 25 项，`truncated=false`。请求没有 `recursive` 参数 |
 
-第一步由 [cachedRoot](../../../../internal/source/github/tree_cache.go#L22) 查 `roots`。需要加载时，[rootTreeSHA](../../../../internal/source/github/tree.go#L127) 取出根树号。第二步由 [cachedTree](../../../../internal/source/github/tree_cache.go#L34) 查 `trees`。需要加载时，[readTree](../../../../internal/source/github/tree.go#L204) 检查整层名称、对象标识、类型和同名冲突。两处都由 [getJSON](../../../../internal/source/github/tree.go#L244) 创建 GET 请求，调用 `http.Client.Do`，检查状态码、8 MiB 上限和 JSON 格式。提交号不符时，第二次 GET 根本不会发出。
+第一步由 [cachedRoot](../../../../internal/source/github/tree_cache.go#L22) 查 `roots`。需要加载时，[rootTreeSHA](../../../../internal/source/github/tree.go#L128) 取出根树号。第二步由 [cachedTree](../../../../internal/source/github/tree_cache.go#L34) 查 `trees`。需要加载时，[readTree](../../../../internal/source/github/tree.go#L205) 检查整层名称、对象标识、类型和同名冲突。两处都由 [getJSON](../../../../internal/source/github/tree.go#L245) 创建 GET 请求，调用 `http.Client.Do`，检查状态码、8 MiB 上限和 JSON 格式。提交号不符时，第二次 GET 根本不会发出。
 
 同一个读取器再次查同一根目录，完整命中两张表就能省掉两个 GET。若第二次调用恰好遇到加载尚未完成，会在锁外等这次加载结束。每个键各有一个 `ready`，具体分工见[并发图](05-cache.md#waiters)。
 
 ### 05 · GitHub 回复之后，为什么还不能直接返回？
 
-这次目标就是根。[tree.listing](../../../../internal/source/github/tree.go#L191) 为当前请求创建一份列表，留下名称、Go 文件类型和截断标记。工具确认调用方仍在等待，才通过 [treeResult](../../../../internal/tools/list_tree.go#L177) 逐项调用 `allowsChild`。例如看到 `flow` 是目录，且通往获准访问的 `flow/agent/react/`，就展示 `flow/`。这个判断不会授权其他分支。
+这次目标就是根。[tree.listing](../../../../internal/source/github/tree.go#L192) 为当前请求创建一份列表，留下名称、Go 文件类型和截断标记。工具确认调用方仍在等待，才通过 [treeResult](../../../../internal/tools/list_tree.go#L183) 逐项调用 `allowsChild`。例如看到 `flow` 是目录，且通往获准访问的 `flow/agent/react/`，就展示 `flow/`。这个判断不会授权其他分支。
 
 跟踪“根目录里有没有 `compose/`”这个问题时，最容易看错的是响应里的 `sha`。把[第二份回放样本中的这一项](../../../../testdata/github/eino_root_tree.json#L82-L87)单独拿出来，观察哪几个值能一直传到调用方。
 
@@ -69,10 +69,10 @@ Git 用 SHA 标识对象。本例中的提交记录了根目录树的标识，�
 
 | 处理位置 | 这条记录现在是什么样 | 保留它的理由 |
 | --- | --- | --- |
-| [readTree](../../../../internal/source/github/tree.go#L218-L235) | 映射的键为 `compose`，值包含 `fs.ModeDir` 和 `b66406f4…` | 这个 SHA 指向 **compose 子树**，以后进入目录才用得上 |
-| [listing](../../../../internal/source/github/tree.go#L191-L196) | `TreeEntry{Name: "compose", Mode: fs.ModeDir}` | 工具只需知道名字和真实类型，子树号留在读取器里 |
+| [readTree](../../../../internal/source/github/tree.go#L219-L236) | 映射的键为 `compose`，值包含 `fs.ModeDir` 和 `b66406f4…` | 这个 SHA 指向 **compose 子树**，以后进入目录才用得上 |
+| [listing](../../../../internal/source/github/tree.go#L192-L197) | `TreeEntry{Name: "compose", Mode: fs.ModeDir}` | 工具只需知道名字和真实类型，子树号留在读取器里 |
 | [allowsChild](../../../../internal/tools/list_tree_access.go#L67-L85) | 用目录标记拼出 `compose/`，匹配本层候选 | 同名普通文件不会误中这条目录授权 |
-| [treeResult](../../../../internal/tools/list_tree.go#L177-L208) | `compose/` 成为结果正文的一行，证据路径仍是 `.` | 请求要列出根目录，这次不会发第三次 GET 去查子树 |
+| [treeResult](../../../../internal/tools/list_tree.go#L183-L214) | `compose/` 成为结果正文的一行，证据路径仍是 `.` | 请求要列出根目录，这次不会发第三次 GET 去查子树 |
 
 工具排序、去重、应用 100 项上限，把可见名称用换行符连接。下面是[共同断言](../../../../internal/source/github/tree_acceptance_test.go#L109)核对的整段 `Evidence[0].Text`。
 
@@ -95,7 +95,7 @@ schema/
 
 ![从用户提问到回复的设计时序。应用请求模型，保留含 call_001 的助手消息，调用 D02 的受限目录工具，追加对应的工具消息后再请求模型，拿到最终回答再交还用户。完整循环尚未接入。](assets/roundtrip.png)
 
-第 ⑤ 步返回的 [ToolResult](../../../../internal/core/tool_execution.go#L20) 没有调用 ID。应用要把原 [ToolCall.ID](../../../../internal/core/message.go#L29) 填到结果消息的 [ToolCallID](../../../../internal/core/message.go#L65)。例如第 ⑦ 步的历史按顺序包含用户的提问、带 `call_001` 的助手调用、带相同 `ToolCallID` 的工具回复。模型据此可以回答“在 Eino 提交 `2a53e467…` 的根目录下找到了 `compose/`”。这是示意答复。同一轮两个请求即使共用一次目录加载，仍要各自交回结果。D01 已有[消息转换](../../../../internal/model/message.go#L114)，D02 验证了工具执行，**把两端串成一次真实用户问答还要等 [D03](../../../feishu/TECHNICAL_PLAN.md#L828)**。
+第 ⑤ 步返回的 [ToolResult](../../../../internal/core/tool_execution.go#L21) 没有调用 ID。应用要把原 [ToolCall.ID](../../../../internal/core/message.go#L29) 填到结果消息的 [ToolCallID](../../../../internal/core/message.go#L65)。例如第 ⑦ 步的历史按顺序包含用户的提问、带 `call_001` 的助手调用、带相同 `ToolCallID` 的工具回复。模型据此可以回答“在 Eino 提交 `2a53e467…` 的根目录下找到了 `compose/`”。这是示意答复。同一轮两个请求即使共用一次目录加载，仍要各自交回结果。D01 已有[消息转换](../../../../internal/model/message.go#L114)，D02 验证了工具执行，**把两端串成一次真实用户问答还要等 [D03](../../../feishu/TECHNICAL_PLAN.md#L829)**。
 
 <a name="sections"></a>
 

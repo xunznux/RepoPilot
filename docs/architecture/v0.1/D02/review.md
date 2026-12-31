@@ -20,7 +20,7 @@
 
 ### 工具名怎样落到一个 Go 方法上？
 
-`list_tree` 是对外公布的名字。声明 `ToolSpec` 里还有用途和参数规则。装配时，[注册表](../../../../internal/tools/registry.go#L43)读取工具的 `Spec()`，把名字和对象关联起来，同时按注册顺序保存声明。收到名字后，调用方用 `Lookup` 取回 [core.Tool](../../../../internal/core/tool_execution.go#L9) 接口值。因为它装着一个 `*ListTree`，调用 `Execute` 就会进入这个具体类型的方法。不同名称的登记顺序只影响展示。若两个对象重名，第二次注册会失败。
+`list_tree` 是对外公布的名字。声明 `ToolSpec` 里还有用途和参数规则。装配时，[注册表](../../../../internal/tools/registry.go#L43)读取工具的 `Spec()`，把名字和对象关联起来，同时按注册顺序保存声明。收到名字后，调用方用 `Lookup` 取回 [core.Tool](../../../../internal/core/tool_execution.go#L10) 接口值。因为它装着一个 `*ListTree`，调用 `Execute` 就会进入这个具体类型的方法。不同名称的登记顺序只影响展示。若两个对象重名，第二次注册会失败。
 
 还有一次绑定发生得更早。[验收函数](../../../../internal/source/github/tree_acceptance_test.go#L98)把 `reader.ReadDir` 作为方法值交给工具。Go 保存了读取器这个接收者。以后工具通过 `readDir` 调用它，同一读取器上的缓存就能跨调用复用。把这里换成计数用的替身，还能知道某个错误发生前究竟有没有尝试读取。
 
@@ -33,10 +33,10 @@
 ![一次根目录查询的详细时序。先检查实参和权限，再经两张缓存请求 GitHub 提交及目录树。树号用来查树，证据保存提交号。25 项中的 6 项经授权交回调用者。](assets/tool-sequence.png)
 
 1. **读参数。** `Execute` 检查上下文，解析原始 JSON。这里只能得到目标路径。本次验收从 [repos.lock](../../../../repos.lock#L5) 选出 `cloudwego/eino`，本次 `Scope` 沿用清单中的提交和全部六条读取授权。
-2. **决定能否发起读取。** 工具要求恰好一个仓库，提交匹配，非空授权中的每一条都在清单上限内。随后根据完整路径判断能否列举。这个点号可以列举根目录，但只准展示一部分内容。进入 [ReadDir](../../../../internal/source/github/tree.go#L60) 后，读取器还要独立核对清单上限。
+2. **决定能否发起读取。** 工具要求恰好一个仓库，提交匹配，非空授权中的每一条都在清单上限内。随后根据完整路径判断能否列举。这个点号可以列举根目录，但只准展示一部分内容。进入 [ReadDir](../../../../internal/source/github/tree.go#L61) 后，读取器还要独立核对清单上限。
 3. **找根树。** 先用仓库和提交号查 `roots`。首次查不到，读取器向 `api.github.com` 匿名请求 `/repos/cloudwego/eino/commits/2a53e467…`。它确认返回的是原提交，才取出 `commit.tree.sha`。
 4. **读一层。** 用仓库和刚拿到的根树号查 `trees`。仍未命中，第二个 GET 请求 `/repos/cloudwego/eino/git/trees/0c804213…`，省略整个 `recursive` 参数。两次响应都要通过状态、大小和 JSON 检查。第二次还要核对树号、完整性标记、条目名、类型及同名冲突。到达目标层，读取器新建一份 `TreeListing` 交回工具。
-5. **生成结果。** 工具核对每一项的名称和文件类型，给目录加上斜杠，排序去重后取前 100 项。上游截断或本地超限都会留下标记。本次没有截断，[treeResult](../../../../internal/tools/list_tree.go#L177) 返回 `Code=OK`，一条证据的 `Path` 是开头的点号，`SHA` 是提交号。
+5. **生成结果。** 工具核对每一项的名称和文件类型，给目录加上斜杠，排序去重后取前 100 项。上游截断或本地超限都会留下标记。本次没有截断，[treeResult](../../../../internal/tools/list_tree.go#L183) 返回 `Code=OK`，一条证据的 `Path` 是开头的点号，`SHA` 是提交号。
 
 最后可见的只有 **`README.md`、`adk/`、`components/`、`compose/`、`flow/` 和 `schema/`**。这六个名字在同一条证据里。提交号确定读者回查的版本，根树号在查询时用过就可以留在适配层。两个不同提交也可能指向相同的目录树，单凭根树号说不清这次选了哪个提交。
 
@@ -144,7 +144,7 @@
 <details>
 <summary>展开核对参考答案与判断依据</summary>
 
-第一题新增一次 GET。`roots` 缺少第二个提交的映射，要先查提交。根树仍在同仓的 `trees` 里，无需重新读取。[测试](../../../../internal/source/github/tree_cache_test.go#L210-L219)只验证到 `ReadDir`。继续推演到工具层，[treeResult](../../../../internal/tools/list_tree.go#L203-L207) 会把本次任务的第二个提交号写入证据。
+第一题新增一次 GET。`roots` 缺少第二个提交的映射，要先查提交。根树仍在同仓的 `trees` 里，无需重新读取。[测试](../../../../internal/source/github/tree_cache_test.go#L210-L219)只验证到 `ReadDir`。继续推演到工具层，[treeResult](../../../../internal/tools/list_tree.go#L209-L213) 会把本次任务的第二个提交号写入证据。
 
 第二题候选是目录 `agent/`，同名普通文件不匹配。完整时是 `EMPTY`，截断时是 `UNAVAILABLE` 并保留截断标记。两次都没有可见证据，也都需要先读到这一层。
 

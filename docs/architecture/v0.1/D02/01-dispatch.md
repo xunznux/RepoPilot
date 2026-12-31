@@ -55,7 +55,7 @@ if err != nil {
 got, err := tool.Execute(t.Context(), scope, json.RawMessage(`{"path":"."}`))
 ```
 
-[`NewListTree`](../../../../internal/tools/list_tree.go#L31) 把绑定了 GitHub 读取器的**方法值**存进 `*ListTree`。`Lookup` 取回一个**接口值**。变量 `tool` 的静态类型是 [core.Tool](../../../../internal/core/tool_execution.go#L9)，编译器据此知道能调用 `Spec` 和 `Execute`。它此刻装着刚登记的 `*ListTree`，所以最后一行会进入 [`(*ListTree).Execute`](../../../../internal/tools/list_tree.go#L91)。这就是接口分派。方法内部通过检查后，才会调用保存的 [readDir](../../../../internal/tools/list_tree.go#L113)。
+[`NewListTree`](../../../../internal/tools/list_tree.go#L31) 把绑定了 GitHub 读取器的**方法值**存进 `*ListTree`。`Lookup` 取回一个**接口值**。变量 `tool` 的静态类型是 [core.Tool](../../../../internal/core/tool_execution.go#L10)，编译器据此知道能调用 `Spec` 和 `Execute`。它此刻装着刚登记的 `*ListTree`，所以最后一行会进入 [`(*ListTree).Execute`](../../../../internal/tools/list_tree.go#L91)。这就是接口分派。方法内部通过检查后，才会调用保存的 [readDir](../../../../internal/tools/list_tree.go#L113)。
 
 这里有两份来源不同的输入。点号表示要查根目录，应用提供的 `Scope` 决定这个根属于哪个仓库、哪个提交，任务获准读取哪些路径。把它们分开传，同一工具就能服务多个任务。[D02-P03](../../../PROGRESS.md#d02-p03) 和 [ADR-011](../../../DECISIONS.md#adr-011) 记录了这个边界。
 

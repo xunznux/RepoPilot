@@ -31,6 +31,7 @@ type TreeReader struct {
 	client  http.Client                   // 发送提交及目录树请求，禁止自动跟随重定向。
 	roots   objectCache[Revision, string] // 仓库 + 提交 SHA → 根树 SHA。命中时跳过提交查询。
 	trees   objectCache[treeKey, gitTree] // 仓库 + 树 SHA → 单层目录。根树和子树共用此表，同仓不同提交可复用同一棵树。
+	limit   rateLimitWindow               // 同一读取器的提交和目录请求共享服务端指定的等待期限，不影响缓存命中。
 }
 
 // NewTreeReader
@@ -240,8 +241,12 @@ func (r *TreeReader) readTree(ctx context.Context, repo, sha string) (gitTree, e
 // 输入：ctx 是请求上下文，repo 是仓库名，endpoint 是仓库内的 API 路径，out 是接收解码结果的指针。
 // 输出：成功将响应写入 out 并返回 nil。失败返回脱敏错误，调用方须丢弃可能已部分写入的 out。
 // 逻辑简述：向固定主机发送 GET，区分限流、权限和超时。只解码 HTTP 200 且不超过 8 MiB 的响应，业务字段由调用方核对。
-// case：收到 HTTP 403 且剩余额度为 0 时返回 errRateLimited，避免将限流判为权限不足。
+// case：HTTP 403 且剩余额度为 0 时返回带有 errRateLimited 的分类错误，等待与重试交给应用。
 func (r *TreeReader) getJSON(ctx context.Context, repo, endpoint string, out any) error {
+	// 命中缓存不会进入 getJSON。新调用即使换了 ID，也必须遵守同一服务端的等待要求。
+	if delay := r.limit.remaining(); delay > 0 {
+		return &core.RateLimitError{RetryAfter: delay, Cause: errRateLimited}
+	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, r.baseURL+"/repos/"+repo+"/"+endpoint, nil)
 	if err != nil {
 		return errTreeRequest
@@ -253,13 +258,18 @@ func (r *TreeReader) getJSON(ctx context.Context, repo, endpoint string, out any
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		// GitHub 也会用 403 表示限流，不能将明确的限流信号误报为永久无权访问。
 		status := resp.StatusCode
 		switch {
-		case status == http.StatusTooManyRequests || status == http.StatusForbidden &&
-			(resp.Header.Get("X-RateLimit-Remaining") == "0" || resp.Header.Get("Retry-After") != ""):
-			return errRateLimited
-		case status == http.StatusUnauthorized || status == http.StatusForbidden:
+		case status == http.StatusTooManyRequests, status == http.StatusForbidden:
+			now := time.Now()
+			delay, limited := rateLimitDelay(resp.Header, now)
+			if status == http.StatusForbidden && !limited {
+				// 403 只有明确的限流信号才能重试。损坏的等待提示不能把权限拒绝变成临时失败。
+				return fs.ErrPermission
+			}
+			r.limit.extend(now.Add(delay))
+			return &core.RateLimitError{RetryAfter: delay, Cause: errRateLimited}
+		case status == http.StatusUnauthorized:
 			return fs.ErrPermission
 		case status == http.StatusRequestTimeout || status == http.StatusGatewayTimeout:
 			return context.DeadlineExceeded

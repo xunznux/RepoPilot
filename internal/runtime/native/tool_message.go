@@ -14,7 +14,7 @@ var errInvalidToolResult = errors.New("工具结果不符合回填约定")
 // toolMessageContent 是模型可见的结果正文。即使值为 false 或没有证据，也要保留相应字段。
 type toolMessageContent struct {
 	// Code 表示可回填的状态。OK 表示有可见子项，EMPTY 表示确认无可见子项，BAD_ARGS 表示参数有误。
-	// TIMEOUT 表示读取超时，UNAVAILABLE 表示无法取得可靠结果。FORBIDDEN 表示拒绝访问，应由外层终止，不可回填。
+	// TIMEOUT 表示读取超时，UNAVAILABLE 包含限流等不可用原因。FORBIDDEN 表示拒绝访问，应由外层终止，不可回填。
 	Code string `json:"code"`
 	// Summary 简述执行结果。参数错误时提供修正提示，目录查询成功时具体子项见 Evidence。
 	Summary string `json:"summary"`
@@ -51,6 +51,15 @@ func buildToolMessage(callID string, result core.ToolResult) (core.Message, erro
 	if strings.TrimSpace(callID) == "" {
 		// 只用 TrimSpace 判空。回填时必须保留与助手请求完全相同的编号。
 		return core.Message{}, errMissingToolCallID
+	}
+	if result.Code == "RATE_LIMITED" {
+		// 限流等待由应用处理。模型只需知道本次查证不可用，不能看到内部等待时间或再次重发同一调用。
+		// 只改动按值传入的副本，继续沿用 UNAVAILABLE 的证据校验与五字段白名单。
+		if result.RetryAfter < 0 {
+			return core.Message{}, fmt.Errorf("%w：限流等待时长不能为负数", errInvalidToolResult)
+		}
+		result.Code = "UNAVAILABLE"
+		result.Retryable = false
 	}
 	switch result.Code {
 	case "OK":

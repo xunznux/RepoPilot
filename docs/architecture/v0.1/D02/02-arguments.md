@@ -20,7 +20,7 @@
 
 **WeKnora 的注册表还负责组织执行。** [ToolRegistry.execute](https://github.com/Tencent/WeKnora/blob/3d8a814284a4622f48c9353df37044d3c8265142/internal/agent/tools/registry.go#L221-L245) 先尝试按声明转换类型，再选择工具自定义校验或通用校验。目标类型为字符串时，[castValue](https://github.com/Tencent/WeKnora/blob/3d8a814284a4622f48c9353df37044d3c8265142/internal/agent/tools/param_cast.go#L166-L180) 可以把数字转换成字符串。通用的 [ValidateParams](https://github.com/Tencent/WeKnora/blob/3d8a814284a4622f48c9353df37044d3c8265142/internal/agent/tools/param_validate.go#L67-L72) 遇到未声明的字段会跳过，注释说明这是为了容忍模型多给参数。自定义校验仍可另定规则。
 
-[RepoPilot 的验收约定](../../../feishu/TECHNICAL_PLAN.md#L824)要求拒绝额外字段。[注册表的 Lookup](../../../../internal/tools/registry.go#L70) 只按名找对象。若只在查表时拦截，持有 `*ListTree` 的调用者就能绕过去。两条路径都会进入 [Execute](../../../../internal/tools/list_tree.go#L91)，所以由它保证检查完成后才读目录。[两条路径的测试](../../../../internal/tools/list_tree_test.go#L40)都传入 `{}`，都得到 `BAD_ARGS`，读取次数都为零。**必需的校验应该放在所有调用路径都会经过的位置。** 见 [D02-P06](../../../PROGRESS.md#d02-p06)。
+[RepoPilot 的验收约定](../../../feishu/TECHNICAL_PLAN.md#L825)要求拒绝额外字段。[注册表的 Lookup](../../../../internal/tools/registry.go#L70) 只按名找对象。若只在查表时拦截，持有 `*ListTree` 的调用者就能绕过去。两条路径都会进入 [Execute](../../../../internal/tools/list_tree.go#L91)，所以由它保证检查完成后才读目录。[两条路径的测试](../../../../internal/tools/list_tree_test.go#L41)都传入 `{}`，都得到 `BAD_ARGS`，读取次数都为零。**必需的校验应该放在所有调用路径都会经过的位置。** 见 [D02-P06](../../../PROGRESS.md#d02-p06)。
 
 <a name="arguments"></a>
 

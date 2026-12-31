@@ -153,15 +153,21 @@ func (t *ListTree) allowsRepo(repo core.Repo) bool {
 // treeReadFailure
 // 输入：读目录失败时返回的非空错误 err。
 // 输出：取消时返回零值和 context.Canceled，其余情况返回带错误码的 core.ToolResult 和 nil。
-// 逻辑简述：优先处理取消，权限拒绝、超时和其他错误分别转成 FORBIDDEN、TIMEOUT 和 UNAVAILABLE，不回显底层原文。
+// 逻辑简述：先处理取消和拒绝，限流单独保留等待提示，其他超时与不可用分别转为 TIMEOUT 和 UNAVAILABLE。
 // case：同时包含权限拒绝和超时时返回 FORBIDDEN，单独超时才返回可重试的 TIMEOUT。
 func treeReadFailure(err error) (core.ToolResult, error) {
+	var limited *core.RateLimitError
 	switch {
 	case errors.Is(err, context.Canceled):
 		return core.ToolResult{}, context.Canceled
 	case errors.Is(err, fs.ErrPermission):
 		// 同时包含权限拒绝和超时的错误也必须终止，不能提示调用方重试。
 		return core.ToolResult{Code: "FORBIDDEN", Summary: "数据源拒绝访问该目录"}, nil
+	case errors.As(err, &limited):
+		// 复制等待时长即可。读取器的错误可能由缓存等待者共享，不能修改它或透传上游响应。
+		return core.ToolResult{
+			Code: "RATE_LIMITED", Summary: "目录读取受到限流", Retryable: true, RetryAfter: limited.RetryAfter,
+		}, nil
 	case errors.Is(err, context.DeadlineExceeded):
 		return core.ToolResult{Code: "TIMEOUT", Summary: "读取目录超时", Retryable: true}, nil
 	default:

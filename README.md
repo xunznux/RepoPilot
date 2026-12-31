@@ -41,7 +41,7 @@ RP_LIVE=1 go test -count=1 -v -run '^TestListTreeLive$' ./internal/source/github
 
 ### 断点调试 Go 单测
 
-用已安装 Go 扩展和 Delve 的编辑器打开仓库根目录。在 [Execute](internal/tools/list_tree.go#L95) 设置断点，从「运行和调试」选择 [UT · list_tree 根目录回放（离线）](.vscode/launch.json)，按 F5。进入 [ReadDir](internal/source/github/tree.go#L66) 创建超时上下文后，断点暂停也会消耗 15 秒的查询期限。
+用已安装 Go 扩展和 Delve 的编辑器打开仓库根目录。在 [Execute](internal/tools/list_tree.go#L95) 设置断点，从「运行和调试」选择 [UT · list_tree 根目录回放（离线）](.vscode/launch.json)，按 F5。进入 [ReadDir](internal/source/github/tree.go#L67) 创建超时上下文后，断点暂停也会消耗 15 秒的查询期限。
 
 调试任意单测时，在 `*_test.go` 中只选中函数名（例如 `TestTreeCacheWaiters`），选择「UT · 选中的测试函数名（离线）」并按 F5。也可直接选择当前 Go 包或目录树缓存组。只有名称标为「联网」的配置会启用 GitHub 真实验收。
 

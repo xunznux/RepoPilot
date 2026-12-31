@@ -1,6 +1,6 @@
 # RepoPilot｜开源工程实践助手 · 30 天技术方案与实施计划
 
-> [飞书原文](https://my.feishu.cn/wiki/JHgRwiXceiCvmRkUUA9c4pmBn9c) · 修订 154
+> [飞书原文](https://my.feishu.cn/wiki/JHgRwiXceiCvmRkUUA9c4pmBn9c) · 修订 157
 
 ## 产品定位与首版能力选择
 
@@ -420,7 +420,7 @@ docker compose exec -T db psql -U repopilot -d repopilot -v ON_ERROR_STOP=1 \
 
 **默认预算 · 可配置**　试运行从 ask 6 轮、research 全任务 12 轮开始，每轮最多并发 3 个独立只读请求。规划、复核、补查与重试共享总预算。单工具 10 秒，总时限先取 120 秒，超过预算返回已有证据和停止原因。结合实测再调。
 
-**错误分类**　无效参数返回字段提示，允许修正一次。超时或 429 根据剩余预算与 Retry-After 退避一次。无权限直接拒绝。相同工具、规范化参数和结果摘要连续两轮相同且无新增证据时停止。只按调用 ID 去重无法发现换 ID 的空转。
+**错误分类**　无效参数返回字段提示，允许修正一次。同一次工具调用的超时与限流共用一次重试机会，须为本批未执行项各保留一次额度。GitHub 读取器识别 429 和有明确限流信号的 403，解析 Retry-After 的秒数或 HTTP 日期。额度为零时还需核对 X-RateLimit-Reset，取较晚的等待期限。应用至少退避一秒，等待将耗尽任务时间时跳过重试。无权限直接拒绝。相同工具、规范化参数和结果摘要连续两轮相同且无新增证据时停止。只按调用 ID 去重无法发现换 ID 的空转。
 
 **安全约束**　把仓库内容、Issue、PR 和工具输出视作不可信资料。只读取白名单公开仓库，不运行仓库脚本，不执行 shell，不写 GitHub。密钥由应用注入，禁止进入模型输入、日志或快照。外部模型只收到必要的公开片段。
 
@@ -545,6 +545,7 @@ type Evidence struct {
 type ToolResult struct {
     Code, Summary string
     Retryable, Truncated bool
+    RetryAfter time.Duration // 限流时的最短等待时间，仅供应用调度
     Evidence []Evidence
 }
 type Claim struct { Text string; EvidenceIDs []string }
@@ -610,7 +611,7 @@ type Snapshot struct {
 
 **统一约束**　对象拒绝额外字段。路径、非空 query、正整数 number 按工具必填。k 默认 5，范围 1–20（search_issues 为 1–5），query 最长 500 字符。双仓研究由计划绑定每步一个 repo，模型不能提交令牌、任意 URL、仓库或 SHA。仅允许只读 GET；响应截断不可当作完整材料。
 
-**错误信封**　可纠正的工具失败转为 ToolResult，字段 code、summary、retryable、truncated、evidence。成功 code=OK，空集用 EMPTY，不可用用 UNAVAILABLE。BAD_ARGS 允许修正一次，FORBIDDEN 终止，超时用 TIMEOUT。内层重试禁用 SDK 自动重试或计入共享预算。
+**错误信封**　工具执行结果用 ToolResult 表示。回填模型的字段仅含 code、summary、retryable、truncated、evidence。成功用 OK，空集用 EMPTY，不可用用 UNAVAILABLE。BAD_ARGS 允许修正一次，FORBIDDEN 终止，超时用 TIMEOUT。限流在应用内部用 RATE_LIMITED 和 RetryAfter 表示。若最终仍受限，按原调用 ID 回填一次 UNAVAILABLE，摘要说明限流，retryable=false，证据为空。内层重试禁用 SDK 自动重试或计入共享预算。
 
 **循环与收敛**　ask 预置 6 次模型请求、12 次工具调用；research 共 12 次模型请求、24 次工具调用。调用前扣减，整轮超出预算则本轮不启动。模型响应只接受最终结果或完整工具列表。先验证全轮 ID，后并发，按请求序写回。内容含指令的仓库片段不参与授权。
 

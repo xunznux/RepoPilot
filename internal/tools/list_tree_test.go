@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"xunznux.top/repopilot/internal/core"
 	"xunznux.top/repopilot/internal/tools"
@@ -253,18 +254,23 @@ func TestListTreeReadFailure(t *testing.T) {
 	tool := tools.NewListTree([]core.Repo{repo}, source.readDir)
 	for _, tc := range []struct {
 		err   error  // 模拟目录读取失败的原因，可能同时包含多个错误。
-		code  string // 预期状态，TIMEOUT 读取超时，FORBIDDEN 权限拒绝，UNAVAILABLE 其他读取失败。
+		code  string // 预期状态，TIMEOUT 读取超时，FORBIDDEN 权限拒绝，RATE_LIMITED 限流，UNAVAILABLE 其他读取失败。
 		retry bool   // 预期工具是否将这次失败标为可重试。
 	}{
 		{context.DeadlineExceeded, "TIMEOUT", true},
 		{fs.ErrPermission, "FORBIDDEN", false},
 		{errors.Join(fs.ErrPermission, context.DeadlineExceeded), "FORBIDDEN", false},
+		{errors.Join(fs.ErrPermission, &core.RateLimitError{RetryAfter: time.Second}), "FORBIDDEN", false},
+		{&core.RateLimitError{RetryAfter: time.Second}, "RATE_LIMITED", true},
 		{errors.New("private"), "UNAVAILABLE", false},
 	} {
 		source.err = fmt.Errorf("private: %w", tc.err)
 		got, err := tool.Execute(t.Context(), scope, raw)
 		if err != nil || got.Code != tc.code || got.Retryable != tc.retry || len(got.Evidence) != 0 || strings.Contains(got.Summary, "private") {
 			t.Fatalf("不能回显后端错误或交出部分证据：%+v，%v", got, err)
+		}
+		if tc.code == "RATE_LIMITED" && got.RetryAfter != time.Second || tc.code != "RATE_LIMITED" && got.RetryAfter != 0 {
+			t.Fatal("只有确认限流时才能保留上游等待时长")
 		}
 	}
 	got, err := tools.NewListTree([]core.Repo{repo}, nil).Execute(t.Context(), scope, raw)
@@ -285,7 +291,7 @@ func TestListTreeCancellation(t *testing.T) {
 			tool := tools.NewListTree([]core.Repo{repo}, func(readCtx context.Context, _, _, _ string) (core.TreeListing, error) {
 				calls++
 				if stage == "source" {
-					return core.TreeListing{}, fmt.Errorf("private: %w", context.Canceled)
+					return core.TreeListing{}, fmt.Errorf("private: %w", errors.Join(context.Canceled, &core.RateLimitError{RetryAfter: time.Second}))
 				}
 				cancel()
 				if readCtx.Err() == nil {
