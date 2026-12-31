@@ -2,6 +2,15 @@
 
 按时间倒序记录工程取舍。每条包含当时的问题、选择依据、已知结果和重评条件。结果可包含决策之后的复测，历史提交用 `git log --oneline -- docs/DECISIONS.md` 追踪。标为「回看」的内容是根据现有代码和证据补充的分析。
 
+<a name="adr-035"></a>
+
+## ADR-035 · D03 · 在同一循环内用现有证据修正一次答案格式
+
+- **问题**　`list_tree(".")` 已回填 `E1`，模型仍以纯文本回答。直接失败会放弃一次可恢复的结构错误。追加 `tool` 反馈没有新调用可配对，另开循环则容易重置预算和截止时间。[技术方案](feishu/TECHNICAL_PLAN.md#L682)允许在预算内修正一次。
+- **选择**　[runLoop](../internal/runtime/native/loop.go#L75)只在结构解析返回 `errInvalidAnswerFormat`、尚未修正且还有模型额度时进入修正。局部变量 `repairingFormat` 跨轮保留，重回同一入口检查取消，仍在 `Generate` 前扣一次额度。首次生成已经耗尽额度或再次解析失败时保留格式错误。工具参数修正状态保持独立。引用错误、材料不足、模型故障、截断和取消不触发重写。
+- **请求边界**　按 [ADR-031](#adr-031) 在[唯一的系统消息](../internal/runtime/native/prompt.go#L67)中追加固定提示，保留问题和完整工具配对，不重发错误候选或原始解析错误。声明工具时发送 `none`，没有声明时适配器省略工具字段。[本地检查](../internal/runtime/native/loop.go#L87)始终拒绝修正期间的工具请求。重写成功仍须依次通过 [ADR-032](#adr-032) 至 [ADR-034](#adr-034) 的检查。
+- **代价与重评**　最多多用一次生成，省略草稿可能丢掉正确细节。[本机对照](PROGRESS.md#d03-format-tests)已验证配对、预算和错误分类，尚无真实模型的修复率数据。若长回答反复遗漏已有事实，再用相同材料对照保留受限草稿与重写，比较修复率、遗漏率、输入长度和时延。若重写导致错误交付，先停用重写，保留严格解析和证据核验。
+
 <a name="adr-034"></a>
 
 ## ADR-034 · D03 · 只交付被引目录直接列出的路径存在事实
@@ -16,7 +25,7 @@
 ## ADR-033 · D03 · 按结论核对本次工具实际提供过的证据编号
 
 - **问题**　模型同时用 `E2` 和未知编号 `E9` 证明 `compose/tool_node.go` 存在。删去 `E9` 仍沿用该结论会默认 `E2` 单独足够，拒绝整份候选又会丢失另一条有根目录依据的结论。按[技术方案](feishu/TECHNICAL_PLAN.md#L766)可以移除问题断言或补查。
-- **选择**　延续 [ADR-032](#adr-032) 的结构检查，在 [runLoop](../internal/runtime/native/loop.go#L77) 调用 [checkCitations](../internal/runtime/native/citation.go#L19)。逐条按原值查本任务证据表。任一编号未知就移除整条，保留其余候选和原有缺口，追加移除项的原序号与原因。单条按首次出现顺序去重，跨条允许复用。全部结论因引用问题被移除时单独返回 `errInvalidCitation`，与格式错误和本来就只说明缺口的候选分开。[编号可查与材料支持结论](feishu/TECHNICAL_PLAN.md#L443)分别验收。
+- **选择**　延续 [ADR-032](#adr-032) 的结构检查，在 [runLoop](../internal/runtime/native/loop.go#L85) 调用 [checkCitations](../internal/runtime/native/citation.go#L19)。逐条按原值查本任务证据表。任一编号未知就移除整条，保留其余候选和原有缺口，追加移除项的原序号与原因。单条按首次出现顺序去重，跨条允许复用。全部结论因引用问题被移除时单独返回 `errInvalidCitation`，与格式错误和本来就只说明缺口的候选分开。[编号可查与材料支持结论](feishu/TECHNICAL_PLAN.md#L443)分别验收。
 - **成立条件**　[新任务](../internal/runtime/native/prompt.go#L33)从空表启动，[整轮发布](#adr-026)使登记与历史同步，[完整重发](#adr-031)让本次模型请求包含每份已登记证据。系统示例、授权路径、目录缓存及上次提问的证据都不能独立授予引用资格。见[反例与本机 HTTP 对照](PROGRESS.md#d03-citation-tests)。
 - **代价与重评**　不追加模型请求或目录读取，代价是可能舍弃经独立补查仍能证实的结论。若实测频繁因此丢失可核实信息，再评估在授权和预算内补查的收益。引入历史压缩、筛选或恢复前，须验证表中有而本次请求未提供的材料无法被引用，必要时改为按请求记录可引用编号。出现可见范围不一致时停止交付受影响的结论，保留本地编号检查。
 
@@ -25,7 +34,7 @@
 ## ADR-032 · D03 · 用独立的候选结构接收模型正文
 
 - **问题**　查询 Eino 根目录后，模型可能以 `stop` 返回一句正确的纯文本，也可能返回含 `status: "answered"` 的 JSON。前者不符合[回答格式](feishu/TECHNICAL_PLAN.md#L677)，后者试图填写应用负责的状态。若直接解码为完整的 [Answer](feishu/TECHNICAL_PLAN.md#L580)，以后新增输出字段也可能意外成为模型可写的输入。
-- **选择**　沿用 [ADR-020](#adr-020) 的响应分类，在 [runLoop](../internal/runtime/native/loop.go#L70) 的候选分支调用 [parseAnswerCandidate](../internal/runtime/native/answer.go#L30)。包内 `answerCandidate` 只含 `claims` 与 `unknowns`，每条结论只含 `text` 和 `evidence_ids`。按 [D02 实参解析](../internal/tools/list_tree_args.go#L19) 的办法，用 `encoding/json/v2` 严格解码并逐项检查。非法时整份返回零值和可分类、脱敏的错误，原来已完成的工具轮次与证据保留。
+- **选择**　沿用 [ADR-020](#adr-020) 的响应分类，在 [runLoop](../internal/runtime/native/loop.go#L73) 的候选分支调用 [parseAnswerCandidate](../internal/runtime/native/answer.go#L30)。包内 `answerCandidate` 只含 `claims` 与 `unknowns`，每条结论只含 `text` 和 `evidence_ids`。按 [D02 实参解析](../internal/tools/list_tree_args.go#L19) 的办法，用 `encoding/json/v2` 严格解码并逐项检查。非法时整份返回零值和可分类、脱敏的错误，原来已完成的工具轮次与证据保留。
 - **判断边界**　按[提示词](../internal/runtime/native/prompt.go#L23)要求缺证时说明缺口，故两个空数组一起出现时拒绝。JSON 对象键不允许重复，引用数组则按原顺序保留重复值。空白编号被拒绝，非空字符串不改写。`E9` 结构合法，能否在本次任务查回、查回的材料能否支撑结论仍需分别验证。见[四组输入与异常测试](PROGRESS.md#d03-answer-tests)。
 - **代价与重评**　私有候选与最终交付对象需要显式转换，严格解码会拒绝代码围栏或额外说明。若后续真实模型频繁违反格式，用同题回放比较原生结构化输出与提示词的成功率、请求次数和服务兼容性。更换模型或取消服务端结构约束时保留本地校验，防止扩大可写字段范围。
 
@@ -34,7 +43,7 @@
 ## ADR-031 · D03 · 任务保存完整轮次，每次生成单独组装一条系统指令
 
 - **问题**　问 Eino 根目录的 `compose/` 在哪里，应用给两次模型请求和十二次工具执行的预算。模型首轮发起两个调用，下一轮只剩一次生成。若沿用原指令，模型仍以为可以继续查证。若每轮追加新指令，旧预算和本轮禁用要求会同时出现。
-- **选择**　[buildAskPrompt](../internal/runtime/native/prompt.go#L32) 在循环外按应用绑定的单仓、锁定提交、读取路径与已声明工具生成固定段。任务从一条用户消息开始，按 [ADR-026](#adr-026) 只追加完整轮次。[requestMessages](../internal/runtime/native/prompt.go#L67) 在独立切片首位放置本次 `system`，后接任务历史。余额含本次生成，紧邻 `Generate` 前扣减。提示、协议工具选择和收到调用时的[本地检查](../internal/runtime/native/loop.go#L79)共用同一个 `canCallTools`。
+- **选择**　[buildAskPrompt](../internal/runtime/native/prompt.go#L32) 在循环外按应用绑定的单仓、锁定提交、读取路径与已声明工具生成固定段。任务从一条用户消息开始，按 [ADR-026](#adr-026) 只追加完整轮次。[requestMessages](../internal/runtime/native/prompt.go#L67) 在独立切片首位放置本次 `system`，后接任务历史。余额含本次生成，紧邻 `Generate` 前扣减。提示、协议工具选择和收到调用时的[本地检查](../internal/runtime/native/loop.go#L87)共用同一个 `canCallTools`。
 - **边界**　[系统指令](feishu/TECHNICAL_PLAN.md#L670)负责说明何时查、怎样引用。`ToolSpec` 负责声明参数。应用和[目录工具](../internal/tools/list_tree.go#L101)核对权限。授权清单和 JSON 示例即使恰好出现正确路径与编号，也不会登记为证据。候选内容还要单独核验。提示词版本 `d03-ask-v1` 的[离线实验](PROGRESS.md#d03-prompt-tests)只验证发送内容与执行策略。
 - **代价与重评**　每次多分配一个消息切片并复制顶层消息，嵌套调用和实参仍按只读使用。若将来任务中途可切换授权或工具，固定段也要随生效范围重新生成并复核旧证据。若支持历史压缩或恢复，应单独验证完整配对、剩余预算和模板版本。回退提示词时保留程序侧授权、预算与证据检查，重跑同一双调用和无声明用例。
 
@@ -61,7 +70,7 @@
 ## ADR-028 · D03 · 一次 ask 只允许一轮工具参数修正
 
 - **问题**　[错误规则](feishu/TECHNICAL_PLAN.md#L614)允许 `BAD_ARGS` 修正一次，未指定计数范围。模型先漏传 `path`，再改成数字，每次都能换 ID、参数和说明文字。若只检查重号或总预算，模型仍可第三次请求同一个工具。
-- **选择**　每次任务共享一轮修正机会。由 [runToolRound](../internal/runtime/native/tool_round.go#L59) 汇总整轮结构化结果。出现可修正的 `BAD_ARGS` 且预算足够时，随完整历史标记待修正。后续工具轮次首项[实际启动](../internal/runtime/native/tool_round.go#L139)时用掉机会。修正成功可继续正常查证，之后再出现参数错误就不再开放工具。保留字段提示、每个原 ID 对应的结果及已取得的证据，由 [runLoop](../internal/runtime/native/loop.go#L52) 禁用工具收尾。
+- **选择**　每次任务共享一轮修正机会。由 [runToolRound](../internal/runtime/native/tool_round.go#L59) 汇总整轮结构化结果。出现可修正的 `BAD_ARGS` 且预算足够时，随完整历史标记待修正。后续工具轮次首项[实际启动](../internal/runtime/native/tool_round.go#L139)时用掉机会。修正成功可继续正常查证，之后再出现参数错误就不再开放工具。保留字段提示、每个原 ID 对应的结果及已取得的证据，由 [runLoop](../internal/runtime/native/loop.go#L54) 禁用工具收尾。
 - **依据与代价**　[调用契约](../internal/core/message.go#L29)没有指向旧调用的修正标识。同轮多项错误产生时模型尚未看到反馈，逐项计数会让模型在看到提示前就用尽机会。工具名相同可能是两次独立查询。D03 只有 `list_tree`，选择固定的任务范围，代价是下一次独立查证也可能占用修正机会。与答案格式修正、单项超时重试分别处理。
 - **验证与重评**　[修复前后对照](PROGRESS.md#d03-correction-tests)验证换 ID、改正文、改参数均无法获得第二轮修正。同批多错、修正成功后继续查证和越权中止单独覆盖。若多工具任务经常误伤无关查询，先按独立任务步骤或工具分组做回放对比，检查完成率、额外开销与跨组绕过。只有协议提供可验证的关联信息后才考虑逐个追踪修正关系。详见[设计问答](PROGRESS.md#d03-correction)。
 

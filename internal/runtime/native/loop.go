@@ -18,8 +18,8 @@ var (
 // runLoop
 // 输入：任务上下文、一次生成的模型实现、当前任务的工具声明。调用方预设单仓范围、一条用户问题和两项预算。
 // 输出：已核对的目录路径事实和缺口，或零值和可分类的错误。已完成的工具轮次保留在任务中。
-// 逻辑简述：生成前扣减模型额度。工具请求整轮回填后再次生成，正常停止时解析正文并按本次目录证据核实结论。
-// case：剩两次生成时，先用 auto 取得 list_tree(".") 请求，执行后携带 E1 以 none 生成候选答案。
+// 逻辑简述：整轮回填后再次生成，正常停止时解析并核验证据。仅正文格式错误可在共享预算内禁用工具重写一次。
+// case：6/12 开始，查根目录得到 E1，随后收到纯文本。第三次生成只用 E1 修正格式，结束时余 3/11。
 func (s *taskState) runLoop(ctx context.Context, model core.Model, specs []core.ToolSpec) (answerCandidate, error) {
 	if _, ok := ctx.Deadline(); !ok {
 		// 只在任务入口设置一次默认截止时间。调用方已设置时沿用原值，不能在每次退避时重置总预算。
@@ -39,6 +39,8 @@ func (s *taskState) runLoop(ctx context.Context, model core.Model, specs []core.
 	if err != nil {
 		return answerCandidate{}, err
 	}
+	// 格式修正只影响本次 ask 的最后一次生成。参数修正由工具轮次单独记录，两者共用模型预算。
+	repairingFormat := false
 	for {
 		if err := ctx.Err(); err != nil {
 			// 已取消的任务不发请求，不能让预算错误覆盖取消原因。
@@ -48,15 +50,16 @@ func (s *taskState) runLoop(ctx context.Context, model core.Model, specs []core.
 			return answerCandidate{}, errModelBudgetExhausted
 		}
 
-		// 修正失败后即使总额度充足也只允许回答。修正成功后仍可继续查证。
-		canCallTools := s.correction != correctionClosed && s.modelRemaining > 1 && s.tools.remaining > 0 && len(specs) > 0
+		// 只重写已有答案时不允许重新查证。工具参数修正失败后也只能用现有证据回答。
+		canCallTools := !repairingFormat && s.correction != correctionClosed &&
+			s.modelRemaining > 1 && s.tools.remaining > 0 && len(specs) > 0
 		opts := []core.Option{core.WithTools(specs)}
 		if !canCallTools {
 			opts = append(opts, core.WithToolChoice(core.ToolChoiceForbidden))
 		}
 
 		// 提示和协议选项共用同一次判断。提示中的模型余额包含当前请求，进入 Generate 前才扣减。
-		messages := s.requestMessages(fixed, canCallTools)
+		messages := s.requestMessages(fixed, canCallTools, repairingFormat)
 		s.modelRemaining--
 		reply, generateErr := model.Generate(ctx, messages, opts...)
 		if err := ctx.Err(); err != nil {
@@ -69,8 +72,13 @@ func (s *taskState) runLoop(ctx context.Context, model core.Model, specs []core.
 		}
 		if kind == replyAnswerCandidate {
 			candidate, err := parseAnswerCandidate(reply.Content)
+			if errors.Is(err, errInvalidAnswerFormat) && !repairingFormat && s.modelRemaining > 0 {
+				// 没有新的 ToolCall，不回填 tool，也不追加错误候选。回到循环入口检查取消，生成前再扣一次额度。
+				repairingFormat = true
+				continue
+			}
 			if err != nil {
-				// 结构不完整时不能抽取部分结论查表。格式错误与引用失败保留各自的错误类别。
+				// 已经修正过或没有余额时保留本次解析错误，不让下一轮的预算检查覆盖失败原因。
 				return answerCandidate{}, err
 			}
 			// 入口已校验单仓范围，本次请求包含全部工具历史。用应用绑定的版本核实每条引用和路径。
