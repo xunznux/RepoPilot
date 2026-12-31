@@ -2,13 +2,13 @@
 
 上一组 [10 · 格式修正、停止与交付](10-delivery.md) · [返回 D03 图册](../diagrams.md)
 
-沿输入授权和 Runtime.Run 追到一次任务的私有状态，对照两个任务重叠运行和一次查询从装配到交付的离线实验。
+沿输入授权和 Runtime.Run 追到一次任务的私有状态，对照两个任务重叠运行和一次查询从装配到交付的离线实验。最后看命令包如何把答复写成下游程序可读的 JSON。
 
 **对照开发记录中的流程**　[命令输入与授权](../../../../PROGRESS.md#d03-ask-scope) · [共享依赖与任务状态](../../../../PROGRESS.md#d03-dialogue-runtime)
 
 <a name="d03-11-runtime"></a>
 
-## 本组 15 张图
+## 本组 17 张图
 
 | 图号与内容 | 类型 |
 | --- | --- |
@@ -27,6 +27,8 @@
 | [M48 · A 用完工具额度，B 还能查吗](#d03-m48) | 实测 |
 | [T181 · 接通命令还需怎样装配依赖](#d03-t181) | 推演 |
 | [M49 · 从装配到查证，四次请求分别做了什么](#d03-m49) | 实测 |
+| [T182 · 命令结果、诊断和退出码分别交给谁](#d03-t182) | 推演 |
+| [T183 · 怎样把任务答复写成公开 JSON](#d03-t183) | 阶段记录 |
 
 <a name="d03-m41"></a>
 
@@ -294,7 +296,62 @@ Runtime.Run
 
 [PNG 原图](../assets/dialogue/11-runtime/M49-assembly.png) · [Mermaid 源文件](../assets/dialogue/11-runtime/M49-assembly.mmd) · [对应记录](../../../../PROGRESS.md#d03-assembly-tests) · [本组目录](#d03-11-runtime)
 
-**如何核对过滤结果**　临时锁记录允许 `compose/` 和 `schema/`。合成的根树只包含 `compose/` 和 `private/`。前者既获准又实际存在，后者被过滤。`schema/` 没有出现在这份清单中。第二次模型请求中，工具消息的证据列表仅含 `E1`，清单正文仅含 `compose/`。图中省略了命令分发与输出，这两处仍待接入。
+**如何核对过滤结果**　临时锁记录允许 `compose/` 和 `schema/`。合成的根树只包含 `compose/` 和 `private/`。前者既获准又实际存在，后者被过滤。`schema/` 没有出现在这份清单中。第二次模型请求中，工具消息的证据列表仅含 `E1`，清单正文仅含 `compose/`。这次实验止于命令包取得答复，后续的输出处理见 [T182](#d03-t182) 和 [T183](#d03-t183)。
+
+<a name="d03-t182"></a>
+
+### T182 · 命令结果、诊断和退出码分别交给谁
+
+**推演**　任务启动后，下游程序从标准输出读取一份含 `run_id` 的 JSON，排障人员从标准错误查看同一编号和脱敏诊断，Shell 或 CI 根据退出码决定下一步。此时命令分发、诊断和退出码仍待接入。
+
+![T182 命令结果、诊断和退出码分别交给谁](../assets/dialogue/11-runtime/T182.png)
+
+[PNG 原图](../assets/dialogue/11-runtime/T182.png) · [对应记录](../../../../PROGRESS.md#d03-cli-output-exercise) · [本组目录](#d03-11-runtime)
+
+<details>
+<summary>展开 T182 文字图源</summary>
+
+```text
+                  CLI
+                   │
+       ┌───────────┼───────────┐
+       ▼           ▼           ▼
+    stdout       stderr      exit code
+       │           │           │
+   结构化结果    运行诊断     进程执行状态
+       │           │           │
+    下游程序      排障人员     Shell / CI
+```
+
+</details>
+
+<a name="d03-t183"></a>
+
+### T183 · 怎样把任务答复写成公开 JSON
+
+**阶段记录**　命令包内已实现 [`writeAskAnswer(w io.Writer, answer core.Answer) error`](../../../../../cmd/repopilot/ask_output.go#L45)。图中的 CLI Response DTO 对应 `askAnswerJSON`。函数选出公开字段后，将 JSON 写入 `w`。查询根目录时，结论可以写明 `compose/`，证据只给出回查定位，完整目录清单留在内部。[离线测试](../../../../../cmd/repopilot/ask_output_test.go#L18)用内存缓冲区接收输出，`ask` 命令入口仍待接通。
+
+![T183 怎样把任务答复写成公开 JSON](../assets/dialogue/11-runtime/T183.png)
+
+[PNG 原图](../assets/dialogue/11-runtime/T183.png) · [对应记录](../../../../PROGRESS.md#d03-ask-json) · [本组目录](#d03-11-runtime)
+
+<details>
+<summary>展开 T183 文字图源</summary>
+
+```text
+内部领域对象 core.Answer
+          │
+          ▼
+    显式选择公开字段
+          │
+          ▼
+     CLI Response DTO
+          │
+          ▼
+      JSON Encoder
+```
+
+</details>
 
 ---
 
