@@ -1,0 +1,16 @@
+flowchart TD
+    U["用户提出问题"] --> A["ask 命令"]
+    A --> R["D03 原生 ReAct 循环"]
+    R --> M["D01 模型通信"]
+    M --> D{"模型返回什么？"}
+    D -->|"请求工具"| T["D02 工具执行"]
+    T --> O["ToolResult"]
+    O --> Q["如何让模型获得这份结果？"]
+    Q --> R
+    D -->|"最终回答"| V["证据与输出检查"]
+    V --> F["返回用户"]
+
+    style R fill:#fff1cc,stroke:#c58b22,color:#222
+    style Q fill:#fff1cc,stroke:#c58b22,color:#222
+    style M fill:#dcecff,stroke:#5086c1,color:#222
+    style T fill:#dff4e5,stroke:#459666,color:#222

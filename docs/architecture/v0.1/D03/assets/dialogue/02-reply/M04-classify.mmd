@@ -1,0 +1,16 @@
+flowchart TD
+    A["Generate 返回 reply 和 err"] --> B{"err 非空？"}
+    B -->|是| C["拒绝回复，保留原始错误链"]
+    B -->|否| D{"助手消息与元数据合法？"}
+    D -->|否| E["errInvalidReply"]
+    D -->|是| F{"存在 ToolCalls？"}
+    F -->|是| G{"FinishReason 为 tool_calls？"}
+    G -->|是| H["replyToolCalls"]
+    G -->|否| E
+    F -->|否| I{"FinishReason"}
+    I -->|stop| J{"正文非空？"}
+    J -->|是| K["replyAnswerCandidate"]
+    J -->|否| E
+    I -->|length| L["errReplyTruncated"]
+    I -->|content_filter| M["errReplyFiltered"]
+    I -->|其他| E

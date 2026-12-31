@@ -1,0 +1,17 @@
+flowchart TD
+    A[GitHub API 返回 429] --> B[getJSON 识别限流]
+    B --> C[解析 Retry-After]
+    C --> D[core.RateLimitError]
+    D --> E[treeReadFailure]
+    E --> F[ToolResult<br/>RATE_LIMITED<br/>RetryAfter = 5s]
+    F --> G[executeWithRetry]
+    G --> H{时间和次数是否充足}
+    H -->|是| I[可取消地等待 5 秒]
+    I --> J[重新执行一次工具]
+    J --> K{执行结果}
+    K -->|成功| L[OK 和真实证据]
+    K -->|仍限流| M[UNAVAILABLE]
+    H -->|否| M
+    L --> N[按原 ID 回填]
+    M --> N
+    N --> O[下一次模型请求]

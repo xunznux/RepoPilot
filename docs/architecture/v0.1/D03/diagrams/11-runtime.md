@@ -1,0 +1,288 @@
+# D03 对话图册 · 11 · 入口授权与任务隔离
+
+上一组 [10 · 格式修正、停止与交付](10-delivery.md) · [返回 D03 图册](../diagrams.md)
+
+沿输入授权和 Runtime.Run 追到一次任务的私有状态，核对重叠运行的离线实验。
+
+**对照开发记录中的流程**　[命令输入与授权](../../../../PROGRESS.md#d03-ask-scope) · [共享依赖与任务状态](../../../../PROGRESS.md#d03-dialogue-runtime)
+
+<a name="d03-11-runtime"></a>
+
+## 本组 14 张图
+
+| 图号与内容 | 类型 |
+| --- | --- |
+| [M41 · 仓库名和提交号为何必须一起匹配](#d03-m41) | 原理 |
+| [M42 · 工具服务两仓，任务能访问几仓](#d03-m42) | 案例 |
+| [M43 · 常驻服务能复用哪些对象](#d03-m43) | 推演 |
+| [M44 · 在本地拒绝哪些 ask 输入](#d03-m44) | 阶段记录 |
+| [T176 · 收窄本次授权会改动锁记录吗](#d03-t176) | 原理 |
+| [T177 · 命令包如何进入原生循环](#d03-t177) | 阶段记录 |
+| [T178 · 任务用完工具额度会影响下次提问吗](#d03-t178) | 案例 |
+| [T179 · 同一工具服务两仓怎样分配权限](#d03-t179) | 推演 |
+| [M45 · 从 CLI 到任务状态的设计边界](#d03-m45) | 推演 |
+| [M46 · 同一个运行时能否隔离两份余额](#d03-m46) | 原理 |
+| [M47 · 公共契约与原生运行时如何连接](#d03-m47) | 阶段记录 |
+| [T180 · 三个运行方法各自负责什么](#d03-t180) | 原理 |
+| [M48 · A 用完工具额度，B 还能查吗](#d03-m48) | 实测 |
+| [T181 · 接通命令还需怎样装配依赖](#d03-t181) | 推演 |
+
+<a name="d03-m41"></a>
+
+### M41 · 仓库名和提交号为何必须一起匹配
+
+**原理**　两项必须同时属于一条锁记录。匹配后用清单中的仓库、提交和权限构建本次范围。
+
+![M41 仓库名和提交号为何必须一起匹配](../assets/dialogue/11-runtime/M41-lock.png)
+
+[PNG 原图](../assets/dialogue/11-runtime/M41-lock.png) · [Mermaid 源文件](../assets/dialogue/11-runtime/M41-lock.mmd) · [对应记录](../../../../PROGRESS.md#d03-ask-scope) · [本组目录](#d03-11-runtime)
+
+<a name="d03-m42"></a>
+
+### M42 · 工具服务两仓，任务能访问几仓
+
+**案例**　工具上限可覆盖两仓，当前调用只给一个仓库。实际读取还要验证提交与路径。
+
+![M42 工具服务两仓，任务能访问几仓](../assets/dialogue/11-runtime/M42-ceiling.png)
+
+[PNG 原图](../assets/dialogue/11-runtime/M42-ceiling.png) · [Mermaid 源文件](../assets/dialogue/11-runtime/M42-ceiling.mmd) · [对应记录](../../../../PROGRESS.md#d03-ask-scope) · [本组目录](#d03-11-runtime)
+
+<a name="d03-m43"></a>
+
+### M43 · 常驻服务能复用哪些对象
+
+**推演**　这是常驻服务的推演。只读注册表和可安全复用的依赖可以共享，消息、编号、证据及授权分别属于各自任务。
+
+![M43 常驻服务能复用哪些对象](../assets/dialogue/11-runtime/M43-service.png)
+
+[PNG 原图](../assets/dialogue/11-runtime/M43-service.png) · [Mermaid 源文件](../assets/dialogue/11-runtime/M43-service.mmd) · [重排版 SVG](../assets/dialogue/11-runtime/M43-service.svg) · [对应记录](../../../../PROGRESS.md#d03-ask-scope-exercise) · [本组目录](#d03-11-runtime)
+
+<a name="d03-m44"></a>
+
+### M44 · 在本地拒绝哪些 ask 输入
+
+**阶段记录**　实线到 askInput 为止。虚线表示待接通的命令装配，运行时本身后来已经能独立调用。
+
+![M44 在本地拒绝哪些 ask 输入](../assets/dialogue/11-runtime/M44-prepare.png)
+
+[PNG 原图](../assets/dialogue/11-runtime/M44-prepare.png) · [Mermaid 源文件](../assets/dialogue/11-runtime/M44-prepare.mmd) · [对应记录](../../../../PROGRESS.md#d03-ask-scope) · [本组目录](#d03-11-runtime)
+
+<a name="d03-t176"></a>
+
+### T176 · 收窄本次授权会改动锁记录吗
+
+**原理**　直接赋值会共享底层数组，准备输入时分别复制读取与入库规则，任务修改路径不会改写授权上限。
+
+![T176 收窄本次授权会改动锁记录吗](../assets/dialogue/11-runtime/T176.png)
+
+[PNG 原图](../assets/dialogue/11-runtime/T176.png) · [对应记录](../../../../PROGRESS.md#d03-ask-scope) · [本组目录](#d03-11-runtime)
+
+<details>
+<summary>展开 T176 文字图源</summary>
+
+```text
+直接赋值
+
+locked.Allow   ────┐
+                   ├──→ 同一个底层数组
+taskRepo.Allow ────┘
+
+
+使用 slices.Clone
+
+locked.Allow   ───────→ 原始授权数组
+
+taskRepo.Allow ───────→ 本次任务授权数组
+```
+
+</details>
+
+<a name="d03-t177"></a>
+
+### T177 · 命令包如何进入原生循环
+
+**阶段记录**　图中待定入口现已实现为 Runtime.Run，命令包已能准备问题与授权，尚未接通 ask 命令。
+
+![T177 命令包如何进入原生循环](../assets/dialogue/11-runtime/T177.png)
+
+[PNG 原图](../assets/dialogue/11-runtime/T177.png) · [对应记录](../../../../PROGRESS.md#d03-dialogue-runtime) · [本组目录](#d03-11-runtime)
+
+<details>
+<summary>展开 T177 文字图源</summary>
+
+```text
+cmd/repopilot
+    │
+    ├── 已取得 question
+    ├── 已取得 scope
+    ├── 后续装配 Model
+    ├── 后续装配 Registry
+    │
+    ▼
+    ？？？
+    │
+    ▼
+internal/runtime/native
+    │
+    ├── taskState
+    ├── run
+    └── runLoop
+```
+
+</details>
+
+<a name="d03-t178"></a>
+
+### T178 · 任务用完工具额度会影响下次提问吗
+
+**案例**　图中余额是假设值，运行时每次都为新提问分配六次模型请求和十二次工具执行。
+
+![T178 任务用完工具额度会影响下次提问吗](../assets/dialogue/11-runtime/T178.png)
+
+[PNG 原图](../assets/dialogue/11-runtime/T178.png) · [对应记录](../../../../PROGRESS.md#d03-dialogue-runtime) · [本组目录](#d03-11-runtime)
+
+<details>
+<summary>展开 T178 文字图源</summary>
+
+```text
+任务 A    剩余模型次数 2    剩余工具次数 0
+任务 B    剩余模型次数 6    剩余工具次数 12
+```
+
+</details>
+
+<a name="d03-t179"></a>
+
+### T179 · 同一工具服务两仓怎样分配权限
+
+**推演**　假设工具上限包含两个仓库，每次提问只绑定选中的单仓范围，执行前仍须检查提交和路径。
+
+![T179 同一工具服务两仓怎样分配权限](../assets/dialogue/11-runtime/T179.png)
+
+[PNG 原图](../assets/dialogue/11-runtime/T179.png) · [对应记录](../../../../PROGRESS.md#d03-ask-scope) · [本组目录](#d03-11-runtime)
+
+<details>
+<summary>展开 T179 文字图源</summary>
+
+```text
+工具授权上限
+├── Eino
+└── WeKnora
+
+任务 A 的 Scope
+└── Eino
+
+任务 B 的 Scope
+└── WeKnora
+```
+
+</details>
+
+<a name="d03-m45"></a>
+
+### M45 · 从 CLI 到任务状态的设计边界
+
+**推演**　图中按职责展示输入。当前 NewRuntime 接收模型和注册表，再取出声明与查找方法。CLI 分发待接入。
+
+![M45 从 CLI 到任务状态的设计边界](../assets/dialogue/11-runtime/M45-entry.png)
+
+[PNG 原图](../assets/dialogue/11-runtime/M45-entry.png) · [Mermaid 源文件](../assets/dialogue/11-runtime/M45-entry.mmd) · [对应记录](../../../../PROGRESS.md#d03-dialogue-runtime) · [本组目录](#d03-11-runtime)
+
+<a name="d03-m46"></a>
+
+### M46 · 同一个运行时能否隔离两份余额
+
+**原理**　两份任务都可使用 call_001。B 的 12 是执行前额度，成功执行一次后剩 11。实际保存的注册表能力为声明与查找方法。
+
+![M46 同一个运行时能否隔离两份余额](../assets/dialogue/11-runtime/M46-isolation.png)
+
+[PNG 原图](../assets/dialogue/11-runtime/M46-isolation.png) · [Mermaid 源文件](../assets/dialogue/11-runtime/M46-isolation.mmd) · [对应记录](../../../../PROGRESS.md#d03-dialogue-runtime) · [本组目录](#d03-11-runtime)
+
+<a name="d03-m47"></a>
+
+### M47 · 公共契约与原生运行时如何连接
+
+**阶段记录**　沿 Runtime.Run 进入唯一循环，再分别追踪生成与查表。虚线明确标出尚未接入的命令及接口实现关系。
+
+![M47 公共契约与原生运行时如何连接](../assets/dialogue/11-runtime/M47-architecture.png)
+
+[PNG 原图](../assets/dialogue/11-runtime/M47-architecture.png) · [Mermaid 源文件](../assets/dialogue/11-runtime/M47-architecture.mmd) · [重排版 SVG](../assets/dialogue/11-runtime/M47-architecture.svg) · [对应记录](../../../../PROGRESS.md#d03-dialogue-runtime) · [本组目录](#d03-11-runtime)
+
+<a name="d03-t180"></a>
+
+### T180 · 三个运行方法各自负责什么
+
+**原理**　沿一次查询看 Runtime.Run 建立任务状态，run 确定编号并组装答复，runLoop 驱动查证和核验。
+
+![T180 三个运行方法各自负责什么](../assets/dialogue/11-runtime/T180.png)
+
+[PNG 原图](../assets/dialogue/11-runtime/T180.png) · [对应记录](../../../../PROGRESS.md#d03-dialogue-runtime) · [本组目录](#d03-11-runtime)
+
+<details>
+<summary>展开 T180 文字图源</summary>
+
+```text
+Runtime.Run
+│
+├── 复制本次 Scope
+├── 创建 taskState
+├── 初始化预算和用户消息
+│
+└── taskState.run
+    │
+    ├── 确定 RunID
+    │
+    ├── taskState.runLoop
+    │   │
+    │   ├── Generate
+    │   ├── classifyReply
+    │   ├── runToolRound
+    │   ├── 更新历史
+    │   ├── Generate
+    │   └── 核验候选答案
+    │
+    ├── 判断停止原因
+    ├── 筛选证据
+    └── 返回 Answer
+```
+
+</details>
+
+<a name="d03-m48"></a>
+
+### M48 · A 用完工具额度，B 还能查吗
+
+**实测**　离线实验让 A 暂停在第二次生成，B 完成后才放行。图中模型与工具的余额 5/0、5/11 包含本次生成，进入 Generate 时已扣至 4/0、4/11。两份任务各有自己的 E1。
+
+![M48 A 用完工具额度，B 还能查吗](../assets/dialogue/11-runtime/M48-overlap.png)
+
+[PNG 原图](../assets/dialogue/11-runtime/M48-overlap.png) · [Mermaid 源文件](../assets/dialogue/11-runtime/M48-overlap.mmd) · [对应记录](../../../../PROGRESS.md#d03-dialogue-runtime) · [本组目录](#d03-11-runtime)
+
+<a name="d03-t181"></a>
+
+### T181 · 接通命令还需怎样装配依赖
+
+**推演**　图中为待接入的装配顺序，创建注册表后还须注册目录工具，再把模型和注册表交给运行时。
+
+![T181 接通命令还需怎样装配依赖](../assets/dialogue/11-runtime/T181.png)
+
+[PNG 原图](../assets/dialogue/11-runtime/T181.png) · [对应记录](../../../../PROGRESS.md#d03-dialogue-runtime) · [本组目录](#d03-11-runtime)
+
+<details>
+<summary>展开 T181 文字图源</summary>
+
+```text
+prepareAsk
+NewChatModel
+NewTreeReader
+NewListTree
+NewRegistry
+NewRuntime
+Runtime.Run
+```
+
+</details>
+
+---
+
+上一组 [10 · 格式修正、停止与交付](10-delivery.md) · [返回 D03 图册](../diagrams.md)

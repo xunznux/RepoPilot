@@ -1,0 +1,17 @@
+sequenceDiagram
+    participant M as 模型
+    participant R as native
+    participant T as list_tree
+
+    M->>R: call_001，参数 {}
+    R->>T: Execute
+    T-->>R: BAD_ARGS，缺少 path
+
+    R->>M: tool 消息，关联 call_001，返回字段提示
+
+    M->>R: call_002，参数 {"path":"."}
+    R->>T: Execute
+    T-->>R: OK，包含目录证据
+
+    R->>M: tool 消息，关联 call_002
+    M-->>R: 最终回答及证据引用

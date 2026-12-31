@@ -1,0 +1,18 @@
+flowchart TD
+    A[runLoop] --> B[runToolRound]
+    B --> C[executeWithRetry]
+    C --> D[executeTool]
+    D --> E[ListTree.Execute]
+    E --> F[TreeReader.ReadDir]
+    F --> G[getJSON]
+    G --> H[GitHub API]
+
+    H -->|429| I[rateLimitDelay]
+    I --> J[parseRetryAfter]
+    J --> K[rateLimitWindow.extend]
+    K --> L[RateLimitError]
+    L --> M[treeReadFailure]
+    M --> N[ToolResult]
+    N --> O[executeWithRetry 判断重试]
+    O -->|允许重试| D
+    O -->|最终结果| P[buildToolMessage]

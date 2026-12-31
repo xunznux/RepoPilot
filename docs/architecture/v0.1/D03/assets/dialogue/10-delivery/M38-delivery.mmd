@@ -1,0 +1,17 @@
+flowchart TD
+    A["run：确定 RunID"] --> B["runLoop：驱动原生循环"]
+    B --> C["Model.Generate"]
+    C --> D{"模型返回结果"}
+    D -->|工具调用| E["整轮预检与串行执行"]
+    E --> F["回填消息、登记证据"]
+    F --> C
+    D -->|候选回答| G["解析 JSON"]
+    G --> H["核验引用与路径事实"]
+    H --> I["answerCandidate"]
+    D -->|异常| J["分类错误"]
+    E -->|终止错误| J
+    G -->|格式修正仍失败| J
+    H -->|全部引用无效| J
+    I --> K["组装最终 Answer"]
+    J --> K
+    K --> L["返回 Answer 和 error"]

@@ -1,0 +1,35 @@
+sequenceDiagram
+    participant R as runToolRound
+    participant W as executeWithRetry
+    participant E as executeTool
+    participant T as list_tree
+
+    R->>W: call_001, unstarted=1
+    W->>E: 首次执行
+    Note over E: 工具余额 3 → 2
+    E->>T: 查询根目录
+    T-->>E: TIMEOUT
+    E-->>W: TIMEOUT, true
+
+    Note over W: 剩余2次，后续需要1次
+    Note over W: 等待1秒
+
+    W->>E: 重试 call_001
+    Note over E: 工具余额 2 → 1
+    E->>T: 查询根目录
+    T-->>E: OK
+    E-->>W: OK
+    W-->>R: 最终成功结果
+
+    Note over R: 暂存 tool_001 和 E1
+
+    R->>W: call_002, unstarted=0
+    W->>E: 首次执行
+    Note over E: 工具余额 1 → 0
+    E->>T: 查询 compose
+    T-->>E: OK
+    E-->>W: OK
+    W-->>R: 最终成功结果
+
+    Note over R: 暂存 tool_002 和 E2
+    Note over R: 整轮更新历史与证据

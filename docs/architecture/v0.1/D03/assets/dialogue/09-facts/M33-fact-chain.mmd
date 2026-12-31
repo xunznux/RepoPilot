@@ -1,0 +1,21 @@
+flowchart TD
+    A[runLoop] --> B[Model.Generate]
+    B --> C[classifyReply]
+    C --> D[parseAnswerCandidate]
+    D --> E[checkCitations]
+
+    E --> F[遍历每一条 Claim]
+    F --> G[lookup 反查证据编号]
+    G --> H[收集该条结论引用的所有 Evidence]
+    H --> I[treeFactText]
+
+    I --> J[遍历每一份 Evidence]
+    J --> K[检查 Kind、Repo、SHA]
+    K --> L[matchTreeEntry]
+
+    L --> M[逐行读取目录清单]
+    M --> N[构造完整路径]
+    N --> O[生成标准结论并比较]
+
+    O --> P[返回核验结果]
+    P --> Q[保留结论或记录证据缺口]

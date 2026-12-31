@@ -1,0 +1,40 @@
+flowchart TB
+    subgraph Shared["服务启动时创建，可跨请求复用"]
+        M["Model"]
+        R["Registry"]
+        T["ListTree"]
+        G["TreeReader"]
+        C["目录缓存"]
+        R --> T
+        T --> G
+        G --> C
+    end
+
+    subgraph A["HTTP 请求 A"]
+        SA["taskState A"]
+        AA["Scope A · Eino"]
+        HA["Messages A"]
+        EA["Evidence A"]
+        IA["seenIDs A"]
+        SA --> AA
+        SA --> HA
+        SA --> EA
+        SA --> IA
+    end
+
+    subgraph B["HTTP 请求 B"]
+        SB["taskState B"]
+        AB["Scope B · WeKnora"]
+        HB["Messages B"]
+        EB["Evidence B"]
+        IB["seenIDs B"]
+        SB --> AB
+        SB --> HB
+        SB --> EB
+        SB --> IB
+    end
+
+    SA --> M
+    SB --> M
+    SA --> R
+    SB --> R

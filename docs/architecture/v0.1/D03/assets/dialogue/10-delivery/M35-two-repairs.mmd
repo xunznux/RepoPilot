@@ -1,0 +1,20 @@
+sequenceDiagram
+    participant A as Agent
+    participant M as 模型
+    participant T as list_tree
+
+    A->>M: 第1次 Generate
+    M-->>A: ToolCall 参数错误
+    A->>T: Execute
+    T-->>A: BAD_ARGS
+
+    A->>M: 第2次 Generate，回填参数提示
+    M-->>A: ToolCall 参数正确
+    A->>T: Execute
+    T-->>A: OK，E1
+
+    A->>M: 第3次 Generate，回填 E1
+    M-->>A: 返回纯文本，格式错误
+
+    A->>M: 第4次 Generate，要求修正格式
+    M-->>A: 合法 JSON，引用 E1

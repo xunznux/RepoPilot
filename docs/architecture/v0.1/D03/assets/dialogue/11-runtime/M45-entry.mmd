@@ -1,0 +1,15 @@
+flowchart TD
+    A[CLI] --> B[解析参数并绑定 Scope]
+    B --> C[构造本次 Request]
+    C --> D[Runtime.Run]
+
+    D --> E[创建独立 taskState]
+    E --> F[初始化消息与预算]
+    F --> G[taskState.run]
+    G --> H[runLoop]
+    H --> I[组装 Answer]
+    I --> J[返回 CLI]
+
+    K[Model] --> D
+    L[Registry] --> D
+    M[ToolSpecs] --> D

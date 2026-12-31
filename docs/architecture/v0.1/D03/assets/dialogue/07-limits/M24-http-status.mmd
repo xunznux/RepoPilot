@@ -1,0 +1,13 @@
+flowchart TD
+    A[HTTP 响应] --> B{状态码}
+    B -->|429| C[确认限流]
+    B -->|403| D{存在明确限流信号?}
+    D -->|是| C
+    D -->|否| E[权限拒绝]
+    B -->|401| E
+    B -->|408 / 504| F[请求超时]
+    B -->|其他错误| G[普通请求失败]
+
+    C --> H[RateLimitError]
+    E --> I[fs.ErrPermission]
+    F --> J[context.DeadlineExceeded]

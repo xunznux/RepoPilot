@@ -1,0 +1,22 @@
+flowchart TD
+    A[进入 runLoop] --> B{任务是否取消}
+    B -->|是| X[异常终止]
+    B -->|否| C{模型额度充足}
+    C -->|否| Y[预算耗尽]
+    C -->|是| D{模型余额大于1且工具可用}
+    D -->|是| E[ToolChoiceAuto]
+    D -->|否| F[ToolChoiceForbidden]
+    E --> G[扣减模型额度]
+    F --> G
+    G --> H[Generate]
+    H --> I[classifyReply]
+    I -->|生成失败或无效回复| X
+    I -->|候选答案| J[返回候选答案]
+    I -->|工具请求| K{本轮允许调用工具}
+    K -->|否| X
+    K -->|是| L[runToolRound]
+    L --> M[整轮预检]
+    M --> N[串行执行工具]
+    N --> O[完整写入消息与证据]
+    O --> B
+    L -->|终止错误| X

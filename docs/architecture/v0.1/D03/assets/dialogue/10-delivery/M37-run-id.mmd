@@ -1,0 +1,11 @@
+flowchart TD
+    A[用户提交问题] --> B[确定 RunID = run_001]
+    B --> C[第一次 Generate]
+    C --> D[call_001 查询根目录]
+    D --> E[登记 E1]
+    E --> F[第二次 Generate]
+    F --> G[call_002 查询 compose]
+    G --> H[登记 E2]
+    H --> I[第三次 Generate]
+    I --> J[网络超时]
+    J --> K[返回运行编号及停止原因]

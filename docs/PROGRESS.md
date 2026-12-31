@@ -2,6 +2,8 @@
 
 **当前进度**　[D03 · 手写最小 ReAct 循环](#d03) · `IN_PROGRESS` · FR03、FR07 · `feat/d03-react-loop` 从已合入 D02 的 `main`（`ad8b1a3`）开出。[单轮模型响应分类](#d03-branch)已提交为 `2933cb2`，[同轮 ID 校验](#d03-call-ids)为 `917495e`，[任务级跨轮查重](#d03-id-scope)为 `06396e0`，[单条工具消息转换](#d03-tool-message)为 `3f10970`，[字段与枚举注释](#d03-field-comments)为 `b345d38`，[任务内目录证据编号与反查](#d03-evidence)为 `6a2d332`，[整轮工具调用预检](#d03-batch)为 `cbd3fe7`。[串行执行和整轮写入](#d03-tool-round)已提交为 `947e0ee`。[包内原生循环](#d03-loop)已提交为 `e57c7f4`。[参数错误修正](#d03-correction)已提交为 `0c86099`，含[连续两次 BAD_ARGS 的流转案例](#d03-correction-case)。[单项工具超时重试](#d03-tool-retry)已提交为 `aad0817`。[限流处理](#d03-rate-limit)已提交为 `8580df7`。[系统提示词](#d03-prompt) `d03-ask-v1` 已提交为 `0e5119f`。[候选正文解析](#d03-answer-parse)已提交为 `8e40fe4`。[候选引用编号核验](#d03-citations)已提交为 `1a4b4ab`，含[工具结果配对说明](#d03-answer-pairing)。[目录事实核验](#d03-tree-fact)和提示词 `d03-ask-v2` 已提交为 `6d9a958`。[一次格式修正](#d03-format-role)与 `d03-ask-v3` 已提交为 `376e100`。[最终回答组装与停止原因](#d03-delivery)已提交为 `bdb922a`。[ask 参数解析与单仓授权](#d03-ask-scope)已在命令包内实现并离线验证，尚未提交。[命令分发](../cmd/repopilot/main.go#L31)仍只支持 `doctor`。
 
+**D03 对话图册**　[按问题找图](architecture/v0.1/D03/diagrams.md) · [11 个主题](architecture/v0.1/D03/diagrams.md#d03-topics) · [归档范围与核验](#d03-dialogue-figures)
+
 **最近验证**　[输入准备专项](#d03-ask-input-tests) 5 个测试函数、35 个子用例，在竞态检测下随机跑 20 轮通过。读取项目清单只选中 Eino。子进程实验共 60 次准备，标准错误为空，默认 HTTP 传输层计数为零。[交付专项](#d03-delivery-tests)通过。第三次生成出错时保留 E1、E2 定位，拒绝同时返回的正文。原生包 66 个测试函数、246 个子用例，语句覆盖率 99.2%。12 组本机 HTTP 实验各过 3 轮。全量离线竞态测试、`go vet` 和 `make verify` 通过。未验收 `ask` 命令、D03 端到端脱敏回放和真实模型闭环。
 
 **下一步**　推演命令包如何调用 [native 包内的 run](../internal/runtime/native/delivery.go#L42)。用同一组依赖连续处理两个都收到 `call_001` 的提问，明确创建任务状态的位置和要验证的隔离条件。之后接通命令、分别完成两类验收与本人独立讲解。D03 章总结须核对[四类状态的更新时间和失败结果](#d03-state-timing)、[双调用思考题详答](#d03-state-exercise)与[收尾清单](#d03-summary-figure)。
@@ -24,7 +26,7 @@
 
 | 开发日 | 状态 | 设计思想与原则 | 快速定位 |
 | --- | --- | --- | --- |
-| [D03 · 手写最小 ReAct 循环](#d03) | IN_PROGRESS | [调用身份与完整轮次](#d03-principles) · [跨轮状态](#d03-p03) · [生成与验收](#d03-p04) · [整批校验](#d03-p05) · [编号作用域](#d03-p06) · [并发访问](#d03-p07) · [结果与协议](#d03-p08) · [证据复用](#d03-p09) · [权限检查时机](#d03-p10) · [状态写入时机](#d03-p11) · [收尾预算](#d03-p12) · [参数修正](#d03-p13) · [超时重试](#d03-p14) · [限流职责](#d03-p15) · [时间与共享范围](#d03-p16) · [请求与历史](#d03-p17) · [断言与证据](#d03-p18) · [外部输入与应用字段](#d03-p19) · [引用资格](#d03-p20) · [事实与表述](#d03-p21) · [纠错与消息角色](#d03-p22) · [执行与交付](#d03-p23) · [授权来源](#d03-p24) | [设计问答](#d03-qa) · [单轮判断流程图](#d03-branch) · [错误分类](#d03-reply-errors) · [同轮 ID](#d03-call-ids) · [跨轮 ID](#d03-id-scope) · [结果回填](#d03-tool-message) · [目录证据](#d03-evidence) · [整轮预检](#d03-batch) · [串行执行](#d03-tool-round) · [自动循环](#d03-loop) · [状态表](#d03-state-timing) · [双调用题](#d03-state-exercise) · [预算四问](#d03-budget-exercise) · [修正思考题](#d03-correction-exercise) · [连续参数错误](#d03-correction-case) · [超时重试](#d03-tool-retry) · [重试四问](#d03-tool-retry-exercise) · [限流处理](#d03-rate-limit) · [限流四问](#d03-rate-limit-exercise) · [系统提示词](#d03-prompt) · [提示词四问](#d03-prompt-exercise) · [答案校验](#d03-answer-check) · [正文解析](#d03-answer-parse) · [证据四问](#d03-answer-exercise) · [调用配对与候选](#d03-answer-pairing) · [引用四问](#d03-citation-exercise) · [逐条核验](#d03-citations) · [核验测试](#d03-citation-tests) · [目录支持范围](#d03-tree-support) · [目录四问](#d03-tree-support-exercise) · [路径事实](#d03-tree-fact) · [路径核验测试](#d03-tree-fact-tests) · [格式修正四问](#d03-format-exercise) · [重写与预算](#d03-format-role) · [修正测试](#d03-format-tests) · [最终回答](#d03-delivery) · [交付四问](#d03-delivery-exercise) · [入口授权](#d03-ask-scope) · [入口四问](#d03-ask-scope-exercise) · [验收证据](#d03-tests) · [自测](#d03-learning) |
+| [D03 · 手写最小 ReAct 循环](#d03) | IN_PROGRESS | [调用身份与完整轮次](#d03-principles) · [跨轮状态](#d03-p03) · [生成与验收](#d03-p04) · [整批校验](#d03-p05) · [编号作用域](#d03-p06) · [并发访问](#d03-p07) · [结果与协议](#d03-p08) · [证据复用](#d03-p09) · [权限检查时机](#d03-p10) · [状态写入时机](#d03-p11) · [收尾预算](#d03-p12) · [参数修正](#d03-p13) · [超时重试](#d03-p14) · [限流职责](#d03-p15) · [时间与共享范围](#d03-p16) · [请求与历史](#d03-p17) · [断言与证据](#d03-p18) · [外部输入与应用字段](#d03-p19) · [引用资格](#d03-p20) · [事实与表述](#d03-p21) · [纠错与消息角色](#d03-p22) · [执行与交付](#d03-p23) · [授权来源](#d03-p24) | [对话图册](architecture/v0.1/D03/diagrams.md) · [设计问答](#d03-qa) · [单轮判断流程图](#d03-branch) · [错误分类](#d03-reply-errors) · [同轮 ID](#d03-call-ids) · [跨轮 ID](#d03-id-scope) · [结果回填](#d03-tool-message) · [目录证据](#d03-evidence) · [整轮预检](#d03-batch) · [串行执行](#d03-tool-round) · [自动循环](#d03-loop) · [状态表](#d03-state-timing) · [双调用题](#d03-state-exercise) · [预算四问](#d03-budget-exercise) · [修正思考题](#d03-correction-exercise) · [连续参数错误](#d03-correction-case) · [超时重试](#d03-tool-retry) · [重试四问](#d03-tool-retry-exercise) · [限流处理](#d03-rate-limit) · [限流四问](#d03-rate-limit-exercise) · [系统提示词](#d03-prompt) · [提示词四问](#d03-prompt-exercise) · [答案校验](#d03-answer-check) · [正文解析](#d03-answer-parse) · [证据四问](#d03-answer-exercise) · [调用配对与候选](#d03-answer-pairing) · [引用四问](#d03-citation-exercise) · [逐条核验](#d03-citations) · [核验测试](#d03-citation-tests) · [目录支持范围](#d03-tree-support) · [目录四问](#d03-tree-support-exercise) · [路径事实](#d03-tree-fact) · [路径核验测试](#d03-tree-fact-tests) · [格式修正四问](#d03-format-exercise) · [重写与预算](#d03-format-role) · [修正测试](#d03-format-tests) · [最终回答](#d03-delivery) · [交付四问](#d03-delivery-exercise) · [入口授权](#d03-ask-scope) · [入口四问](#d03-ask-scope-exercise) · [验收证据](#d03-tests) · [自测](#d03-learning) |
 | [D02 · 实现工具契约和注册表](#d02) | DONE | [工具契约与注册](#d02-principles) · [校验位置](#d02-p06) · [抽象时机](#d02-p07) · [授权边界](#d02-p12) · [错误顺序](#d02-p13) · [性能取舍](#d02-p14) · [默认拒绝](#d02-p15) · [零读取](#d02-p16) · [空集判断](#d02-p17) · [提交与目录树](#d02-p18) · [下一次访问前的校验](#d02-p19) · [缓存与授权](#d02-p20) · [并发复用](#d02-p21) · [回放边界](#d02-p22) | [设计问答](#d02-qa) · [验收证据](#d02-tests) · [自测](#d02-learning) · [日终复盘](#d02-review) |
 | [D01 · 锁定仓库与模型协议](#d01) | DONE | [架构演进、协议与验证](#d01-principles) | [设计与选型](#d01-design) · [设计问答](#d01-qa) · [多厂商取舍](#d01-provider-design) · [实现与变更](#d01-changes) · [验收证据](#d01-tests) · [问题与改进](#d01-fixes) · [自测](#d01-learning) · [日终复盘](#d01-review) |
 | [D00 · 工程准备](#d00) | DONE | [可复现性与证据边界](#d00-principles) | [验收证据](#d00-tests) · [问题与改进](#d00-fixes) · [日终复盘](#d00-review) |
@@ -66,6 +68,20 @@ FR03 源码问答、FR07 自主查证 · P0 · 2026-12-30 开工 · [D03 计划]
 - [ ] 离线脱敏回放验证同轮两次调用的结果数量、顺序、编号与内容。
 - [ ] 真实模型至少请求一次 `list_tree`，实际执行并回填，最终回答包含 `compose/` 和 [Eino 锁定提交](../repos.lock#L6)。直接猜中仍失败。
 - [ ] 本人独立讲解完整调用链、状态转换、异常路径与验证依据。
+
+<a name="d03-dialogue-figures"></a>
+
+### 对话图资源
+
+截至[运行入口与任务隔离](#d03-dialogue-runtime)，[D03 对话图册](architecture/v0.1/D03/diagrams.md)分 11 个主题，保存 48 张 Mermaid 图和 181 处文字图与分步示例。每张图都有 PNG、图源、内容说明和对应记录。早期推演、反例与实测分开标注，同一示意在不同问题下保留各自的解释。
+
+复习时可对照[会话与任务的编号边界](architecture/v0.1/D03/diagrams/03-identity.md#d03-t063)、[四类状态的更新时间](architecture/v0.1/D03/diagrams/05-round.md#d03-m16)、[运行时分层](architecture/v0.1/D03/diagrams/11-runtime.md#d03-m47)和[两次运行重叠的实验](architecture/v0.1/D03/diagrams/11-runtime.md#d03-m48)。后续按开发日在 `architecture/v0.1/Dxx/diagrams.md` 维护索引，图放在同目录下的 `assets/dialogue/`。收尾报告仍按[下方清单](#d03-summary-figure)结合最终实现重新核对。
+
+<a name="d03-dialogue-runtime"></a>
+
+**运行时图示的依据**　M45–M48 和相关文字图记录 `1c5732b` 之后的本地实验。只读声明和查找方法来自同一注册表，每次 `Run` 独立持有授权、消息、调用 ID、证据与余额。实验让 A 用完 12 次工具额度后暂停，B 仍能从 12 次开始。两者都使用 `call_001` 和 `E1`，分别只见 `compose/` 和 `schema/`。模型与读取函数均为离线替身，图册提交不包含这组运行时代码。
+
+**归档核验**　逐份比对 48 份 Mermaid 和 181 份文字图源，检查 229 张 PNG、3 份重排版 SVG 与所有图注链接。12 个 Markdown 页面在本地按 390 和 1100 像素宽度预览通过，`make verify` 离线通过。本次只归档图示，未运行模型联调。
 
 <a name="d03-summary-figure"></a>
 

@@ -1,0 +1,13 @@
+flowchart TD
+    A[任务 A] --> B[taskState A]
+    C[任务 B] --> D[taskState B]
+
+    B --> E[共享 Registry]
+    D --> E
+
+    E --> F[ListTree]
+    F --> G[共享 TreeReader]
+
+    G --> H[roots 缓存]
+    G --> I[trees 缓存]
+    G --> J[rateLimitWindow]

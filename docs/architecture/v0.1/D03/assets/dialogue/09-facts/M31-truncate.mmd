@@ -1,0 +1,9 @@
+flowchart TD
+    A["GitHub 返回目录数据"] --> B["Scope 权限过滤"]
+    B --> C["目录名称补充 /"]
+    C --> D["排序、去重"]
+    D --> E{"超过 100 项或上游截断？"}
+    E -->|是| F["Truncated = true"]
+    E -->|否| G["Truncated = false"]
+    F --> H["生成目录证据"]
+    G --> H

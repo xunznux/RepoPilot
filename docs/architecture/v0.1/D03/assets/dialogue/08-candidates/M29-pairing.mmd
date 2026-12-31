@@ -1,0 +1,11 @@
+flowchart TD
+    A["model.Generate()"] --> B["reply · core.Message"]
+    B --> C{"classifyReply"}
+    C -->|工具调用| D["runToolRound"]
+    D --> E["执行工具获得 ToolResult"]
+    E --> F["回填 ToolCallID"]
+    F --> G["更新消息历史与证据表"]
+    G --> A
+    C -->|正常结束且无工具调用| H["parseAnswerCandidate"]
+    H --> I["返回 answerCandidate"]
+    C -->|异常| J["返回错误"]

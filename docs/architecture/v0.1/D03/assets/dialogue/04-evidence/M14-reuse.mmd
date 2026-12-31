@@ -1,0 +1,14 @@
+flowchart TD
+    A[assistant 返回两个 ToolCall]
+    A --> B[call_001 查询根目录]
+    A --> C[call_002 查询根目录]
+    B --> D[list_tree 执行]
+    C --> E[list_tree 执行]
+    D --> F[未编号的目录证据]
+    E --> G[未编号的目录证据]
+    F --> H[任务证据表]
+    G --> H
+    H --> I[首次登记 E1]
+    H --> J[相同证据复用 E1]
+    I --> K[tool 消息 call_001 引用 E1]
+    J --> L[tool 消息 call_002 引用 E1]

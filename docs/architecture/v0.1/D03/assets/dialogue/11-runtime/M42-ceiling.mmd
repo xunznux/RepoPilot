@@ -1,0 +1,13 @@
+flowchart TD
+    A["repos.lock"] --> B["ListTree 实例<br/>授权上限"]
+    B --> C["cloudwego/eino"]
+    B --> D["Tencent/WeKnora"]
+
+    E["用户任务 A"] --> F["Scope A<br/>仅 Eino"]
+    G["用户任务 B"] --> H["Scope B<br/>仅 WeKnora"]
+
+    F --> I["ListTree.Execute"]
+    H --> I
+    B --> I
+    I --> J["检查本次范围是否受授权上限覆盖"]
+    J --> K["读取并过滤目录"]

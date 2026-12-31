@@ -1,0 +1,8 @@
+flowchart TD
+    A["classifyReply 返回 replyToolCalls"] --> B["获取完整 ToolCalls 列表"]
+    B --> C["校验整轮调用 ID"]
+    C --> D{"ID 全部合法？"}
+    D -->|否| E["拒绝整批调用"]
+    D -->|是| F["进入后续工具处理"]
+    F --> G["按顺序执行工具"]
+    G --> H["分别回填对应结果"]

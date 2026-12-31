@@ -1,0 +1,14 @@
+flowchart LR
+    A["core.ToolCall<br/>原始调用 ID"] --> C
+    B["core.ToolResult<br/>执行结果"] --> C
+
+    C["第一阶段<br/>native 运行时<br/>关联请求与结果"]
+
+    C --> D["core.Message<br/>RoleTool"]
+
+    D --> E["第二阶段<br/>model 适配层<br/>转换厂商协议"]
+
+    E --> F["OpenAI SDK<br/>请求消息"]
+
+    style C fill:#fff1ce,stroke:#bb8500
+    style E fill:#e2efff,stroke:#4777aa

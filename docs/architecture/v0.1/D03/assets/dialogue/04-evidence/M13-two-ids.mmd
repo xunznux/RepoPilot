@@ -1,0 +1,19 @@
+flowchart TD
+    A["ToolCall.ID = call_001"] --> C["buildToolMessage"]
+    B["ToolResult<br/>Evidence.ID = E7"] --> C
+
+    C --> D["core.Message"]
+
+    D --> E["Role = tool"]
+    D --> F["ToolCallID = call_001"]
+    D --> G["Content = JSON 字符串"]
+
+    G --> H["evidence[0].id = E7"]
+    G --> I["evidence[0].text<br/>compose/ 和 schema/"]
+
+    F --> J["关联原始工具请求"]
+    H --> K["支持最终回答引用"]
+    I --> K
+
+    style F fill:#dbeafe,stroke:#2563eb
+    style H fill:#dcfce7,stroke:#16a34a
