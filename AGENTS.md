@@ -5,6 +5,7 @@
 1. 从仓库根目录用 `$task-bootstrap` 接手。未发现 Skill 时直接读 [.agents/skills/task-bootstrap/SKILL.md](.agents/skills/task-bootstrap/SKILL.md)。检查 Git 状态、最新提交和差异，保护已有修改。已有仓库禁止重新初始化。
 2. 读 [README](README.md)、[当前进度](docs/PROGRESS.md)、[最近决策](docs/DECISIONS.md) 和 [Git 工作流](docs/GIT_WORKFLOW.md)。从本地[技术方案](docs/feishu/TECHNICAL_PLAN.md)和[协作手册](docs/feishu/AI_GUIDE.md)按需取用，用 lark-cli 对照文首链接核对飞书修订号。首次读方案开篇、第 01–03、11 章和当天任务。仅接手检查时保持只读，报告版本差异。
 3. 技术方案定义目标，代码与复测证明能力。旧方案与开发者当前确认的实现选择冲突时，按当前选择实现，并按下方规则同步本地 Markdown 和飞书。未确认的差异先复现并记录。只做依赖已满足的最早未通过任务，用户指定范围优先。先说明任务、需求编号、允许修改范围、失败用例与验收方式。
+4. 开发者要求准备下一开发日的启动 Prompt 时，原位更新[开发日启动模板](docs/TASK_PROMPT.md)，保留固定启动指令，用 Git 追溯旧版。准备模板时不执行模板中的开发任务。
 
 ## 以独立掌握为目标
 

@@ -6,7 +6,7 @@
 
 **最近验证**　[项目结构图文复验](#d03-structure-figures)通过，四张图配有源码入口和离线用例。[报告复查和终稿复验](#d03-report-final)通过。[独立讲解的离线核对](#d03-oral-checks)确认两项调用的状态变化，并复现了“有证据但答非所问”的情形。此前[真实模型闭环与指定 CLI 命令](#d03-live-results)分别通过。提示词 v3 下发生整轮拒绝，v4 下两次观察均核实模型自主发起一次根目录查询、实际执行、按 ID 回填和最终引用。另有[六个离线对照用例](#d03-live-proof-tests)。[双调用回放](#d03-ask-replay)两组均通过。根目录和子目录共 3 次 GET，两次根目录共 2 次 GET。两组的第二次模型请求都有 5 条消息，分别核对助手原文、调用顺序和两份结果。11 种临时故障均被检出。六包离线竞态测试、`go vet` 和 `make verify` 通过。此前的[错配实验](#d03-replay-boundary-tests)、[项目结构专项](#d03-readability-tests)和[进程测试](#d03-ask-cli-tests)另列。
 
-**下一步**　D03 实现、专项验收和[本人独立讲解](#d03-oral)已完成。D03 报告与思考题已归档。进入 D04 前另行确认分支和工作范围。
+**下一步**　D03 实现、专项验收和[本人独立讲解](#d03-oral)已完成。D03 报告与思考题已归档。使用[开发日启动 Prompt](TASK_PROMPT.md)只读接手 D04，核对 D03 合并状态，再确认分支和工作范围。后续开发日沿用同一文档，旧版由 Git 保留。
 
 **阻塞**　无技术阻塞。产品不自动加载 `.env`。在新终端中按 [README 使用教程](../README.md#run-ask)加载并导出三项 Chat 变量后，[查询 flow 的真实命令](#d03-ask-env)已通过。
 
@@ -2395,6 +2395,10 @@ GOPROXY=off RP_LIVE=0 go test -mod=readonly -race -count=20 -cpu=1,4 -shuffle=on
 **离线复验**　D01、D02、D03 分别有 18、25、27 幅图，共 70 幅。保留前两篇全部旧锚点。[系列检查](../.agents/skills/blog-series/scripts/check_series.py)核对 303 个链接和 34 组成对图。渲染器与系列测试 18 项通过，含跳到错误图和条件不一致的反例。离线 Chrome 在 320 至 1440 像素间检查 182 组布局、136 次对照跳转、12 次翻篇和 20 次条件切换，核对放大后焦点、深色、大字号及禁用脚本阅读。仅在桌面裁切的读屏说明单查内容及父层边界，手机展开时照常检查。未发现页面溢出或外部请求。
 
 **产品依据**　复跑 `TestListTreeReplay`、`TestAskReplay`、`TestAskReplayForbiddenSecondCall`、`TestRunToolRoundListTree`、参数修正、未知引用与命令交付等离线用例，通过。两组双调用回放均从 2 条消息到 5 条，分别发起 3 次和 2 次 GET。六包离线竞态测试、`go vet ./...` 和 `make verify` 通过。[真实联调](#d03-live-results)沿用原验收记录，本次未重新请求模型或 GitHub，未发布网页。
+
+### 交给下一开发日的启动模板
+
+在 `c7bc1dd` 后将 D04 的完整启动要求保存到 [TASK_PROMPT.md](TASK_PROMPT.md)。新会话只需复制文首两行，后续准备其他开发日时原位更新。首轮只读接手，核对 Git 与飞书后讲解 Git 对象并留题。已检查 12 节内容、入口链接、示例 JSON、命令语法、锁定 SHA 和参考路径，离线 `make verify` 通过。此次未启动 D04 开发，示例中的真实模型命令未运行。
 
 <a name="d03-review"></a>
 

@@ -201,6 +201,8 @@ D02 的 GitHub 读取只使用匿名请求，尚未接入 `RP_GITHUB_TOKEN`。�
 
 ## 接手入口
 
+开始一个开发日时，复制[开发日启动 Prompt](docs/TASK_PROMPT.md)开头的两行到新会话。以后在同一份文档里更新任务、验收条件和第一道思考题。
+
 先读 [AGENTS.md](AGENTS.md)、[进度](docs/PROGRESS.md)、[决策](docs/DECISIONS.md) 和 [Git 工作流](docs/GIT_WORKFLOW.md)。可在 Codex 中输入 `$task-bootstrap 只检查 RepoPilot 当前状态，给出下一任务和验收条件`，也可按 [Skill 原文](.agents/skills/task-bootstrap/SKILL.md) 手动执行。
 
 开发任务结束或暂停时，AI 负责更新进度、记录已确定的决策并同步使用说明，无需手填。仓库没有后台监听。若会话意外关闭，下一次继续开发时 AI 会对照 Git 和复测结果补记。仅请求检查时保持只读。
