@@ -69,6 +69,8 @@
 
 ### M44 · 在本地拒绝哪些 ask 输入
 
+> **收尾核对**　本图保留绘图时的进度。ask 分发、装配、命令输出和同轮双调用回放现已验收。 [查看现行流程](../README.md#entry)
+
 **阶段记录**　实线到 askInput 为止。虚线表示待接通的命令装配，运行时本身后来已经能独立调用。
 
 ![M44 在本地拒绝哪些 ask 输入](../assets/dialogue/11-runtime/M44-prepare.png)
@@ -109,7 +111,9 @@ taskRepo.Allow ───────→ 本次任务授权数组
 
 ### T177 · 命令包如何进入原生循环
 
-**阶段记录**　图中待定入口现已实现为 Runtime.Run，命令包已能准备问题与授权，尚未接通 ask 命令。
+> **收尾核对**　保留旧入口名。当前调用链为 Runtime.Run → runAndBuildAnswer → runLoop，命令层也已接通。 [查看现行流程](../README.md#architecture)
+
+**阶段记录**　图中待定入口后来实现为 Runtime.Run。绘图时命令包已能准备问题与授权，尚未接通 ask 命令。
 
 ![T177 命令包如何进入原生循环](../assets/dialogue/11-runtime/T177.png)
 
@@ -190,6 +194,8 @@ internal/runtime/native
 
 ### M45 · 从 CLI 到任务状态的设计边界
 
+> **收尾核对**　保留旧入口名。当前调用链为 Runtime.Run → runAndBuildAnswer → runLoop，命令层也已接通。 [查看现行流程](../README.md#architecture)
+
 **推演**　图中按职责展示输入。当前 NewRuntime 接收模型和注册表，再取出声明与查找方法。CLI 分发待接入。
 
 ![M45 从 CLI 到任务状态的设计边界](../assets/dialogue/11-runtime/M45-entry.png)
@@ -199,6 +205,8 @@ internal/runtime/native
 <a name="d03-m46"></a>
 
 ### M46 · 同一个运行时能否隔离两份余额
+
+> **收尾核对**　A、B 要按同一时点比较。各自第二次生成前，A 余 5/0，B 余 5/11。图中 B 的 12 是启动值。 [查看现行流程](../README.md#layers)
 
 **原理**　两份任务都可使用 call_001。B 的 12 是执行前额度，成功执行一次后剩 11。实际保存的注册表能力为声明与查找方法。
 
@@ -210,6 +218,8 @@ internal/runtime/native
 
 ### M47 · 公共契约与原生运行时如何连接
 
+> **收尾核对**　保留旧入口名。当前调用链为 Runtime.Run → runAndBuildAnswer → runLoop，命令层也已接通。 [查看现行流程](../README.md#architecture)
+
 **阶段记录**　沿 Runtime.Run 进入唯一循环，再分别追踪生成与查表。虚线明确标出尚未接入的命令及接口实现关系。
 
 ![M47 公共契约与原生运行时如何连接](../assets/dialogue/11-runtime/M47-architecture.png)
@@ -219,6 +229,8 @@ internal/runtime/native
 <a name="d03-t180"></a>
 
 ### T180 · 三个运行方法各自负责什么
+
+> **收尾核对**　保留旧入口名。当前调用链为 Runtime.Run → runAndBuildAnswer → runLoop，命令层也已接通。 [查看现行流程](../README.md#architecture)
 
 **原理**　沿一次查询看 Runtime.Run 建立任务状态，run 确定编号并组装答复，runLoop 驱动查证和核验。
 
@@ -270,6 +282,8 @@ Runtime.Run
 
 ### T181 · 接通命令还需怎样装配依赖
 
+> **收尾核对**　当前装配先建空注册表，再建读取器和工具，注册成功之后才取声明快照。 [查看现行流程](../README.md#entry)
+
 **推演**　图中是最初的装配推演。[M49](#d03-m49) 已在命令包内验证先建空表、注册目录工具，再由运行时取得工具声明的顺序。
 
 ![T181 接通命令还需怎样装配依赖](../assets/dialogue/11-runtime/T181.png)
@@ -307,6 +321,8 @@ Runtime.Run
 
 ### T182 · 命令结果、诊断和退出码分别交给谁
 
+> **收尾核对**　本图保留绘图时的进度。ask 分发、装配、命令输出和同轮双调用回放现已验收。 [查看现行流程](../README.md#entry)
+
 **推演**　任务启动后，下游程序从标准输出读取一份含 `run_id` 的 JSON，排障人员从标准错误查看同一编号和脱敏诊断，Shell 或 CI 根据退出码决定下一步。此时命令分发、诊断和退出码仍待接入。
 
 ![T182 命令结果、诊断和退出码分别交给谁](../assets/dialogue/11-runtime/T182.png)
@@ -333,6 +349,8 @@ Runtime.Run
 <a name="d03-t183"></a>
 
 ### T183 · 怎样把任务答复写成公开 JSON
+
+> **收尾核对**　本图保留绘图时的进度。ask 分发、装配、命令输出和同轮双调用回放现已验收。 [查看现行流程](../README.md#entry)
 
 **阶段记录**　命令包内已实现 [`writeAskAnswer(w io.Writer, answer core.Answer) error`](../../../../../cmd/repopilot/ask_output.go#L45)。图中的 CLI Response DTO 对应 `askAnswerJSON`。函数选出公开字段后，将 JSON 写入 `w`。查询根目录时，结论可以写明 `compose/`，证据只给出回查定位，完整目录清单留在内部。[离线测试](../../../../../cmd/repopilot/ask_output_test.go#L18)用内存缓冲区接收输出，`ask` 命令入口仍待接通。
 

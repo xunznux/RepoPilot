@@ -4,7 +4,12 @@
 
 查看当前实现请读[项目结构与调用链](../PROJECT_STRUCTURE.md)。各章笔记和图册保留当时的实现与命名。
 
-**累计进度**　已归档 2 个开发日，共计划 30 日。D00 的[工程准备](../PROGRESS.md#d00)另列。D01 完成协议探测，D02 可以独立调用工具查询 GitHub，D03 再接入消息循环。个人独立讲解和独立复现分开记录，见 [D01 练习](v0.1/D01/review.md#practice)和 [D02 练习](v0.1/D02/review.md#practice)。
+**累计进度**　已归档 3 个开发日，共计划 30 日。D00 的[工程准备](../PROGRESS.md#d00)另列。D01 完成协议探测，D02 可以独立调用工具查询 GitHub，D03 完成了原生循环和真实目录问答。个人独立讲解和独立复现分开记录，见 [D01 练习](v0.1/D01/review.md#practice)、[D02 练习](v0.1/D02/review.md#practice)和 [D03 练习](v0.1/D03/review.md#practice)。
+
+## 怎样读 D03
+
+- [第一篇](v0.1/README.md) → [原生 ReAct 循环](v0.1/D03/README.md) → [单页复盘](v0.1/D03/review.md)。从用户问题跟到第二次模型请求和最终证据。
+- [88 道思考题](v0.1/D03/questions.md)按原题号检索。[12 个实现追问](v0.1/D03/details.md)配套开发过程中的图，保留[版本边界](v0.1/D03/details.md#versions)。
 
 ## 怎样读 D02
 
@@ -33,5 +38,12 @@
 | Git 数据模型 | [为什么读一层要发两次甚至五次 GET？](v0.1/D02/04-trees.md) |
 | Go 并发 | [两个请求怎样共用一次读取？](v0.1/D02/05-cache.md) |
 | 结果与回放 | [为什么回填要保留两个独立的 ID？](v0.1/D02/06-results.md) |
+| 循环与预算 | [一次生成结束，任务结束了吗？](v0.1/D03/01-loop.md) |
+| 消息与身份 | [两次调用为何可以共用 E1？](v0.1/D03/02-messages.md#pair) |
+| 批次与权限 | [第二项越权，第一项去哪了？](v0.1/D03/review.md#two) |
+| 错误与恢复 | [修正和重试怎样计数？](v0.1/D03/04-recovery.md) |
+| 回答核验 | [有证据也可能答非所问吗？](v0.1/D03/05-answer.md#fact) |
+| 模型验收 | [怎样排除模型猜中的情况？](v0.1/D03/06-proof.md) |
+| 架构选型 | [Eino、eino-ext 和 WeKnora 分工有什么不同？](v0.1/D03/07-reference.md) |
 
 [项目说明](../../README.md) · [开发记录](../PROGRESS.md) · [工程决策](../DECISIONS.md)

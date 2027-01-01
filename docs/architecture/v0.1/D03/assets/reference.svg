@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="978" viewBox="0 0 1280 978" font-family="PingFang SC,Helvetica Neue,sans-serif"><title>谁负责在工具执行后再次请求模型？</title>
+<rect x="0" y="0" width="1280" height="978" rx="0" fill="#fdfbf6" stroke="none" stroke-width="2"/>
+<text x="44" y="66" font-size="39" font-weight="650" text-anchor="start" fill="#173653" data-max="880">谁负责在工具执行后再次请求模型？</text>
+<text x="1236" y="63" font-size="23" font-weight="550" text-anchor="end" fill="#4a6580" data-max="365">D03  /  源码选型对照</text>
+<path d="M44 94 L1236 94" stroke="#ccd9e6" stroke-width="2" stroke-dasharray="none"/>
+<rect x="44" y="117" width="1192" height="194" rx="13" fill="#e7eff9" stroke="none" stroke-width="2"/>
+<text x="72" y="156" font-size="26" font-weight="620" text-anchor="start" fill="#173653" data-max="940">Eino  ·  可编排的图</text>
+<rect x="70" y="175" width="312" height="61" rx="13" fill="#fff" stroke="none" stroke-width="2"/>
+<text x="226" y="213.32" font-size="23" font-weight="600" text-anchor="middle" fill="#245ca7" data-max="288">模型节点</text>
+<rect x="463" y="175" width="344" height="61" rx="13" fill="#fff" stroke="none" stroke-width="2"/>
+<text x="635" y="213.32" font-size="23" font-weight="600" text-anchor="middle" fill="#245ca7" data-max="320">ToolsNode.Invoke</text>
+<rect x="888" y="175" width="318" height="61" rx="13" fill="#fff" stroke="none" stroke-width="2"/>
+<text x="1047" y="213.32" font-size="23" font-weight="600" text-anchor="middle" fill="#245ca7" data-max="294">模型或直接返回</text>
+<path d="M382 206 L463 206" stroke="#245ca7" stroke-width="3.6" stroke-dasharray="none"/>
+<path d="M0,0 L-16,-8 L-16,8 Z" transform="translate(463 206) rotate(0)" fill="#245ca7"/>
+<path d="M807 206 L888 206" stroke="#245ca7" stroke-width="3.6" stroke-dasharray="none"/>
+<path d="M0,0 L-16,-8 L-16,8 Z" transform="translate(888 206) rotate(0)" fill="#245ca7"/>
+<text x="72" y="281" font-size="25" font-weight="490" text-anchor="start" fill="#173653" data-max="1128">普通回路用图状态传递历史。也可按配置直接返回指定工具的结果。</text>
+<rect x="44" y="327" width="1192" height="194" rx="13" fill="#e7eff9" stroke="none" stroke-width="2"/>
+<text x="72" y="366" font-size="26" font-weight="620" text-anchor="start" fill="#173653" data-max="940">eino-ext  ·  一次调用</text>
+<rect x="70" y="385" width="312" height="61" rx="13" fill="#fff" stroke="none" stroke-width="2"/>
+<text x="226" y="423.32" font-size="23" font-weight="600" text-anchor="middle" fill="#245ca7" data-max="288">genRequest</text>
+<rect x="463" y="385" width="344" height="61" rx="13" fill="#fff" stroke="none" stroke-width="2"/>
+<text x="635" y="423.32" font-size="23" font-weight="600" text-anchor="middle" fill="#245ca7" data-max="320">Chat Completions</text>
+<rect x="888" y="385" width="318" height="61" rx="13" fill="#fff" stroke="none" stroke-width="2"/>
+<text x="1047" y="423.32" font-size="23" font-weight="600" text-anchor="middle" fill="#245ca7" data-max="294">buildGenerateResponse</text>
+<path d="M382 416 L463 416" stroke="#245ca7" stroke-width="3.6" stroke-dasharray="none"/>
+<path d="M0,0 L-16,-8 L-16,8 Z" transform="translate(463 416) rotate(0)" fill="#245ca7"/>
+<path d="M807 416 L888 416" stroke="#245ca7" stroke-width="3.6" stroke-dasharray="none"/>
+<path d="M0,0 L-16,-8 L-16,8 Z" transform="translate(888 416) rotate(0)" fill="#245ca7"/>
+<text x="72" y="491" font-size="25" font-weight="490" text-anchor="start" fill="#173653" data-max="1128">协议适配器只映射本次输入和输出，下一次是否生成由调用方决定。</text>
+<rect x="44" y="537" width="1192" height="194" rx="13" fill="#e7eff9" stroke="none" stroke-width="2"/>
+<text x="72" y="576" font-size="26" font-weight="620" text-anchor="start" fill="#173653" data-max="940">WeKnora  ·  应用引擎</text>
+<rect x="70" y="595" width="312" height="61" rx="13" fill="#fff" stroke="none" stroke-width="2"/>
+<text x="226" y="633.32" font-size="23" font-weight="600" text-anchor="middle" fill="#245ca7" data-max="288">runReActIteration</text>
+<rect x="463" y="595" width="344" height="61" rx="13" fill="#fff" stroke="none" stroke-width="2"/>
+<text x="635" y="633.32" font-size="23" font-weight="600" text-anchor="middle" fill="#245ca7" data-max="320">runRoundTools</text>
+<rect x="888" y="595" width="318" height="61" rx="13" fill="#fff" stroke="none" stroke-width="2"/>
+<text x="1047" y="633.32" font-size="23" font-weight="600" text-anchor="middle" fill="#245ca7" data-max="294">appendToolResults</text>
+<path d="M382 626 L463 626" stroke="#245ca7" stroke-width="3.6" stroke-dasharray="none"/>
+<path d="M0,0 L-16,-8 L-16,8 Z" transform="translate(463 626) rotate(0)" fill="#245ca7"/>
+<path d="M807 626 L888 626" stroke="#245ca7" stroke-width="3.6" stroke-dasharray="none"/>
+<path d="M0,0 L-16,-8 L-16,8 Z" transform="translate(888 626) rotate(0)" fill="#245ca7"/>
+<text x="72" y="701" font-size="25" font-weight="490" text-anchor="start" fill="#173653" data-max="1128">普通路径写入步骤结果，再检查是否重复，交由外层推进、收尾或停止。</text>
+<rect x="44" y="747" width="1192" height="194" rx="13" fill="#dff3eb" stroke="none" stroke-width="2"/>
+<text x="72" y="786" font-size="26" font-weight="620" text-anchor="start" fill="#173653" data-max="940">RepoPilot  ·  原生循环</text>
+<rect x="70" y="805" width="312" height="61" rx="13" fill="#fff" stroke="none" stroke-width="2"/>
+<text x="226" y="843.32" font-size="23" font-weight="600" text-anchor="middle" fill="#086853" data-max="288">runLoop</text>
+<rect x="463" y="805" width="344" height="61" rx="13" fill="#fff" stroke="none" stroke-width="2"/>
+<text x="635" y="843.32" font-size="23" font-weight="600" text-anchor="middle" fill="#086853" data-max="320">runToolRound</text>
+<rect x="888" y="805" width="318" height="61" rx="13" fill="#fff" stroke="none" stroke-width="2"/>
+<text x="1047" y="843.32" font-size="23" font-weight="600" text-anchor="middle" fill="#086853" data-max="294">带完整历史再生成</text>
+<path d="M382 836 L463 836" stroke="#245ca7" stroke-width="3.6" stroke-dasharray="none"/>
+<path d="M0,0 L-16,-8 L-16,8 Z" transform="translate(463 836) rotate(0)" fill="#245ca7"/>
+<path d="M807 836 L888 836" stroke="#245ca7" stroke-width="3.6" stroke-dasharray="none"/>
+<path d="M0,0 L-16,-8 L-16,8 Z" transform="translate(888 836) rotate(0)" fill="#245ca7"/>
+<text x="72" y="911" font-size="25" font-weight="490" text-anchor="start" fill="#173653" data-max="1128">整批可用才写入。生成和实际执行分别扣费，最后一次生成只许回答。</text>
+</svg>

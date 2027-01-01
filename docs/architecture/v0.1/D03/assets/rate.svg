@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="1050" viewBox="0 0 1280 1050" font-family="PingFang SC,Helvetica Neue,sans-serif"><title>限流期间，还能列出缓存里的根目录吗？</title>
+<rect x="0" y="0" width="1280" height="1050" rx="0" fill="#fdfbf6" stroke="none" stroke-width="2"/>
+<text x="44" y="66" font-size="39" font-weight="650" text-anchor="start" fill="#173653" data-max="880">限流期间，还能列出缓存里的根目录吗？</text>
+<text x="1236" y="63" font-size="23" font-weight="550" text-anchor="end" fill="#4a6580" data-max="365">D03  /  读取器与任务时间</text>
+<path d="M44 94 L1236 94" stroke="#ccd9e6" stroke-width="2" stroke-dasharray="none"/>
+<rect x="44" y="120" width="1192" height="66" rx="13" fill="#173653" stroke="none" stroke-width="2"/>
+<text x="640" y="161.84" font-size="26" font-weight="600" text-anchor="middle" fill="#fff" data-max="1168">同一个 TreeReader  ·  先通过本次授权，再访问缓存</text>
+<path d="M333 186 L333 231" stroke="#245ca7" stroke-width="3.6" stroke-dasharray="none"/>
+<path d="M0,0 L-16,-8 L-16,8 Z" transform="translate(333 231) rotate(90)" fill="#245ca7"/>
+<path d="M947 186 L947 231" stroke="#245ca7" stroke-width="3.6" stroke-dasharray="none"/>
+<path d="M0,0 L-16,-8 L-16,8 Z" transform="translate(947 231) rotate(90)" fill="#245ca7"/>
+<rect x="44" y="231" width="578" height="110" rx="14" fill="#dff3eb" stroke="none" stroke-width="2"/>
+<text x="333" y="276" font-size="28" font-weight="620" text-anchor="middle" fill="#086853" data-max="556">根目录已缓存</text>
+<text x="333" y="315" font-size="25" font-weight="480" text-anchor="middle" fill="#086853" data-max="556">读缓存，按当前 Scope 过滤</text>
+<rect x="658" y="231" width="578" height="110" rx="14" fill="#e7eff9" stroke="none" stroke-width="2"/>
+<text x="947" y="276" font-size="28" font-weight="620" text-anchor="middle" fill="#173653" data-max="556">子树未缓存，需要新 GET</text>
+<text x="947" y="315" font-size="25" font-weight="480" text-anchor="middle" fill="#173653" data-max="556">检查共享的最早请求时刻 until</text>
+<path d="M333 341 L333 388" stroke="#245ca7" stroke-width="3.6" stroke-dasharray="none"/>
+<path d="M0,0 L-16,-8 L-16,8 Z" transform="translate(333 388) rotate(90)" fill="#245ca7"/>
+<path d="M947 341 L947 388" stroke="#245ca7" stroke-width="3.6" stroke-dasharray="none"/>
+<path d="M0,0 L-16,-8 L-16,8 Z" transform="translate(947 388) rotate(90)" fill="#245ca7"/>
+<rect x="44" y="388" width="578" height="110" rx="14" fill="#fff" stroke="#b7cce0" stroke-width="2"/>
+<text x="333" y="433" font-size="28" font-weight="620" text-anchor="middle" fill="#173653" data-max="556">允许使用，新增 GET 为 0</text>
+<text x="333" y="472" font-size="25" font-weight="480" text-anchor="middle" fill="#173653" data-max="556">仍消耗本次 Execute 的额度</text>
+<rect x="658" y="388" width="578" height="110" rx="14" fill="#fcecd8" stroke="none" stroke-width="2"/>
+<text x="947" y="433" font-size="28" font-weight="620" text-anchor="middle" fill="#98511b" data-max="556">仍在限流期，新增 GET 为 0</text>
+<text x="947" y="472" font-size="25" font-weight="480" text-anchor="middle" fill="#98511b" data-max="556">返回剩余等待时间，读取器不睡眠</text>
+<rect x="44" y="533" width="1192" height="66" rx="13" fill="#e7eff9" stroke="none" stroke-width="2"/>
+<text x="640" y="574.16" font-size="24" font-weight="600" text-anchor="middle" fill="#173653" data-max="1168">共享期限取较晚时刻  ·  提示等 5 秒，配额重置还需 30 秒，10 秒后还需等 20 秒。</text>
+<rect x="44" y="631" width="1192" height="66" rx="13" fill="#173653" stroke="none" stroke-width="2"/>
+<text x="640" y="672.5" font-size="25" font-weight="600" text-anchor="middle" fill="#fff" data-max="1168">另一个实验  ·  同一任务的 a、b 各遇一次 90 秒限流，默认共 120 秒</text>
+<rect x="83" y="738" width="1114" height="22" rx="4" fill="#e7eff9" stroke="none" stroke-width="2"/>
+<rect x="83" y="738" width="836" height="22" rx="4" fill="#245ca7" stroke="none" stroke-width="2"/>
+<rect x="919" y="738" width="278" height="22" rx="4" fill="#e1a762" stroke="none" stroke-width="2"/>
+<path d="M83 730 L83 771" stroke="#173653" stroke-width="3" stroke-dasharray="none"/>
+<text x="83" y="800" font-size="23" font-weight="520" text-anchor="middle" fill="#173653" data-max="510">0 s</text>
+<path d="M919 730 L919 771" stroke="#173653" stroke-width="3" stroke-dasharray="none"/>
+<text x="919" y="800" font-size="23" font-weight="520" text-anchor="middle" fill="#173653" data-max="510">90 s</text>
+<path d="M1197 730 L1197 771" stroke="#173653" stroke-width="3" stroke-dasharray="none"/>
+<text x="1197" y="800" font-size="23" font-weight="520" text-anchor="middle" fill="#173653" data-max="510">120 s</text>
+<text x="494" y="725" font-size="23" font-weight="520" text-anchor="middle" fill="#245ca7" data-max="800">a 首次限流，应用等待后再执行，得到 EMPTY</text>
+<text x="1057" y="725" font-size="23" font-weight="520" text-anchor="middle" fill="#98511b" data-max="260">b 仅余 30 秒</text>
+<rect x="44" y="830" width="1192" height="72" rx="13" fill="#fcecd8" stroke="none" stroke-width="2"/>
+<text x="68" y="875" font-size="25" font-weight="620" text-anchor="start" fill="#98511b" data-max="298">两项共执行 3 次</text>
+<path d="M373 843 L373 889" stroke="#b7cce0" stroke-width="2" stroke-dasharray="none"/>
+<text x="398" y="875" font-size="25" font-weight="500" text-anchor="start" fill="#98511b" data-max="816">工具额度 4 → 1。b 不再等，回填 UNAVAILABLE。</text>
+<text x="640" y="960" font-size="24" font-weight="520" text-anchor="middle" fill="#4a6580" data-max="1180">每次 Execute 新建最多 10 秒的子上下文。等待归父任务，沿用原截止时间。</text>
+<text x="640" y="1002" font-size="24" font-weight="520" text-anchor="middle" fill="#4a6580" data-max="1180">额度不足或时间不够就跳过重试。等待中取消，也不扣下一次额度。</text>
+</svg>

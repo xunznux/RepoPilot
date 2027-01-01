@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="1400" viewBox="0 0 1280 1400" font-family="PingFang SC,Helvetica Neue,sans-serif"><title>第一次查目录，第二次请求多了什么？</title>
+<rect x="0" y="0" width="1280" height="1400" rx="0" fill="#fdfbf6" stroke="none" stroke-width="2"/>
+<text x="44" y="66" font-size="39" font-weight="650" text-anchor="start" fill="#173653" data-max="880">第一次查目录，第二次请求多了什么？</text>
+<text x="1236" y="63" font-size="23" font-weight="550" text-anchor="end" fill="#4a6580" data-max="365">D03  /  一次成功查询</text>
+<path d="M44 94 L1236 94" stroke="#ccd9e6" stroke-width="2" stroke-dasharray="none"/>
+<path d="M118 166 L118 1257" stroke="#b7cce0" stroke-width="2" stroke-dasharray="7 6"/>
+<rect x="22" y="120" width="192" height="60" rx="13" fill="#173653" stroke="none" stroke-width="2"/>
+<text x="118" y="158.16" font-size="24" font-weight="600" text-anchor="middle" fill="#fff" data-max="168">终端与 CLI</text>
+<path d="M444 166 L444 1257" stroke="#b7cce0" stroke-width="2" stroke-dasharray="7 6"/>
+<rect x="348" y="120" width="192" height="60" rx="13" fill="#173653" stroke="none" stroke-width="2"/>
+<text x="444" y="158.16" font-size="24" font-weight="600" text-anchor="middle" fill="#fff" data-max="168">native</text>
+<path d="M772 166 L772 1257" stroke="#b7cce0" stroke-width="2" stroke-dasharray="7 6"/>
+<rect x="676" y="120" width="192" height="60" rx="13" fill="#173653" stroke="none" stroke-width="2"/>
+<text x="772" y="158.16" font-size="24" font-weight="600" text-anchor="middle" fill="#fff" data-max="168">工具与读取器</text>
+<path d="M1130 166 L1130 1257" stroke="#b7cce0" stroke-width="2" stroke-dasharray="7 6"/>
+<rect x="1034" y="120" width="192" height="60" rx="13" fill="#173653" stroke="none" stroke-width="2"/>
+<text x="1130" y="158.16" font-size="24" font-weight="600" text-anchor="middle" fill="#fff" data-max="168">Chat 服务</text>
+<rect x="124" y="207" width="314" height="39" rx="0" fill="#fdfbf6" stroke="none" stroke-width="2"/>
+<path d="M118 251 L444 251" stroke="#245ca7" stroke-width="3.6" stroke-dasharray="none"/>
+<path d="M0,0 L-16,-8 L-16,8 Z" transform="translate(444 251) rotate(0)" fill="#245ca7"/>
+<text x="281" y="238" font-size="23" font-weight="620" text-anchor="middle" fill="#245ca7" data-max="522">① ask 绑定单仓 Scope</text>
+<rect x="282" y="275" width="715" height="56" rx="13" fill="#e7eff9" stroke="none" stroke-width="2"/>
+<text x="639.5" y="311.16" font-size="24" font-weight="600" text-anchor="middle" fill="#173653" data-max="691">Runtime.Run  新建任务，历史里只有用户问题</text>
+<rect x="450" y="351" width="674" height="39" rx="0" fill="#fdfbf6" stroke="none" stroke-width="2"/>
+<path d="M444 395 L1130 395" stroke="#245ca7" stroke-width="3.6" stroke-dasharray="none"/>
+<path d="M0,0 L-16,-8 L-16,8 Z" transform="translate(1130 395) rotate(0)" fill="#245ca7"/>
+<text x="787" y="382" font-size="23" font-weight="620" text-anchor="middle" fill="#245ca7" data-max="904">② Generate  ·  system + user，允许自主调用</text>
+<rect x="450" y="421" width="674" height="39" rx="0" fill="#fdfbf6" stroke="none" stroke-width="2"/>
+<path d="M1130 465 L444 465" stroke="#245ca7" stroke-width="3.6" stroke-dasharray="11 7"/>
+<path d="M0,0 L-16,-8 L-16,8 Z" transform="translate(444 465) rotate(180)" fill="#245ca7"/>
+<text x="787" y="452" font-size="23" font-weight="500" text-anchor="middle" fill="#173653" data-max="904">③ assistant  ·  call_001 要求 list_tree 查根目录</text>
+<rect x="242" y="495" width="842" height="58" rx="13" fill="#e7eff9" stroke="none" stroke-width="2"/>
+<text x="663" y="532.16" font-size="24" font-weight="600" text-anchor="middle" fill="#173653" data-max="818">prepareBatch  检查额度、ID 和工具名，按名取得执行对象</text>
+<rect x="450" y="571" width="316" height="39" rx="0" fill="#fdfbf6" stroke="none" stroke-width="2"/>
+<path d="M444 615 L772 615" stroke="#245ca7" stroke-width="3.6" stroke-dasharray="none"/>
+<path d="M0,0 L-16,-8 L-16,8 Z" transform="translate(772 615) rotate(0)" fill="#245ca7"/>
+<text x="608" y="602" font-size="23" font-weight="620" text-anchor="middle" fill="#245ca7" data-max="546">④ Execute  ·  path 为点号</text>
+<rect x="582" y="643" width="431" height="57" rx="13" fill="#e7eff9" stroke="none" stroke-width="2"/>
+<text x="797.5" y="679.66" font-size="24" font-weight="600" text-anchor="middle" fill="#173653" data-max="407">校验参数与权限，查两级缓存</text>
+<rect x="511" y="712" width="559" height="57" rx="13" fill="#e7eff9" stroke="none" stroke-width="2"/>
+<text x="790.5" y="748.66" font-size="24" font-weight="600" text-anchor="middle" fill="#173653" data-max="535">冷缓存访问 GitHub 两次，取提交和根树</text>
+<rect x="450" y="792" width="316" height="39" rx="0" fill="#fdfbf6" stroke="none" stroke-width="2"/>
+<path d="M772 836 L444 836" stroke="#245ca7" stroke-width="3.6" stroke-dasharray="11 7"/>
+<path d="M0,0 L-16,-8 L-16,8 Z" transform="translate(444 836) rotate(180)" fill="#245ca7"/>
+<text x="608" y="823" font-size="23" font-weight="500" text-anchor="middle" fill="#173653" data-max="546">⑤ ToolResult  ·  6 项</text>
+<rect x="200" y="863" width="865" height="61" rx="13" fill="#dff3eb" stroke="none" stroke-width="2"/>
+<text x="632.5" y="901.66" font-size="24" font-weight="600" text-anchor="middle" fill="#086853" data-max="841">保留原始 assistant，追加 tool（call_001，E1），一起登记证据</text>
+<rect x="450" y="942" width="674" height="39" rx="0" fill="#fdfbf6" stroke="none" stroke-width="2"/>
+<path d="M444 986 L1130 986" stroke="#245ca7" stroke-width="3.6" stroke-dasharray="none"/>
+<path d="M0,0 L-16,-8 L-16,8 Z" transform="translate(1130 986) rotate(0)" fill="#245ca7"/>
+<text x="787" y="973" font-size="23" font-weight="620" text-anchor="middle" fill="#245ca7" data-max="904">⑥ Generate  ·  system + user + assistant + tool</text>
+<rect x="450" y="1013" width="674" height="39" rx="0" fill="#fdfbf6" stroke="none" stroke-width="2"/>
+<path d="M1130 1057 L444 1057" stroke="#245ca7" stroke-width="3.6" stroke-dasharray="11 7"/>
+<path d="M0,0 L-16,-8 L-16,8 Z" transform="translate(444 1057) rotate(180)" fill="#245ca7"/>
+<text x="787" y="1044" font-size="23" font-weight="500" text-anchor="middle" fill="#173653" data-max="904">⑦ stop  ·  无调用，候选结论引用 E1</text>
+<rect x="193" y="1082" width="692" height="60" rx="13" fill="#e7eff9" stroke="none" stroke-width="2"/>
+<text x="539" y="1120.16" font-size="24" font-weight="600" text-anchor="middle" fill="#173653" data-max="668">解析候选、核对 E1 与 compose/，组装公开定位</text>
+<rect x="124" y="1166" width="314" height="39" rx="0" fill="#fdfbf6" stroke="none" stroke-width="2"/>
+<path d="M444 1210 L118 1210" stroke="#245ca7" stroke-width="3.6" stroke-dasharray="11 7"/>
+<path d="M0,0 L-16,-8 L-16,8 Z" transform="translate(118 1210) rotate(180)" fill="#245ca7"/>
+<text x="281" y="1197" font-size="23" font-weight="500" text-anchor="middle" fill="#173653" data-max="522">⑧ Answer 与 nil</text>
+<rect x="44" y="1270" width="1192" height="66" rx="13" fill="#dff3eb" stroke="none" stroke-width="2"/>
+<text x="640" y="1311.5" font-size="25" font-weight="600" text-anchor="middle" fill="#086853" data-max="1168">stdout  ·  存在路径「compose/」   →   E1   ·   cloudwego/eino @ 2a53e46…    根目录 .</text>
+</svg>

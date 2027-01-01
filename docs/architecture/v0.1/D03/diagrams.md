@@ -1,6 +1,6 @@
 # D03 对话图册 · 手写最小 ReAct 循环
 
-[返回 D03 开发记录](../../../PROGRESS.md#d03) · [设计问答](../../../PROGRESS.md#d03-qa) · [按主题查图](#d03-topics) · [50 张 Mermaid 图](#d03-mermaid)
+[D03 章导读](README.md) · [关键追问与版本勘误](details.md#versions) · [返回 D03 开发记录](../../../PROGRESS.md#d03) · [设计问答](../../../PROGRESS.md#d03-qa) · [按主题查图](#d03-topics) · [50 张 Mermaid 图](#d03-mermaid)
 
 **查询 Eino 根目录并列出 compose 所在路径。** 工具已经返回，模型从哪里知道查到了什么？从 [M02 第一次查询](diagrams/01-start.md#d03-m02) 看起，再对照 [T018 第二次请求](diagrams/01-start.md#d03-t018) 里的两个 `call_001`。前一个在助手消息里标识请求，后一个在 `tool` 消息里标识结果。
 
@@ -43,7 +43,7 @@
 
 **原理**解释职责和约束。**案例**给出一组输入与结果。**反例**展示错误做法的后果。**推演**保留当时讨论的方案。**阶段记录**说明当时已做到哪一步。**实测**仅覆盖图注所指的测试或回放，可由图下的「对应记录」回查。
 
-首批图示记录到 [Runtime.Run 离线验证](../../../PROGRESS.md#d03-dialogue-runtime)，M49 补充了 [命令包装配实测](../../../PROGRESS.md#d03-assembly-tests)。T182 保留[命令输出推演](../../../PROGRESS.md#d03-cli-output-exercise)，T183 记录命令包内的 [JSON 字段映射](../../../PROGRESS.md#d03-ask-json)。M50 记录 [`ask` 命令分发、诊断与退出码](../../../PROGRESS.md#d03-ask-cli)。T184–T187 整理[同轮双调用回放的设计示意](../../../PROGRESS.md#d03-replay-boundary)，具体实验范围见[错配实验](../../../PROGRESS.md#d03-replay-boundary-tests)。早期图保留当时的阶段说明。[D03 端到端脱敏回放](../../../PROGRESS.md#d03-ask-replay)已通过，真实模型闭环和本人独立讲解仍待验收。收尾报告另按[配图清单](../../../PROGRESS.md#d03-summary-figure)核对。
+首批图示记录到 [Runtime.Run 离线验证](../../../PROGRESS.md#d03-dialogue-runtime)，M49 补充了 [命令包装配实测](../../../PROGRESS.md#d03-assembly-tests)。T182 保留[命令输出推演](../../../PROGRESS.md#d03-cli-output-exercise)，T183 记录命令包内的 [JSON 字段映射](../../../PROGRESS.md#d03-ask-json)。M50 记录 [`ask` 命令分发、诊断与退出码](../../../PROGRESS.md#d03-ask-cli)。T184–T187 整理[同轮双调用回放的设计示意](../../../PROGRESS.md#d03-replay-boundary)，具体实验范围见[错配实验](../../../PROGRESS.md#d03-replay-boundary-tests)。早期图保留当时的阶段说明。[D03 端到端脱敏回放](../../../PROGRESS.md#d03-ask-replay)已通过。[真实联调](../../../PROGRESS.md#d03-live-results)和[独立讲解](../../../PROGRESS.md#d03-oral)也已完成。下列图号保留开发时的语境，按当前版本调试请以[复核后的图解](details.md)与[章导读](README.md)为准。
 
 **复用图源**　PNG 按原始图示重新排版，保存在 `assets/dialogue/主题目录/`。M 图旁有同名 `.mmd`，M18、M43、M47 另附与 PNG 布局一致的 SVG。T 图下可展开原文，保留当时的缩进和箭头。引用时可复制图号的链接，连同图注和验证依据一起查看。
 

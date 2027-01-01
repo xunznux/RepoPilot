@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="939" viewBox="0 0 1280 939" font-family="PingFang SC,Helvetica Neue,sans-serif"><title>两次执行，为什么有时只回填一次？</title>
+<rect x="0" y="0" width="1280" height="939" rx="0" fill="#fdfbf6" stroke="none" stroke-width="2"/>
+<text x="44" y="66" font-size="39" font-weight="650" text-anchor="start" fill="#173653" data-max="880">两次执行，为什么有时只回填一次？</text>
+<text x="1236" y="63" font-size="23" font-weight="550" text-anchor="end" fill="#4a6580" data-max="365">D03  /  两种恢复路径</text>
+<path d="M44 94 L1236 94" stroke="#ccd9e6" stroke-width="2" stroke-dasharray="none"/>
+<rect x="44" y="120" width="578" height="72" rx="13" fill="#173653" stroke="none" stroke-width="2"/>
+<text x="333" y="164.5" font-size="25" font-weight="600" text-anchor="middle" fill="#fff" data-max="554">模型修正参数  ·  新请求</text>
+<rect x="658" y="120" width="578" height="72" rx="13" fill="#173653" stroke="none" stroke-width="2"/>
+<text x="947" y="164.5" font-size="25" font-weight="600" text-anchor="middle" fill="#fff" data-max="554">应用重试超时  ·  原请求</text>
+<rect x="44" y="215" width="578" height="72" rx="13" fill="#e7eff9" stroke="none" stroke-width="2"/>
+<text x="333" y="259.5" font-size="25" font-weight="600" text-anchor="middle" fill="#173653" data-max="554">第 1 次生成  ·  call_001 缺少 path</text>
+<rect x="658" y="215" width="578" height="72" rx="13" fill="#e7eff9" stroke="none" stroke-width="2"/>
+<text x="947" y="259.5" font-size="25" font-weight="600" text-anchor="middle" fill="#173653" data-max="554">第 1 次生成  ·  call_001 查询根目录</text>
+<rect x="44" y="310" width="578" height="72" rx="13" fill="#fcecd8" stroke="none" stroke-width="2"/>
+<text x="333" y="354.5" font-size="25" font-weight="600" text-anchor="middle" fill="#98511b" data-max="554">Execute ① → BAD_ARGS</text>
+<rect x="658" y="310" width="578" height="72" rx="13" fill="#fcecd8" stroke="none" stroke-width="2"/>
+<text x="947" y="354.5" font-size="25" font-weight="600" text-anchor="middle" fill="#98511b" data-max="554">Execute ① → 可重试的 TIMEOUT</text>
+<rect x="44" y="405" width="578" height="72" rx="13" fill="#fff" stroke="none" stroke-width="2"/>
+<text x="333" y="449.5" font-size="25" font-weight="600" text-anchor="middle" fill="#173653" data-max="554">回填 ①  ·  retryable 为 true</text>
+<rect x="658" y="405" width="578" height="72" rx="13" fill="#fff" stroke="none" stroke-width="2"/>
+<text x="947" y="449.5" font-size="25" font-weight="600" text-anchor="middle" fill="#173653" data-max="554">尚未回填  ·  检查余额和剩余时间</text>
+<rect x="44" y="500" width="578" height="72" rx="13" fill="#e7eff9" stroke="none" stroke-width="2"/>
+<text x="333" y="544.5" font-size="25" font-weight="600" text-anchor="middle" fill="#173653" data-max="554">第 2 次生成  ·  call_002 给了数字</text>
+<rect x="658" y="500" width="578" height="72" rx="13" fill="#e7eff9" stroke="none" stroke-width="2"/>
+<text x="947" y="544.5" font-size="25" font-weight="600" text-anchor="middle" fill="#173653" data-max="554">父任务允许时退避，复用 call_001</text>
+<rect x="44" y="595" width="578" height="72" rx="13" fill="#fcecd8" stroke="none" stroke-width="2"/>
+<text x="333" y="639.5" font-size="25" font-weight="600" text-anchor="middle" fill="#98511b" data-max="554">Execute ② → BAD_ARGS</text>
+<rect x="658" y="595" width="578" height="72" rx="13" fill="#dff3eb" stroke="none" stroke-width="2"/>
+<text x="947" y="639.5" font-size="25" font-weight="600" text-anchor="middle" fill="#086853" data-max="554">Execute ② → OK，取得 E1</text>
+<rect x="44" y="690" width="578" height="72" rx="13" fill="#fff" stroke="none" stroke-width="2"/>
+<text x="333" y="734.16" font-size="24" font-weight="600" text-anchor="middle" fill="#173653" data-max="554">回填 ②  ·  false，再生成时禁用工具</text>
+<rect x="658" y="690" width="578" height="72" rx="13" fill="#fff" stroke="none" stroke-width="2"/>
+<text x="947" y="734.16" font-size="24" font-weight="600" text-anchor="middle" fill="#173653" data-max="554">call_001 只回填成功结果，再请求模型</text>
+<rect x="44" y="788" width="578" height="72" rx="13" fill="#dff3eb" stroke="none" stroke-width="2"/>
+<text x="333" y="831.82" font-size="23" font-weight="600" text-anchor="middle" fill="#086853" data-max="554">共 3 次生成，2 个 ID，2 条 tool</text>
+<rect x="658" y="788" width="578" height="72" rx="13" fill="#dff3eb" stroke="none" stroke-width="2"/>
+<text x="947" y="831.82" font-size="23" font-weight="600" text-anchor="middle" fill="#086853" data-max="554">直接回答时共 2 次生成，1 个 ID，1 条 tool</text>
+<text x="640" y="903" font-size="23" font-weight="520" text-anchor="middle" fill="#4a6580" data-max="1170">两列独立推演。右侧假定重试有额外工具额度，并且模型随后正常停止。</text>
+</svg>

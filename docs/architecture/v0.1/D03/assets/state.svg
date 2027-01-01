@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="1040" viewBox="0 0 1280 1040" font-family="PingFang SC,Helvetica Neue,sans-serif"><title>第二项失败后，首项结果去了哪里？</title>
+<rect x="0" y="0" width="1280" height="1040" rx="0" fill="#fdfbf6" stroke="none" stroke-width="2"/>
+<text x="44" y="66" font-size="39" font-weight="650" text-anchor="start" fill="#173653" data-max="880">第二项失败后，首项结果去了哪里？</text>
+<text x="1236" y="63" font-size="23" font-weight="550" text-anchor="end" fill="#4a6580" data-max="365">D03  /  同批两项 · 对照</text>
+<path d="M44 94 L1236 94" stroke="#ccd9e6" stroke-width="2" stroke-dasharray="none"/>
+<rect x="44" y="124" width="1192" height="66" rx="13" fill="#173653" stroke="none" stroke-width="2"/>
+<text x="640" y="165.84" font-size="26" font-weight="600" text-anchor="middle" fill="#fff" data-max="1168">初始  ·  仅授权 compose/，工具额度 5，历史为 user，证据表为空</text>
+<path d="M640 190 L640 232" stroke="#245ca7" stroke-width="3.6" stroke-dasharray="none"/>
+<path d="M0,0 L-16,-8 L-16,8 Z" transform="translate(640 232) rotate(90)" fill="#245ca7"/>
+<rect x="44" y="232" width="1192" height="72" rx="13" fill="#e7eff9" stroke="none" stroke-width="2"/>
+<text x="68" y="277" font-size="25" font-weight="620" text-anchor="start" fill="#173653" data-max="298">① 整批预检通过</text>
+<path d="M373 245 L373 291" stroke="#b7cce0" stroke-width="2" stroke-dasharray="none"/>
+<text x="398" y="277" font-size="25" font-weight="500" text-anchor="start" fill="#173653" data-max="816">登记 call_001 与 call_002。尚未执行，工具还剩 5 次。</text>
+<path d="M640 304 L640 346" stroke="#245ca7" stroke-width="3.6" stroke-dasharray="none"/>
+<path d="M0,0 L-16,-8 L-16,8 Z" transform="translate(640 346) rotate(90)" fill="#245ca7"/>
+<rect x="44" y="346" width="1192" height="72" rx="13" fill="#e7eff9" stroke="none" stroke-width="2"/>
+<text x="68" y="391" font-size="25" font-weight="620" text-anchor="start" fill="#173653" data-max="298">② 两次执行前各扣 1</text>
+<path d="M373 359 L373 405" stroke="#b7cce0" stroke-width="2" stroke-dasharray="none"/>
+<text x="398" y="391" font-size="25" font-weight="500" text-anchor="start" fill="#173653" data-max="816">首项查根目录，暂存 E1。进入第二项时，余额已经是 3。</text>
+<path d="M333 418 L333 467" stroke="#245ca7" stroke-width="3.6" stroke-dasharray="none"/>
+<path d="M0,0 L-16,-8 L-16,8 Z" transform="translate(333 467) rotate(90)" fill="#245ca7"/>
+<path d="M947 418 L947 467" stroke="#245ca7" stroke-width="3.6" stroke-dasharray="none"/>
+<path d="M0,0 L-16,-8 L-16,8 Z" transform="translate(947 467) rotate(90)" fill="#245ca7"/>
+<rect x="44" y="467" width="578" height="72" rx="13" fill="#dff3eb" stroke="none" stroke-width="2"/>
+<text x="333" y="510.82" font-size="23" font-weight="600" text-anchor="middle" fill="#086853" data-max="554">A · 第二项缺少 path，得到 BAD_ARGS</text>
+<rect x="658" y="467" width="578" height="72" rx="13" fill="#fcecd8" stroke="none" stroke-width="2"/>
+<text x="947" y="510.82" font-size="23" font-weight="600" text-anchor="middle" fill="#98511b" data-max="554">B · 第二项访问 schema，得到 FORBIDDEN</text>
+<path d="M333 539 L333 588" stroke="#245ca7" stroke-width="3.6" stroke-dasharray="none"/>
+<path d="M0,0 L-16,-8 L-16,8 Z" transform="translate(333 588) rotate(90)" fill="#245ca7"/>
+<path d="M947 539 L947 588" stroke="#245ca7" stroke-width="3.6" stroke-dasharray="none"/>
+<path d="M0,0 L-16,-8 L-16,8 Z" transform="translate(947 588) rotate(90)" fill="#245ca7"/>
+<rect x="44" y="588" width="578" height="110" rx="14" fill="#dff3eb" stroke="none" stroke-width="2"/>
+<text x="333" y="633" font-size="27" font-weight="620" text-anchor="middle" fill="#086853" data-max="556">③ 整轮可回填，一起写入</text>
+<text x="333" y="672" font-size="24" font-weight="480" text-anchor="middle" fill="#086853" data-max="556">原 assistant + 成功 tool + 错误 tool</text>
+<rect x="658" y="588" width="578" height="110" rx="14" fill="#fcecd8" stroke="none" stroke-width="2"/>
+<text x="947" y="633" font-size="27" font-weight="620" text-anchor="middle" fill="#98511b" data-max="556">③ 立即中止，丢弃暂存内容</text>
+<text x="947" y="672" font-size="24" font-weight="480" text-anchor="middle" fill="#98511b" data-max="556">本轮不写 assistant，也不写 tool</text>
+<rect x="44" y="723" width="578" height="72" rx="13" fill="#fff" stroke="none" stroke-width="2"/>
+<text x="333" y="767.5" font-size="25" font-weight="600" text-anchor="middle" fill="#173653" data-max="554">历史共 4 条，E1 进入正式表</text>
+<rect x="658" y="723" width="578" height="72" rx="13" fill="#fff" stroke="none" stroke-width="2"/>
+<text x="947" y="767.5" font-size="25" font-weight="600" text-anchor="middle" fill="#173653" data-max="554">历史仍为 user，正式表仍为空</text>
+<rect x="44" y="814" width="578" height="72" rx="13" fill="#dff3eb" stroke="none" stroke-width="2"/>
+<text x="333" y="858.16" font-size="24" font-weight="600" text-anchor="middle" fill="#086853" data-max="554">带 system 共 5 条，可再请求模型</text>
+<rect x="658" y="814" width="578" height="72" rx="13" fill="#fcecd8" stroke="none" stroke-width="2"/>
+<text x="947" y="858.16" font-size="24" font-weight="600" text-anchor="middle" fill="#98511b" data-max="554">无下次请求，越权交付隐藏全部定位</text>
+<rect x="44" y="917" width="1192" height="66" rx="13" fill="#e7eff9" stroke="none" stroke-width="2"/>
+<text x="640" y="958.16" font-size="24" font-weight="600" text-anchor="middle" fill="#173653" data-max="1168">两边都已经接纳 2 个 ID，实际执行 2 次。只有能交给模型的完整轮次才进入历史。</text>
+</svg>

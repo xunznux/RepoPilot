@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="922" viewBox="0 0 1280 922" font-family="PingFang SC,Helvetica Neue,sans-serif"><title>参数错一次、格式错一次，共花多少额度？</title>
+<rect x="0" y="0" width="1280" height="922" rx="0" fill="#fdfbf6" stroke="none" stroke-width="2"/>
+<text x="44" y="66" font-size="39" font-weight="650" text-anchor="start" fill="#173653" data-max="880">参数错一次、格式错一次，共花多少额度？</text>
+<text x="1236" y="63" font-size="23" font-weight="550" text-anchor="end" fill="#4a6580" data-max="365">D03  /  同一任务 · 离线测试</text>
+<path d="M44 94 L1236 94" stroke="#ccd9e6" stroke-width="2" stroke-dasharray="none"/>
+<rect x="44" y="125" width="1192" height="72" rx="13" fill="#173653" stroke="none" stroke-width="2"/>
+<text x="68" y="170" font-size="23" font-weight="620" text-anchor="start" fill="#fff" data-max="298">进入任务</text>
+<path d="M373 138 L373 184" stroke="#b7cce0" stroke-width="2" stroke-dasharray="none"/>
+<text x="398" y="170" font-size="23" font-weight="500" text-anchor="start" fill="#fff" data-max="816">模型可请求 6 次，工具可执行 12 次。以下余额均在本步完成后计算。</text>
+<path d="M205 197 L205 242" stroke="#245ca7" stroke-width="3.6" stroke-dasharray="none"/>
+<path d="M0,0 L-16,-8 L-16,8 Z" transform="translate(205 242) rotate(90)" fill="#245ca7"/>
+<rect x="44" y="242" width="1192" height="107" rx="13" fill="#e7eff9" stroke="none" stroke-width="2"/>
+<text x="72" y="288" font-size="25" font-weight="620" text-anchor="start" fill="#173653" data-max="327">第 1 次  ·  2 条消息</text>
+<text x="72" y="325" font-size="23" font-weight="510" text-anchor="start" fill="#4a6580" data-max="330">模型余 5，工具余 11</text>
+<path d="M390 259 L390 332" stroke="#b7cce0" stroke-width="2" stroke-dasharray="none"/>
+<text x="419" y="306" font-size="25" font-weight="550" text-anchor="start" fill="#173653" data-max="802">call_001 缺 path  →  回填 BAD_ARGS，保留原调用</text>
+<path d="M205 349 L205 394" stroke="#245ca7" stroke-width="3.6" stroke-dasharray="none"/>
+<path d="M0,0 L-16,-8 L-16,8 Z" transform="translate(205 394) rotate(90)" fill="#245ca7"/>
+<rect x="44" y="394" width="1192" height="107" rx="13" fill="#e7eff9" stroke="none" stroke-width="2"/>
+<text x="72" y="440" font-size="25" font-weight="620" text-anchor="start" fill="#173653" data-max="327">第 2 次  ·  4 条消息</text>
+<text x="72" y="477" font-size="23" font-weight="510" text-anchor="start" fill="#4a6580" data-max="330">模型余 4，工具余 10</text>
+<path d="M390 411 L390 484" stroke="#b7cce0" stroke-width="2" stroke-dasharray="none"/>
+<text x="419" y="458" font-size="25" font-weight="550" text-anchor="start" fill="#173653" data-max="802">call_002 改查根目录  →  启动时用掉修参机会，回填 E1</text>
+<path d="M205 501 L205 546" stroke="#245ca7" stroke-width="3.6" stroke-dasharray="none"/>
+<path d="M0,0 L-16,-8 L-16,8 Z" transform="translate(205 546) rotate(90)" fill="#245ca7"/>
+<rect x="44" y="546" width="1192" height="107" rx="13" fill="#fcecd8" stroke="none" stroke-width="2"/>
+<text x="72" y="592" font-size="25" font-weight="620" text-anchor="start" fill="#173653" data-max="327">第 3 次  ·  6 条消息</text>
+<text x="72" y="629" font-size="23" font-weight="510" text-anchor="start" fill="#4a6580" data-max="330">模型余 3，工具余 10</text>
+<path d="M390 563 L390 636" stroke="#b7cce0" stroke-width="2" stroke-dasharray="none"/>
+<text x="419" y="610" font-size="25" font-weight="550" text-anchor="start" fill="#98511b" data-max="802">stop 只给了普通正文  →  不追加错误候选，不造 tool</text>
+<path d="M205 653 L205 698" stroke="#245ca7" stroke-width="3.6" stroke-dasharray="none"/>
+<path d="M0,0 L-16,-8 L-16,8 Z" transform="translate(205 698) rotate(90)" fill="#245ca7"/>
+<rect x="44" y="698" width="1192" height="107" rx="13" fill="#dff3eb" stroke="none" stroke-width="2"/>
+<text x="72" y="744" font-size="25" font-weight="620" text-anchor="start" fill="#173653" data-max="327">第 4 次  ·  6 条消息</text>
+<text x="72" y="781" font-size="23" font-weight="510" text-anchor="start" fill="#4a6580" data-max="330">模型余 2，工具余 10</text>
+<path d="M390 715 L390 788" stroke="#b7cce0" stroke-width="2" stroke-dasharray="none"/>
+<text x="419" y="762" font-size="25" font-weight="550" text-anchor="start" fill="#173653" data-max="802">更新 system，禁用工具  →  合法 JSON 引用 E1</text>
+<rect x="44" y="837" width="1192" height="66" rx="13" fill="#dff3eb" stroke="none" stroke-width="2"/>
+<text x="640" y="878.5" font-size="25" font-weight="600" text-anchor="middle" fill="#086853" data-max="1168">最后两次都保留  user  +  assistant₁  +  tool₁  +  assistant₂  +  tool₂</text>
+</svg>

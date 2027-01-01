@@ -12,7 +12,7 @@
 
 **D03 已完成。** `ask` 已接通原生 ReAct 循环和 `list_tree`。[命令入口离线测试](docs/PROGRESS.md#d03-ask-cli-tests)、[双调用脱敏回放](docs/PROGRESS.md#d03-ask-replay)和[真实模型闭环](docs/PROGRESS.md#d03-live-results)分别通过。[本人独立讲解与复盘](docs/PROGRESS.md#d03-review)已完成。
 
-[工程学习笔记](docs/architecture/README.md) · [D01 从查询根目录读懂工具调用](docs/architecture/v0.1/D01/README.md) · [D01 复盘与闭卷练习](docs/architecture/v0.1/D01/review.md) · [D02 详细工具调用图](docs/architecture/v0.1/D02/README.md#sequence) · [D02 独立报告](docs/architecture/v0.1/D02/review.md)
+[工程学习笔记](docs/architecture/README.md) · [D01 从查询根目录读懂工具调用](docs/architecture/v0.1/D01/README.md) · [D01 复盘与闭卷练习](docs/architecture/v0.1/D01/review.md) · [D02 详细工具调用图](docs/architecture/v0.1/D02/README.md#sequence) · [D02 独立报告](docs/architecture/v0.1/D02/review.md) · [D03 原生 ReAct 循环](docs/architecture/v0.1/D03/README.md) · [88 道思考题](docs/architecture/v0.1/D03/questions.md) · [关键实现图解](docs/architecture/v0.1/D03/details.md)
 
 ## 在仓库根目录复现
 

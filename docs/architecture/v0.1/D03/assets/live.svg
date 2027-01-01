@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="938" viewBox="0 0 1280 938" font-family="PingFang SC,Helvetica Neue,sans-serif"><title>同一道题，为什么出现三种请求次数？</title>
+<rect x="0" y="0" width="1280" height="938" rx="0" fill="#fdfbf6" stroke="none" stroke-width="2"/>
+<text x="44" y="66" font-size="39" font-weight="650" text-anchor="start" fill="#173653" data-max="880">同一道题，为什么出现三种请求次数？</text>
+<text x="1236" y="63" font-size="23" font-weight="550" text-anchor="end" fill="#4a6580" data-max="365">D03  /  真实联调 · 分次观察</text>
+<path d="M44 94 L1236 94" stroke="#ccd9e6" stroke-width="2" stroke-dasharray="none"/>
+<rect x="44" y="118" width="1192" height="66" rx="13" fill="#173653" stroke="none" stroke-width="2"/>
+<text x="640" y="159.5" font-size="25" font-weight="600" text-anchor="middle" fill="#fff" data-max="1168">每条横线代表一次独立运行。圆点是模型 POST，数字为该次请求的消息数。</text>
+<text x="47" y="306" font-size="25" font-weight="620" text-anchor="start" fill="#173653" data-max="198">v3 复测</text>
+<path d="M304 298 L937 298" stroke="#98511b" stroke-width="3.6" stroke-dasharray="none"/>
+<path d="M0,0 L-16,-8 L-16,8 Z" transform="translate(937 298) rotate(0)" fill="#98511b"/>
+<rect x="261" y="267" width="62" height="62" rx="31" fill="#245ca7" stroke="none" stroke-width="2"/>
+<text x="292" y="307" font-size="28" font-weight="620" text-anchor="middle" fill="#fff" data-max="1190">2</text>
+<text x="470" y="254" font-size="22" font-weight="520" text-anchor="middle" fill="#173653" data-max="294">执行 2 次，GET 2 次</text>
+<rect x="948" y="249" width="288" height="98" rx="13" fill="#fcecd8" stroke="none" stroke-width="2"/>
+<text x="1092" y="306" font-size="22" font-weight="520" text-anchor="middle" fill="#98511b" data-max="279">第二项尾斜杠，被拒绝</text>
+<text x="637" y="374" font-size="23" font-weight="520" text-anchor="middle" fill="#4a6580" data-max="940">没有回填，也没有再次生成</text>
+<text x="47" y="514" font-size="25" font-weight="620" text-anchor="start" fill="#173653" data-max="198">v4 专项</text>
+<path d="M304 506 L937 506" stroke="#086853" stroke-width="3.6" stroke-dasharray="none"/>
+<path d="M0,0 L-16,-8 L-16,8 Z" transform="translate(937 506) rotate(0)" fill="#086853"/>
+<rect x="261" y="475" width="62" height="62" rx="31" fill="#245ca7" stroke="none" stroke-width="2"/>
+<text x="292" y="515" font-size="28" font-weight="620" text-anchor="middle" fill="#fff" data-max="1190">2</text>
+<rect x="615" y="475" width="62" height="62" rx="31" fill="#245ca7" stroke="none" stroke-width="2"/>
+<text x="646" y="515" font-size="28" font-weight="620" text-anchor="middle" fill="#fff" data-max="1190">4</text>
+<rect x="843" y="475" width="62" height="62" rx="31" fill="#245ca7" stroke="none" stroke-width="2"/>
+<text x="874" y="515" font-size="28" font-weight="620" text-anchor="middle" fill="#fff" data-max="1190">4</text>
+<text x="470" y="462" font-size="22" font-weight="520" text-anchor="middle" fill="#173653" data-max="294">执行 1 次，GET 2 次</text>
+<text x="765" y="462" font-size="22" font-weight="520" text-anchor="middle" fill="#98511b" data-max="180">格式重写¹</text>
+<rect x="948" y="457" width="288" height="98" rx="13" fill="#dff3eb" stroke="none" stroke-width="2"/>
+<text x="1092" y="514" font-size="22" font-weight="520" text-anchor="middle" fill="#086853" data-max="279">引用 E1，完成</text>
+<text x="637" y="582" font-size="23" font-weight="520" text-anchor="middle" fill="#4a6580" data-max="940">第二次请求含原始 assistant 和一条同号 tool</text>
+<text x="47" y="722" font-size="25" font-weight="620" text-anchor="start" fill="#173653" data-max="198">v4 全量测试</text>
+<path d="M304 714 L937 714" stroke="#086853" stroke-width="3.6" stroke-dasharray="none"/>
+<path d="M0,0 L-16,-8 L-16,8 Z" transform="translate(937 714) rotate(0)" fill="#086853"/>
+<rect x="261" y="683" width="62" height="62" rx="31" fill="#245ca7" stroke="none" stroke-width="2"/>
+<text x="292" y="723" font-size="28" font-weight="620" text-anchor="middle" fill="#fff" data-max="1190">2</text>
+<rect x="615" y="683" width="62" height="62" rx="31" fill="#245ca7" stroke="none" stroke-width="2"/>
+<text x="646" y="723" font-size="28" font-weight="620" text-anchor="middle" fill="#fff" data-max="1190">4</text>
+<text x="470" y="670" font-size="22" font-weight="520" text-anchor="middle" fill="#173653" data-max="294">执行 1 次，GET 2 次</text>
+<rect x="948" y="665" width="288" height="98" rx="13" fill="#dff3eb" stroke="none" stroke-width="2"/>
+<text x="1092" y="722" font-size="22" font-weight="520" text-anchor="middle" fill="#086853" data-max="279">引用 E1，完成</text>
+<text x="637" y="790" font-size="23" font-weight="520" text-anchor="middle" fill="#4a6580" data-max="940">第二次请求含原始 assistant 和一条同号 tool</text>
+<path d="M46 825 L1234 825" stroke="#b7cce0" stroke-width="2" stroke-dasharray="none"/>
+<text x="640" y="873" font-size="23" font-weight="520" text-anchor="middle" fill="#4a6580" data-max="1180">¹ 由调用次数与代码路径推得，具体格式问题未留存。另跑的 CLI 只记录交付结果。</text>
+</svg>

@@ -96,6 +96,8 @@ tool       ToolResult(call_001, E1)
 
 ### T152 · 格式错误还能回填一条工具消息吗
 
+> **收尾核对**　错误反馈是反例。助手侧原调用用 ToolCalls 中的 ID，tool 侧才有 ToolCallID，E1 在结果 JSON 内。 [查看现行流程](../02-messages.md#wire)
+
 **反例**　图中助手的编号应写作 ToolCall.ID，结果用 ToolCallID 与它配对，末条助手消息没有新调用。
 
 ![T152 格式错误还能回填一条工具消息吗](../assets/dialogue/10-delivery/T152.png)
@@ -233,6 +235,8 @@ checkCitations
 <a name="d03-m35"></a>
 
 ### M35 · 参数修正和格式修正各用在哪里
+
+> **收尾核对**　箭头省略了应用登记的步骤。list_tree 返回无编号的证据，运行时为它分配 E1。 [查看现行流程](../05-answer.md#correction)
 
 **案例**　第二次生成重新提交工具参数，第四次生成只修正文。两种修正分别受限，共用模型请求预算。
 
@@ -600,6 +604,8 @@ Claim2 尚未核验
 
 ### M38 · 回答和错误怎样一起返回
 
+> **收尾核对**　保留旧入口名。当前调用链为 Runtime.Run → runAndBuildAnswer → runLoop，命令层也已接通。 [查看现行流程](../README.md#architecture)
+
 **原理**　正常和异常路径都要组装最终回答。即使循环正常返回，外层仍要查看是否每次目录读取都失败，再决定交付状态。
 
 ![M38 回答和错误怎样一起返回](../assets/dialogue/10-delivery/M38-delivery.png)
@@ -609,6 +615,8 @@ Claim2 尚未核验
 <a name="d03-m39"></a>
 
 ### M39 · run 与 runLoop 如何分工
+
+> **收尾核对**　保留旧入口名。当前调用链为 Runtime.Run → runAndBuildAnswer → runLoop，命令层也已接通。 [查看现行流程](../README.md#architecture)
 
 **原理**　循环负责生成与核验，外层负责运行编号、交付状态和证据筛选。公开 Run 还会在最前面创建任务状态。
 
