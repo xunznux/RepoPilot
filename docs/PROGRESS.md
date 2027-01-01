@@ -22,7 +22,7 @@
 
 **图文报告**　按新版 Skill [重写 D01 报告和六个技术小节](#d01-report-revision)。从[项目架构图](architecture/v0.1/D01/README.md#architecture)定位各层职责，或在[单页报告](architecture/v0.1/D01/review.md)中对照同一正常输入的三种变化。保留[此前的审稿记录](#d01-skill-checks)，产品验收不变。
 
-**专题博客**　D02 [根目录有 25 项，怎么只剩 6 项？](blog/repopilot/d02.html) · [技术视图](blog/repopilot/d02.html#view-technical) · [权限切换回放与网页验收](#d02-blog)。D01 [项目图解](blog/repopilot/d01.html) · [技术视图](blog/repopilot/d01.html#view-technical) · [双视图改版与复验](#d02-blog-views) · [上版记录](#d01-blog-revision)。两篇均未发布。
+**专题博客**　[D01 · 模型说要查目录，程序拿到了什么？](blog/repopilot/d01.html) · [D02 · 根目录有 25 项，怎么只剩 6 项？](blog/repopilot/d02.html) · [D03 · 答对了，怎样证明程序真的查过目录？](blog/repopilot/d03.html) · [完整时序图](blog/repopilot/d03.html#tech-fig-sequence) · [同轮两次调用的状态对照](blog/repopilot/d03.html#tech-fig-state) · [三篇离线复验](#d03-blog)。三篇均未发布。此前的 [D01 修订](#d01-blog-revision)、[D02 权限回放](#d02-blog)和[双视图改版](#d02-blog-views)保留原记录。
 
 | 开发日 | 状态 | 设计思想与原则 | 快速定位 |
 | --- | --- | --- | --- |
@@ -2381,6 +2381,20 @@ GOPROXY=off RP_LIVE=0 go test -mod=readonly -race -count=20 -cpu=1,4 -shuffle=on
 **独立复查与修订**　交叉核对源码、调用关系、题解与图文。复查时发现 `firstIndex` 只保存首次出现的下标，重复位置取自遍历中的当前下标，已按[同轮查重实现](../internal/runtime/native/call_ids.go#L25-L39)改正。另按[构造模型请求](../internal/runtime/native/prompt.go#L67-L81)区分固定规则与允许工具时才追加的父目录提示。按[真实观察](#d03-live-results)区分可核实的请求次数和据此推断的格式修正，未保存的错误正文及另一次列根目录失败的原因仍未知。
 
 **复验结果**　15 页正式材料和 12 页图册按 GitHub 风格 Markdown 在 390 与 1100 像素宽度下离线渲染，检查导航、链接目标、锚点、源码版本与行号范围、表格、折叠、图片加载、题号和三点结构。7 段 JSON 连同嵌套参数及结果解析通过，2 段 Go 和 5 段 shell 仅做语法检查。D03 离线专项、[脱敏回放](#d03-ask-replay)、六包竞态测试、`go vet ./...` 和 `make verify` 通过。[真实闭环和指定命令](#d03-live-results)沿用开发期各自的实测记录，报告复验未再次请求外部服务。
+
+<a name="d03-blog"></a>
+
+### 三篇专题博客与跨章复验
+
+**从哪个入口开始查证**　以 `97daf7c` 为起点，用“查询 Eino 根目录并列出 compose 所在路径”重写前两篇并新增第三篇。三天的验证入口不同。[D01 自检](blog/repopilot/d01.html#tech-fig-exchange)（`192b08d`）用两次请求检查普通回答和点名工具，拿到调用意图就结束。[D02 工具验收](blog/repopilot/d02.html#tech-fig-counts)（`5614c5d`）由测试直接传入参数，25 个名字按权限筛为 6 个。[D03 的 ask](blog/repopilot/d03.html#tech-fig-sequence)（`d4fd1d6`）才在一次任务内连接模型和工具。时序图沿单次成功路径展示原始助手消息、工具消息回填和第二次生成，调用号是示例。
+
+**同一批中第二项越权，第一项还会交给模型吗？**　D02 的早期设想允许交回拒绝信息。按 D03 的[实际分支](blog/repopilot/d02.html#tech-fig-reply)修订博客，在[对照图](blog/repopilot/d03.html#tech-fig-state)中固定首项和两个调用号，只换第二项。重复查根目录时两条结果可共用 E1。漏填路径时保留首项和第二项的 `BAD_ARGS`，能否修正另看额度。超出授权时中止，已登记的编号和两次执行消耗保留，本轮暂存消息和证据都不写入，不再请模型回答。另将[核验结论](blog/repopilot/d03.html#tech-fig-citation)与[命令交付](blog/repopilot/d03.html#tech-fig-delivery)分开，避免把有证据、答对问题和成功写出混为同一件事。
+
+**写法与取舍**　参考本地 Skills 仓库的 `repo-blog`（`8c58b9a`），把分层职责、全局步骤、局部方法的实参与返回分别画清，写入项目 [blog-series](../.agents/skills/blog-series/SKILL.md) 和[多篇衔接规则](../.agents/skills/blog-series/references/series.md)。项目图解与技术视图沿同一步骤互跳，翻篇保留视图。四张原图核对后内嵌，其他图随屏宽重排。每篇可单独离线读，代价是重复内嵌模板和图片，翻篇需把三份文件放在同一目录。外部 Skill、学习报告及产品未改。
+
+**离线复验**　D01、D02、D03 分别有 18、25、27 幅图，共 70 幅。保留前两篇全部旧锚点。[系列检查](../.agents/skills/blog-series/scripts/check_series.py)核对 303 个链接和 34 组成对图。渲染器与系列测试 18 项通过，含跳到错误图和条件不一致的反例。离线 Chrome 在 320 至 1440 像素间检查 182 组布局、136 次对照跳转、12 次翻篇和 20 次条件切换，核对放大后焦点、深色、大字号及禁用脚本阅读。仅在桌面裁切的读屏说明单查内容及父层边界，手机展开时照常检查。未发现页面溢出或外部请求。
+
+**产品依据**　复跑 `TestListTreeReplay`、`TestAskReplay`、`TestAskReplayForbiddenSecondCall`、`TestRunToolRoundListTree`、参数修正、未知引用与命令交付等离线用例，通过。两组双调用回放均从 2 条消息到 5 条，分别发起 3 次和 2 次 GET。六包离线竞态测试、`go vet ./...` 和 `make verify` 通过。[真实联调](#d03-live-results)沿用原验收记录，本次未重新请求模型或 GitHub，未发布网页。
 
 <a name="d03-review"></a>
 
