@@ -162,6 +162,125 @@ figure[data-architecture] .down{margin:.55em 0}
 .fork>.ok{margin:0;text-align:center}
 .note{justify-content:space-between;gap:16px;border-top:1px solid var(--line);margin-top:3em;padding:24px 0;font-size:14px;color:var(--muted)}
 .note a{white-space:nowrap;text-decoration:none}
+/* 系列保留当前视图。开发日标识章节，图里的数字只标本篇动作。 */
+.series{margin:0 0 1.75rem}
+article+.series{margin:3rem 0 -1rem;border-top:1px solid var(--line);padding-top:1.5rem}
+.chapters{display:flex;gap:.5rem;flex-wrap:wrap;font-size:14px}
+.chapters>*{display:flex;flex:1 0 auto;align-items:center;justify-content:center;gap:.55em;padding:.65em .5em;border-radius:9px;background:var(--wash);color:var(--muted);text-decoration:none}
+.chapters b{font:600 .87em var(--mono)}
+.chapters a:hover{color:var(--blue);box-shadow:inset 0 0 0 1px var(--blue)}
+.chapters [aria-current]{color:var(--blue);background:var(--pale);font-weight:650}
+.peer,.expand{display:inline-block;margin-left:1em;white-space:nowrap;color:var(--blue);font-weight:550;text-decoration:none}
+.peer:hover,.expand:hover{text-decoration:underline}
+figure:target>.diagram{border-color:var(--blue)}
+/* 四方时序。横线只连真实的两端，本地动作不跨栏。窄屏直接读发起者和接收者。 */
+.lifelines{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:.78em 0;text-align:center;position:relative;isolation:isolate;font-size:.86em}
+.lifelines::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,transparent calc(50% - 1px),var(--grid) calc(50% - 1px),var(--grid) calc(50% + 1px),transparent calc(50% + 1px)) 0 0/25% 100%}
+.lifelines>strong{grid-column:span 2;align-content:center;background:var(--ink);color:var(--paper);margin-inline:.2em;padding:.6em .25em;border-radius:.55em;font-size:.98em}
+.lifelines>div{grid-row:auto;position:relative;padding-bottom:.34em}
+.lifelines .out,.lifelines .in{border-bottom:2px solid var(--blue)}
+.lifelines .in{border-bottom:2px dashed var(--green)}
+.lifelines span{display:inline-block;background:var(--wash);padding:.1em .3em;line-height:1.5}
+.lifelines small{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
+.lifelines .out::after,.lifelines .in::after{content:"";position:absolute;bottom:-.46em;right:0;border-block:.4em solid transparent;border-left:.7em solid var(--blue)}
+.lifelines .in::after{right:auto;left:0;border-right:.7em solid var(--green);border-left:0}
+.lifelines .edge-ab{grid-column:2/4}
+.lifelines .edge-bc{grid-column:4/6}
+.lifelines .edge-bd{grid-column:4/8}
+.lifelines .at-b,.lifelines .at-c{background:var(--pale);color:var(--ink);border-radius:.6em;grid-column:3/5;padding:.55em .25em;font-weight:600}
+.lifelines .at-c{grid-column:5/7}
+@media(max-width:680px){
+  .lifelines{display:flex;flex-direction:column;text-align:left;background:var(--paper);padding:.5em;border-radius:.7em;font-size:.96em}
+  .lifelines>strong,.lifelines::before,.lifelines .in::after,.lifelines .out::after{display:none}
+  .lifelines small{display:block;position:static;width:auto;height:auto;clip-path:none;overflow:visible;color:var(--blue);font-size:.93em;font-weight:650}
+  .lifelines span{background:none;padding:.22em 0}
+  .lifelines .in,.lifelines .out{border:0;padding:0 .65em;border-left:3px solid var(--blue)}
+  .lifelines .in{border-left:3px dashed var(--green)}
+  .lifelines .in small{color:var(--green)}
+  .lifelines .at-b,.lifelines .at-c{padding:.6em}
+}
+/* 总图以两条相反方向的线标明每次交接。并列分支共用上层调用方。 */
+.topology{display:grid;text-align:center}
+.hub{display:grid;justify-items:center;gap:.18em;padding:.8em;background:var(--paper);border:1px solid var(--grid);border-radius:.8em}
+.hub>strong{display:flex;align-items:center;justify-content:center;gap:.48em}
+.hub svg{width:1.45em;flex:none}
+.hub small{font-size:.9em}
+.hub.local{background:var(--pale);border-color:var(--grid)}
+.local>strong,.layer>strong svg{color:var(--blue)}
+.hub.remote{border-style:dashed;border-color:var(--muted)}
+.branches{display:grid;grid-template-columns:1fr 1fr;gap:1em}
+.branches>div{min-width:0;display:flex;flex-direction:column}
+.traffic{display:flex;align-items:stretch;justify-content:center;gap:1.35em;line-height:1.45;font-size:.84em;font-weight:600}
+.traffic span{padding:.9em .55em .9em 0;display:flex;align-items:center;border-right:2px solid;position:relative;color:var(--blue)}
+.traffic span+span{padding-inline: .55em 0;border:0;border-left:2px dashed;color:var(--green)}
+.traffic span::before{content:"";position:absolute;bottom:0;right:0;transform:translateX(calc(50% + 1px));border-inline:.36em solid transparent;border-top:.63em solid}
+.traffic span+span::before{top:0;bottom:auto;left:0;right:auto;transform:translateX(calc(-50% - 1px));border-top:0;border-bottom:.63em solid}
+@media(max-width:540px){
+  .branches{gap:.5em}
+  .hub{padding:.72em .44em}
+  .branches strong{font-size:.96em}
+  .branches strong svg{display:none}
+  .traffic{gap:1em;font-size:.86em}
+  .traffic span{flex:1;justify-content:flex-end}
+  .traffic span+span{justify-content:flex-start}
+}
+/* 横带是分工，带编号的连线才表示时间。 */
+.layers,.trace{display:grid;gap:.7em}
+.layer{display:grid;grid-template-columns:minmax(7em,29%) 1fr;border:1px solid var(--grid);border-radius:.75em;overflow:hidden;background:var(--paper)}
+.layer>*{padding:.8em 1em;min-width:0}
+.layer>strong{background:var(--pale);color:var(--blue);align-content:center}
+.layer>strong svg{width:1.55em;margin-bottom:.4em}
+.layer small,.step small{display:block;line-height:1.6;margin-top:.3em;font-size:.92em}
+.trace{counter-reset:step;gap:0}
+.step{position:relative;counter-increment:step;padding:0 0 1.15em 3.25em}
+.step:last-child{padding-bottom:0}
+.step::before{content:counter(step,decimal-leading-zero);position:absolute;top:.1em;left:0;width:2.35em;line-height:2.35em;text-align:center;border-radius:50%;background:var(--blue);color:var(--paper);font-family:var(--mono);font-size:.88em;font-weight:650}
+.step:not(:last-child)::after{content:"";position:absolute;top:2.3em;left:1em;bottom:.12em;border-left:2px solid var(--grid)}
+.step>strong{display:block;line-height:1.65;margin-bottom:.15em}
+.step>div{color:var(--body)}
+/* 左右栏维持调用方和接收方的位置，实线向右发出，虚线向左交回。 */
+.wires{display:grid;gap:.85em}
+.wire{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.24fr) minmax(0,1fr);align-items:center;text-align:center}
+.wire>strong{padding:.7em .4em;background:var(--paper);border:1px solid var(--grid);border-radius:.65em;font-size:.96em}
+.wire .across{display:grid;gap:.45em;font-size:.87em;color:var(--blue);line-height:1.5}
+.across>span{position:relative;padding:0 .5em .3em;border-bottom:2px solid}
+.across>span+span{color:var(--green);border-bottom:0;border-top:2px dashed;padding:.3em .5em 0}
+.across>span::after{content:"";position:absolute;right:0;bottom:-.4em;border-block:.34em solid transparent;border-left:.6em solid}
+.across>span+span::after{right:auto;left:0;top:-.4em;bottom:auto;border-left:0;border-right:.6em solid}
+/* 分支内容都在 HTML 中。脚本只负责切换，打印和无脚本阅读时可逐项对照。 */
+.casebar{display:flex;flex-wrap:wrap;gap:.5em;margin:1em 0}
+.casebar button{flex:1 0 auto;padding:.5em .75em;border-radius:1.5em;font-size:.9em;border:1px solid var(--grid);background:var(--paper);color:var(--body)}
+.casebar button[aria-pressed=true]{color:var(--paper);background:var(--blue);border-color:var(--blue)}
+.case+.case{margin-top:1em}
+.case>strong{display:block;margin-bottom:.6em}
+.case>.layer{margin:.42em 0}
+.case>.layer>*{padding:.55em .8em}
+.casebar~.case{margin-top:.7em}
+.zoom{width:min(96vw,1250px);max-width:96vw;max-height:92vh;padding:0;color:var(--body);background:var(--paper);border:1px solid var(--line);border-radius:16px}
+.zoom::backdrop{background:#081831ad}
+.zoom-head{position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;padding:.55em 1.1em;border-bottom:1px solid var(--line);background:var(--paper);font-size:.95rem;font-weight:600}
+.zoom-head button{padding:.4em;color:var(--blue)}
+.zoom-body{overflow:auto;padding:1em;max-height:calc(92vh - 4em);overscroll-behavior:contain}
+.zoom-body figure{margin:0;font-size:clamp(19px,2vw,24px);overflow-wrap:anywhere}
+.zoom-body figure img{width:100%;min-width:900px}
+.zoom-body figcaption::before{display:none}
+body:has(.zoom[open]){overflow:hidden}
+@media(max-width:680px){
+  .series{margin-bottom:1.2rem}
+  .chapters{font-size:13px;gap:.35rem}
+  .chapters>*{flex:1 1 6em;flex-direction:column;gap:.3em;line-height:1.45;text-align:center}
+  .layer{grid-template-columns:minmax(0,1fr)}
+  .layer>*{padding:.65em .8em}
+  .layer>strong svg{display:inline-block;vertical-align:middle;margin:0 .6em 0 0;width:1.25em}
+  .step{padding-left:2.8em}
+  .wire{grid-template-columns:1fr;gap:.42em}
+  .wire .across{grid-template-columns:1fr 1fr;align-items:center}
+  .across>span,.across>span+span{border:0;padding:.2em .5em}
+  .across>span::after,.across>span+span::after{display:none}
+  .across>span::before{content:"↓ ";font-weight:750}
+  .across>span+span::before{content:"↑ "}
+  .zoom-body{padding:.5em}
+}
 @media(max-width:960px){
   :root{--bar:60px}
   .bar,.wrap{width:min(738px,90%)}
@@ -220,6 +339,8 @@ figure[data-architecture] .down{margin:.55em 0}
   .labeled td::before{content:attr(data-label);display:block;font-weight:650;color:var(--blue);font-size:.9em}
 }
 @media print{
+  .series,.casebar,.expand,.zoom{display:none}
+  .case[hidden]{display:block}
   .skip,.site,.mobile,aside,.note a,.meta [data-pane]{display:none}
   article[data-pane]::before{content:attr(aria-label);font-weight:700;font-size:1.3em}
   article+article{break-before:page}
@@ -259,6 +380,7 @@ figure[data-architecture] .down{margin:.55em 0}
     {{back}}
   </aside>
   <main>
+    {{series}}
     <div class="meta">
       <b>{{day}}</b><span class="rule"></span>{{topic}}
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></svg>
@@ -267,9 +389,14 @@ figure[data-architecture] .down{margin:.55em 0}
     <h1>{{title}}</h1>
     <details class="mobile"><summary>本篇目录</summary><nav aria-label="本篇目录">{{toc}}</nav></details>
     {{body}}
+    {{series}}
     <footer class="note"><span>RepoPilot　/　{{day}}　{{topic}}</span>{{end}}</footer>
   </main>
 </div>
+<dialog class="zoom" aria-label="放大图解">
+  <div class="zoom-head">图解详情<button type="button" autofocus>关闭 ×</button></div>
+  <div class="zoom-body" role="region" aria-label="图解内容" tabindex="0"></div>
+</dialog>
 <script>
 // 阅读控件只做增强，正文、目录和练习在关闭脚本时仍可用。
 const root = document.documentElement;
@@ -287,6 +414,64 @@ for (const table of document.querySelectorAll('article .table-scroll > table')) 
       rows.some(row => row.cells.length !== labels.length || row.querySelector('th'))) continue;
   rows.forEach(row => Array.from(row.cells).forEach((cell, i) => cell.dataset.label = labels[i]));
   table.classList.add('labeled');
+}
+// 示例由正文给出。每组只切换一个条件，关闭脚本时所有分支照常显示。
+const caseViews = new Map();
+for (const group of document.querySelectorAll('article .cases')) {
+  const options = [...group.querySelectorAll(':scope > .case')];
+  const labels = options.map(el => el.querySelector(':scope > strong')?.textContent.trim());
+  if (options.length < 2 || labels.some(name => !name)) continue;
+  const bar = document.createElement('div');
+  bar.className = 'casebar';
+  bar.setAttribute('role','group');
+  bar.setAttribute('aria-label', group.getAttribute('aria-label') || '切换条件');
+  function choose(active) {
+    options.forEach((item,i) => {
+      item.hidden = i !== active;
+      bar.children[i].setAttribute('aria-pressed', i === active);
+    });
+    position();
+  }
+  const figure = group.closest('figure');
+  if (figure?.id) caseViews.set(figure.id, {choose, count:options.length});
+  labels.forEach((label,i) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = label;
+    button.onclick = () => {
+      choose(i);
+      // 同一条件在对照图中占同一位置，切换视图时保留读者刚才的选择。
+      const other = caseViews.get(figure?.dataset.peer);
+      if (other?.count === options.length) other.choose(i);
+    };
+    bar.append(button);
+  });
+  group.prepend(bar);
+  choose(0);
+}
+// 放大已渲染的当前分支。副本去掉锚点，避免改变原图的双向定位。
+const zoom = document.querySelector('.zoom');
+if (typeof zoom.showModal === 'function') {
+  const panel = zoom.querySelector('.zoom-body');
+  zoom.querySelector('button').onclick = () => zoom.close();
+  zoom.addEventListener('close', () => panel.replaceChildren());
+  for (const figure of document.querySelectorAll('article figure[data-architecture]')) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'expand';
+    button.textContent = '放大图解';
+    button.setAttribute('aria-haspopup','dialog');
+    button.onclick = () => {
+      const copy = figure.cloneNode(true);
+      copy.removeAttribute('id');
+      copy.querySelectorAll('[id]').forEach(el => el.removeAttribute('id'));
+      copy.querySelectorAll('.expand,.peer,.casebar,.case[hidden]').forEach(el => el.remove());
+      panel.replaceChildren(copy);
+      zoom.showModal();
+      panel.scrollTo(0,0);
+    };
+    figure.querySelector('figcaption').append(button);
+  }
 }
 function position() {
   const total = root.scrollHeight - root.clientHeight;
