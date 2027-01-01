@@ -27,9 +27,9 @@ HTTP 响应包含一条由模型发出的消息，协议称它为助手消息。
 
 ## 哪些字段放在一起，哪些只靠编号关联
 
-在图中找到绿色的第二项。先看大框里套了几层，再沿绿线找到下面那条独立的消息。这条线只表示编号相等。
+在图中找到绿色的第二项。先看大框里套了几层，再沿绿线找到下面那条独立的消息。这条线只表示编号相等。图里单独画出第二项方便追踪，若要在 D03 回填这整轮，两项都须有结果。
 
-![助手的 core.Message 包含两个 ToolCall，各自有 ID 和 FunctionCall。示意工具结果用单个 ToolCallID 关联 call_008。ResponseMeta 及其用量均可选](assets/message-structure.png)
+![助手的 core.Message 包含两个 ToolCall，各自有 ID 和 FunctionCall。示意工具结果用单个 ToolCallID 关联 call_008。通用消息允许省略 ResponseMeta，成功的模型回复携带元数据，用量可以未知](assets/message-structure.png)
 
 [响应转换](../../../../internal/model/response.go#L38)创建一条 [core.Message](../../../../internal/core/message.go#L58)。`ToolCalls` 是切片，`ToolCalls[1].ID` 为 `"call_008"`。同一项的 `Function` 是一个 `FunctionCall`，里面装 `Name` 和参数字节 `Arguments`。`ResponseMeta` 可选，记录服务报告的模型标识、结束原因和可选用量，供本地判断。
 
@@ -65,6 +65,8 @@ Eino 的 [ToolCall 和 FunctionCall](https://github.com/cloudwego/eino/blob/2a53
 只放行字符串。当前 SDK 可能把数字读成字符串，连字段有效标记也为真。适配器还要[检查原始 JSON 类型](../../../../internal/model/response.go#L141)，发现数字就拒绝整批。这个对照只改变类型。先前的 `"007"` 例子专门检查前导零，回答的是另一个问题。
 
 </details>
+
+[本节练习的三点解答](questions.md#q09) · [继续追问设计](details.md)
 
 如果服务根本没给编号呢？WeKnora 的 [Ollama 转换器](https://github.com/Tencent/WeKnora/blob/3d8a814284a4622f48c9353df37044d3c8265142/internal/models/chat/ollama.go#L413-L437)用 `toolCallTo` 逐项转换，优先保留原编号，缺失时取函数的 `Index` 转成字符串。RepoPilot 此时在检查 Chat Completions 服务能否交回可配对的请求。自行填入下标会掩盖服务缺失编号的问题，也没有证据说明对端认得这个新编号，所以直接拒绝。
 

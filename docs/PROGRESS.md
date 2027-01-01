@@ -2,7 +2,7 @@
 
 **当前进度**　[D03 · 手写最小 ReAct 循环](#d03) · `DONE` · FR03、FR07 · `feat/d03-react-loop` 从已合入 D02 的 `main`（`ad8b1a3`）开出。[单轮模型响应分类](#d03-branch)已提交为 `2933cb2`，[同轮 ID 校验](#d03-call-ids)为 `917495e`，[任务级跨轮查重](#d03-id-scope)为 `06396e0`，[单条工具消息转换](#d03-tool-message)为 `3f10970`，[字段与枚举注释](#d03-field-comments)为 `b345d38`，[任务内目录证据编号与反查](#d03-evidence)为 `6a2d332`，[整轮工具调用预检](#d03-batch)为 `cbd3fe7`。[串行执行和整轮写入](#d03-tool-round)已提交为 `947e0ee`。[包内原生循环](#d03-loop)已提交为 `e57c7f4`。[参数错误修正](#d03-correction)已提交为 `0c86099`，含[连续两次 BAD_ARGS 的流转案例](#d03-correction-case)。[单项工具超时重试](#d03-tool-retry)已提交为 `aad0817`。[限流处理](#d03-rate-limit)已提交为 `8580df7`。[系统提示词](#d03-prompt) `d03-ask-v1` 已提交为 `0e5119f`。[候选正文解析](#d03-answer-parse)已提交为 `8e40fe4`。[候选引用编号核验](#d03-citations)已提交为 `1a4b4ab`，含[工具结果配对说明](#d03-answer-pairing)。[目录事实核验](#d03-tree-fact)和提示词 `d03-ask-v2` 已提交为 `6d9a958`。[一次格式修正](#d03-format-role)与 `d03-ask-v3` 已提交为 `376e100`。[最终回答组装与停止原因](#d03-delivery)已提交为 `bdb922a`。[ask 参数解析与单仓授权](#d03-ask-scope)已提交为 `1c5732b`。[运行入口与任务隔离](#d03-runtime-ownership)已提交为 `b27dbb6`。[命令包依赖装配](#d03-assembly)已提交为 `262f042`。[答复 JSON 映射](#d03-ask-json)已提交为 `613db0b`。[ask 命令分发、诊断与退出码](#d03-ask-cli)已提交为 `6536d3f`。[项目结构与调用链](PROJECT_STRUCTURE.md)及[内部命名与注释](#d03-readability-tests)已提交为 `0728b61`。[同轮两次工具调用的端到端脱敏回放](#d03-ask-replay)通过，已提交为 `f92b956`。[项目结构图文](PROJECT_STRUCTURE.md)已提交为 `93310c0`。[真实闭环与提示词 v4](#d03-live-results)已提交为 `d4fd1d6`。
 
-**D03 正式报告**　[章导读与七节](architecture/v0.1/D03/README.md) · [88 道思考题](architecture/v0.1/D03/questions.md) · [12 个实现追问](architecture/v0.1/D03/details.md) · [本章总结](architecture/v0.1/D03/review.md) · [终稿复验](#d03-report-final)　**D03 对话图册**　首批 `4a203e5` · [T184–T187 回放边界与配对](architecture/v0.1/D03/diagrams/11-runtime.md#d03-t184) · [M50 退出码与写入故障](architecture/v0.1/D03/diagrams/11-runtime.md#d03-m50) · [T182 命令输出](architecture/v0.1/D03/diagrams/11-runtime.md#d03-t182) · [T183 公开字段](architecture/v0.1/D03/diagrams/11-runtime.md#d03-t183) · [M49 装配与查证实测](architecture/v0.1/D03/diagrams/11-runtime.md#d03-m49) · [按问题找图](architecture/v0.1/D03/diagrams.md) · [11 个主题](architecture/v0.1/D03/diagrams.md#d03-topics) · [归档范围与核验](#d03-dialogue-figures)
+**D03 正式报告**　`8c46915` · [章导读与七节](architecture/v0.1/D03/README.md) · [88 道思考题](architecture/v0.1/D03/questions.md) · [12 个实现追问](architecture/v0.1/D03/details.md) · [本章总结](architecture/v0.1/D03/review.md) · [终稿复验](#d03-report-final)　**D03 对话图册**　首批 `4a203e5` · [T184–T187 回放边界与配对](architecture/v0.1/D03/diagrams/11-runtime.md#d03-t184) · [M50 退出码与写入故障](architecture/v0.1/D03/diagrams/11-runtime.md#d03-m50) · [T182 命令输出](architecture/v0.1/D03/diagrams/11-runtime.md#d03-t182) · [T183 公开字段](architecture/v0.1/D03/diagrams/11-runtime.md#d03-t183) · [M49 装配与查证实测](architecture/v0.1/D03/diagrams/11-runtime.md#d03-m49) · [按问题找图](architecture/v0.1/D03/diagrams.md) · [11 个主题](architecture/v0.1/D03/diagrams.md#d03-topics) · [归档范围与核验](#d03-dialogue-figures)
 
 **最近验证**　[项目结构图文复验](#d03-structure-figures)通过，四张图配有源码入口和离线用例。[报告复查和终稿复验](#d03-report-final)通过。[独立讲解的离线核对](#d03-oral-checks)确认两项调用的状态变化，并复现了“有证据但答非所问”的情形。此前[真实模型闭环与指定 CLI 命令](#d03-live-results)分别通过。提示词 v3 下发生整轮拒绝，v4 下两次观察均核实模型自主发起一次根目录查询、实际执行、按 ID 回填和最终引用。另有[六个离线对照用例](#d03-live-proof-tests)。[双调用回放](#d03-ask-replay)两组均通过。根目录和子目录共 3 次 GET，两次根目录共 2 次 GET。两组的第二次模型请求都有 5 条消息，分别核对助手原文、调用顺序和两份结果。11 种临时故障均被检出。六包离线竞态测试、`go vet` 和 `make verify` 通过。此前的[错配实验](#d03-replay-boundary-tests)、[项目结构专项](#d03-readability-tests)和[进程测试](#d03-ask-cli-tests)另列。
 
@@ -18,7 +18,7 @@
 
 **D02 图文报告**　[章导读与六个小节](architecture/v0.1/D02/README.md) · [项目技术架构](architecture/v0.1/D02/README.md#architecture) · [详细工具调用图](architecture/v0.1/D02/README.md#sequence) · [单页复盘](architecture/v0.1/D02/review.md) · [22 条原则去向](architecture/v0.1/D02/review.md#principles)。[用户提问到回复](architecture/v0.1/D02/README.md#roundtrip)标出 D03 尚未接入的部分。
 
-**学习材料**　[D01 章导读](architecture/v0.1/D01/README.md) · [第二项参数截断的处理](architecture/v0.1/D01/05-response.md#batch) · [本章复盘与练习](architecture/v0.1/D01/review.md)。已对照 [D00 工程准备](#d00)、[D01 实现与变更](#d01-changes) 和[工程决策](DECISIONS.md)复核原因与影响。更多厂商的接入取舍见[多厂商设计时机](#d01-provider-design)。
+**学习材料**　[D01 题库与版本复验](#d01-report-qa) · [D01 章导读](architecture/v0.1/D01/README.md) · [第二项参数截断的处理](architecture/v0.1/D01/05-response.md#batch) · [本章复盘与练习](architecture/v0.1/D01/review.md)。已对照 [D00 工程准备](#d00)、[D01 实现与变更](#d01-changes) 和[工程决策](DECISIONS.md)复核原因与影响。更多厂商的接入取舍见[多厂商设计时机](#d01-provider-design)。
 
 **图文报告**　按新版 Skill [重写 D01 报告和六个技术小节](#d01-report-revision)。从[项目架构图](architecture/v0.1/D01/README.md#architecture)定位各层职责，或在[单页报告](architecture/v0.1/D01/review.md)中对照同一正常输入的三种变化。保留[此前的审稿记录](#d01-skill-checks)，产品验收不变。
 
@@ -3808,6 +3808,14 @@ SDK 默认重试可能让一次生成产生三次 HTTP 尝试，上层若只按�
 核对了 10 份 Markdown 的导航、锚点、固定版本源码位置、9 个 JSON 示例、13 条原则和 ADR-004 至 ADR-009。七张图均检查原尺寸和正文显示。将导读、六节和独立报告离线渲染，在 760 与 350 像素正文宽度下检查图片加载与折叠答案，窄屏可从报告的图前链接打开原图。
 
 本轮离线 `make verify`、四个包的非缓存测试和竞态测试、`go vet ./...` 均通过。沿用当日真实联调记录，未重发模型请求。读者独立掌握程度未测，博客网页与产品验收不变。
+
+<a name="d01-report-qa"></a>
+
+**D01 思考题与过程图补编 · 起点 `8c46915`**　按 D03 收尾新增的[协作约定](../AGENTS.md)复查 FR01。对照 `00b550c` 开工记录和 `ce18446` 之后的自测，两个第 2 题分别询问同名调用的编号与按名选择的证明，合并时保留两版。[21 个题目入口](architecture/v0.1/D01/questions.md)含开工画图、原自测、学习四问、六节变体、复盘和已有专题练习。[35 个设计追问](architecture/v0.1/D01/details.md)覆盖 33 项设计问答和两项选型备忘。新编号只用于查找。每题列实现依据、利弊和可替代的做法。七幅原图按历史快照核对，在[图解](architecture/v0.1/D01/figures.md)中区分当日入口与现行命令分发。
+
+**同一参数的两个独立入口**　临时 `go test -overlay` 在 RepoPilot 的 `192b08d` 和 `5614c5d` 导出快照分别调用自检与工具，再在 D03 收尾版复验。按 `{`、`{}`、`{"path":".."}`、`{"path":"."}` 的顺序，使用 [本地 HTTP 替身](../cmd/repopilot/doctor_test.go#L80) 让每次自检完成问候再收到一次点名回复，退出码为 3、0、0、0。另用 [目录读取替身](../internal/tools/list_tree_test.go#L29) 直接传相同的四组字节，返回 BAD_ARGS、BAD_ARGS、FORBIDDEN、OK，读取次数 0、0、0、1。两版分别一致。自检没有执行工具，工具实验没有访问 GitHub。图中两次 GET 的依据另见 [D02 回放](#d02-replay)。没有将实验代码加入产品。
+
+**增补后独立复查**　把查重、编号、协议与执行的结论逐项对回源码。修正了“对象必须非空”的歧义，明确两层分别检查 JSON 格式和解码后 map 是否为 nil。307 的 B 客户端题按场景推演，单客户端拒绝重定向才是原测试所验。修复一个空起始行和一个越界行号，并区分历史四种错误清单与 D02 新增的第五种。11 页按 390、1100 像素离线渲染，复核 8 组图、章节导航、题目三点结构、锚点和源码行号。历史 `192b08d` 四包离线测试、现行模型与自检专项竞态测试、核心契约竞态测试和 `make verify` 通过，未请求外部服务，未改博客。
 
 <a name="d01-blog-quality"></a>
 

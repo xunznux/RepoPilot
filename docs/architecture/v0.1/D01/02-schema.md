@@ -66,6 +66,8 @@ core.NewParamsOneOfByParams(map[string]*core.ParameterInfo{
 
 </details>
 
+[本节练习的三点解答](questions.md#q10) · [继续追问设计](details.md)
+
 ## 同一份参数定义为什么允许两种写法
 
 对 `path` 来说，一行字段描述已经够用。换一个更复杂的[组合约束](../../../../internal/core/tool_test.go#L66)，假设条数上限可以是 1 到 100 的整数，也可以是 null。JSON Schema 能用 `anyOf` 列出两种合法取值。如果每次遇到这样的条件都给 `ParameterInfo` 加字段，项目就得长期维护另一套规则语言。

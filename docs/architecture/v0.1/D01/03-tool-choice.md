@@ -116,6 +116,8 @@ RepoPilot 同样在 [AllowedToolNames](../../../../internal/core/model.go#L55) �
 
 </details>
 
+[本节练习的三点解答](questions.md#q11) · [Go 联合类型选型](questions.md#q12) · [继续追问设计](details.md)
+
 <a name="assertion"></a>
 
 ## 如果发错了策略，在哪里最先看得出来
