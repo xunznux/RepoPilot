@@ -10,8 +10,8 @@ const maxCachedObjects = 64
 
 // treeKey 的 sha 标识一棵树。提交到根树的映射另用 Revision，避免混用两类 SHA。
 type treeKey struct {
-	repo string
-	sha  string
+	repo string // 仓库全名，隔离不同仓库中 SHA 相同的对象。
+	sha  string // 根树或子树的对象 SHA，同仓多个提交可以共享。
 }
 
 // cachedRoot
@@ -21,19 +21,19 @@ type treeKey struct {
 // case：Eino 提交 2a53e467 对应根树 0c804213（均只展示前八位），后者交给 cachedTree。
 func (r *TreeReader) cachedRoot(ctx context.Context, revision Revision) (string, error) {
 	return r.roots.get(ctx, revision, func() (string, bool, error) {
-		sha, err := r.rootTreeSHA(ctx, revision.Repo, revision.SHA)
-		return sha, err == nil, err
+		rootSHA, err := r.rootTreeSHA(ctx, revision.Repo, revision.SHA)
+		return rootSHA, err == nil, err
 	})
 }
 
 // cachedTree
-// 输入：ctx 是请求上下文，repo 是仓库名，sha 是从提交或父树取得的树 SHA。
+// 输入：ctx 是请求上下文，repo 是仓库名，treeSHA 是从提交或父树取得的树 SHA。
 // 输出：只读的单层 gitTree 或读取错误。
 // 逻辑简述：按仓库和树 SHA 复用已校验的目录。截断响应只供本次等待的调用处理，后续查询可重新获取。
 // case：先列出 flow，再列出 flow/agent，第二次能复用根树和 flow 树，只需再读 agent 树。
-func (r *TreeReader) cachedTree(ctx context.Context, repo, sha string) (gitTree, error) {
-	return r.trees.get(ctx, treeKey{repo: repo, sha: sha}, func() (gitTree, bool, error) {
-		tree, err := r.readTree(ctx, repo, sha)
+func (r *TreeReader) cachedTree(ctx context.Context, repo, treeSHA string) (gitTree, error) {
+	return r.trees.get(ctx, treeKey{repo: repo, sha: treeSHA}, func() (gitTree, bool, error) {
+		tree, err := r.readTree(ctx, repo, treeSHA)
 		return tree, !tree.truncated, err
 	})
 }
@@ -41,8 +41,8 @@ func (r *TreeReader) cachedTree(ctx context.Context, repo, sha string) (gitTree,
 // objectCache 供 roots 和 trees 复用同一套逻辑，两张表各有自己的 Mutex 和容量上限。
 // 锁保护查表、登记和收尾，网络请求和等待都在锁外。当前并发预算下保留简单的互斥锁，选型见 ADR-019。
 type objectCache[K comparable, V any] struct {
-	mu    sync.Mutex
-	items map[K]*objectEntry[V]
+	mu    sync.Mutex            // 保护条目查询、登记与移除，加载和等待期间不持有锁。
+	items map[K]*objectEntry[V] // 按键保存进行中的加载和可复用的已完成结果。
 }
 
 // objectEntry 代表一次加载。只有登记该条目的调用能写入结果并关闭 ready。

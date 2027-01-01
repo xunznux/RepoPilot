@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="1110" viewBox="0 0 1280 1110" font-family="PingFang SC,Helvetica Neue,sans-serif"><title>谁把模型的一次请求变成可核验的回答？</title>
+<rect x="0" y="0" width="1280" height="1110" rx="0" fill="#fdfbf6" stroke="none" stroke-width="2"/>
+<text x="44" y="66" font-size="39" font-weight="650" text-anchor="start" fill="#173653" data-max="880">谁把模型的一次请求变成可核验的回答？</text>
+<text x="1236" y="63" font-size="23" font-weight="550" text-anchor="end" fill="#4a6580" data-max="365">D03  /  项目架构 · ask</text>
+<path d="M44 94 L1236 94" stroke="#ccd9e6" stroke-width="2" stroke-dasharray="none"/>
+<rect x="44" y="120" width="1192" height="72" rx="13" fill="#e7eff9" stroke="none" stroke-width="2"/>
+<text x="68" y="165" font-size="25" font-weight="620" text-anchor="start" fill="#173653" data-max="298">用户输入</text>
+<path d="M373 133 L373 179" stroke="#b7cce0" stroke-width="2" stroke-dasharray="none"/>
+<text x="398" y="165" font-size="25" font-weight="500" text-anchor="start" fill="#173653" data-max="816">cloudwego/eino   ·   锁定提交 2a53e46…   ·   定位 compose/</text>
+<path d="M640 192 L640 230" stroke="#245ca7" stroke-width="3.6" stroke-dasharray="none"/>
+<path d="M0,0 L-16,-8 L-16,8 Z" transform="translate(640 230) rotate(90)" fill="#245ca7"/>
+<rect x="44" y="230" width="1192" height="110" rx="14" fill="#173653" stroke="none" stroke-width="2"/>
+<text x="640" y="275" font-size="29" font-weight="620" text-anchor="middle" fill="#fff" data-max="1170">cmd/repopilot  ·  executeAsk</text>
+<text x="640" y="314" font-size="26" font-weight="480" text-anchor="middle" fill="#fff" data-max="1170">选中 repos.lock 记录，装配模型、注册表、工具和 GitHub 读取器</text>
+<path d="M310 340 L310 410" stroke="#245ca7" stroke-width="3.6" stroke-dasharray="none"/>
+<path d="M0,0 L-16,-8 L-16,8 Z" transform="translate(310 410) rotate(90)" fill="#245ca7"/>
+<text x="488" y="383" font-size="24" font-weight="520" text-anchor="middle" fill="#245ca7" data-max="510">Request  ·  问题与 Scope</text>
+<path d="M969 410 L969 340" stroke="#245ca7" stroke-width="3.6" stroke-dasharray="11 7"/>
+<path d="M0,0 L-16,-8 L-16,8 Z" transform="translate(969 340) rotate(-90)" fill="#245ca7"/>
+<text x="849" y="383" font-size="24" font-weight="520" text-anchor="middle" fill="#245ca7" data-max="510">Answer 与错误</text>
+<rect x="44" y="410" width="1192" height="110" rx="14" fill="#245ca7" stroke="none" stroke-width="2"/>
+<text x="640" y="455" font-size="29" font-weight="620" text-anchor="middle" fill="#fff" data-max="1170">internal/runtime/native  ·  Runtime.Run  →  runAndBuildAnswer  →  runLoop</text>
+<text x="640" y="494" font-size="26" font-weight="480" text-anchor="middle" fill="#fff" data-max="1170">保存本次历史、调用 ID、证据与余额。每次生成后判断下一步</text>
+<path d="M91 520 L91 624" stroke="#245ca7" stroke-width="3.6" stroke-dasharray="none"/>
+<path d="M0,0 L-16,-8 L-16,8 Z" transform="translate(91 624) rotate(90)" fill="#245ca7"/>
+<path d="M573 624 L573 520" stroke="#245ca7" stroke-width="3.6" stroke-dasharray="11 7"/>
+<path d="M0,0 L-16,-8 L-16,8 Z" transform="translate(573 520) rotate(-90)" fill="#245ca7"/>
+<text x="331" y="562" font-size="25" font-weight="520" text-anchor="middle" fill="#245ca7" data-max="510">①  Generate</text>
+<text x="331" y="600" font-size="25" font-weight="520" text-anchor="middle" fill="#4a6580" data-max="510">②  ToolCall 或候选</text>
+<path d="M705 520 L705 624" stroke="#245ca7" stroke-width="3.6" stroke-dasharray="none"/>
+<path d="M0,0 L-16,-8 L-16,8 Z" transform="translate(705 624) rotate(90)" fill="#245ca7"/>
+<path d="M1187 624 L1187 520" stroke="#245ca7" stroke-width="3.6" stroke-dasharray="11 7"/>
+<path d="M0,0 L-16,-8 L-16,8 Z" transform="translate(1187 520) rotate(-90)" fill="#245ca7"/>
+<text x="945" y="562" font-size="25" font-weight="520" text-anchor="middle" fill="#245ca7" data-max="510">③  Lookup → Execute</text>
+<text x="945" y="600" font-size="25" font-weight="520" text-anchor="middle" fill="#4a6580" data-max="510">④  ToolResult</text>
+<rect x="44" y="624" width="578" height="110" rx="14" fill="#e7eff9" stroke="none" stroke-width="2"/>
+<text x="333" y="669" font-size="28" font-weight="620" text-anchor="middle" fill="#173653" data-max="556">internal/model  ·  core.Model</text>
+<text x="333" y="708" font-size="25" font-weight="480" text-anchor="middle" fill="#173653" data-max="556">消息与厂商协议互转</text>
+<rect x="658" y="624" width="578" height="110" rx="14" fill="#e7eff9" stroke="none" stroke-width="2"/>
+<text x="947" y="669" font-size="28" font-weight="620" text-anchor="middle" fill="#173653" data-max="556">internal/tools  ·  core.Tool</text>
+<text x="947" y="708" font-size="25" font-weight="480" text-anchor="middle" fill="#173653" data-max="556">Registry 查找，ListTree 检查权限</text>
+<path d="M93 734 L93 826" stroke="#245ca7" stroke-width="3.6" stroke-dasharray="none"/>
+<path d="M0,0 L-16,-8 L-16,8 Z" transform="translate(93 826) rotate(90)" fill="#245ca7"/>
+<path d="M573 826 L573 734" stroke="#245ca7" stroke-width="3.6" stroke-dasharray="11 7"/>
+<path d="M0,0 L-16,-8 L-16,8 Z" transform="translate(573 734) rotate(-90)" fill="#245ca7"/>
+<text x="333" y="788" font-size="25" font-weight="520" text-anchor="middle" fill="#4a6580" data-max="510">每次生成发出独立的请求</text>
+<path d="M707 734 L707 826" stroke="#245ca7" stroke-width="3.6" stroke-dasharray="none"/>
+<path d="M0,0 L-16,-8 L-16,8 Z" transform="translate(707 826) rotate(90)" fill="#245ca7"/>
+<path d="M1187 826 L1187 734" stroke="#245ca7" stroke-width="3.6" stroke-dasharray="11 7"/>
+<path d="M0,0 L-16,-8 L-16,8 Z" transform="translate(1187 734) rotate(-90)" fill="#245ca7"/>
+<text x="947" y="788" font-size="25" font-weight="520" text-anchor="middle" fill="#4a6580" data-max="510">注入的 reader.ReadDir</text>
+<rect x="44" y="826" width="578" height="110" rx="14" fill="#fff" stroke="#b7cce0" stroke-width="2"/>
+<text x="333" y="871" font-size="28" font-weight="620" text-anchor="middle" fill="#173653" data-max="556">Chat 服务</text>
+<text x="333" y="910" font-size="25" font-weight="480" text-anchor="middle" fill="#173653" data-max="556">接收历史和工具声明，决定下一步</text>
+<rect x="658" y="826" width="578" height="110" rx="14" fill="#fff" stroke="#b7cce0" stroke-width="2"/>
+<text x="947" y="871" font-size="28" font-weight="620" text-anchor="middle" fill="#173653" data-max="556">internal/source/github</text>
+<text x="947" y="910" font-size="25" font-weight="480" text-anchor="middle" fill="#173653" data-max="556">TreeReader 查缓存，缺失时请求 API</text>
+<rect x="44" y="978" width="1192" height="72" rx="13" fill="#dff3eb" stroke="none" stroke-width="2"/>
+<text x="68" y="1023" font-size="25" font-weight="620" text-anchor="start" fill="#086853" data-max="298">下一次 Generate</text>
+<path d="M373 991 L373 1037" stroke="#b7cce0" stroke-width="2" stroke-dasharray="none"/>
+<text x="398" y="1023" font-size="25" font-weight="500" text-anchor="start" fill="#086853" data-max="816">保留 assistant 调用，带上同号 tool 消息。最终核验 E1。</text>
+</svg>

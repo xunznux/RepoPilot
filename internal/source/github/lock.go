@@ -16,21 +16,21 @@ import (
 
 // Revision 只包含可在 doctor 报告中展示的仓库标识。
 type Revision struct {
-	Repo string `json:"repo"`
-	SHA  string `json:"sha"`
+	Repo string `json:"repo"` // 仓库标识，清单加载后只允许 cloudwego/eino 和 Tencent/WeKnora。
+	SHA  string `json:"sha"`  // 清单锁定的提交号，要求 40 位小写十六进制。
 }
 
 // Repository 保存校验后的相对路径规则。目录规则保留末尾的斜杠。
 type Repository struct {
-	Revision
-	Allow        []string
-	IndexInclude []string
+	Revision              // 规范化的仓库名及已校验的提交号。
+	Allow        []string // 清单允许读取的文件和目录，构成任务授权的上限。
+	IndexInclude []string // 实际允许入库的路径规则，空列表表示不入库。
 }
 
 type lockEntry struct {
-	Revision
-	Allow        []string       `json:"allow"`
-	IndexInclude jsontext.Value `json:"index_include"`
+	Revision                    // 原始仓库标识和提交号，待规范化和校验。
+	Allow        []string       `json:"allow"`         // 原始读取规则，保留顺序以便定位冲突。
+	IndexInclude jsontext.Value `json:"index_include"` // 原始入库规则，省略时继承 allow，[] 禁用入库，null 无效。
 }
 
 var fullSHA = regexp.MustCompile(`^[0-9a-f]{40}$`)
@@ -48,8 +48,8 @@ func LoadLock(dir string) ([]Repository, error) {
 	defer f.Close()
 
 	var lock struct {
-		Version int         `json:"schema_version"`
-		Repos   []lockEntry `json:"repos"`
+		Version int         `json:"schema_version"` // 清单格式版本，目前只接受 1。
+		Repos   []lockEntry `json:"repos"`          // 按原始顺序排列的仓库配置，两个授权仓库各一项。
 	}
 	// 拼错 index_include 会使范围意外继承 allow。拒绝未知字段、重复键和多份 JSON。
 	// 解码错误可能包含原文，不把用户提供的字段名或内容写入诊断。

@@ -93,9 +93,9 @@ func TestGenerateText(t *testing.T) {
 
 func TestGenerateNamedTool(t *testing.T) {
 	for _, tc := range []struct {
-		name    string
-		call    string
-		wantErr bool
+		name    string // 按名调用的响应校验场景。
+		call    string // 放进 tool_calls 数组的一项 JSON，模拟服务端返回的调用。
+		wantErr bool   // 为真时应拒绝整条消息并返回 errInvalidResponse。
 	}{
 		{
 			name: "按名请求并保留服务端调用 ID 和实参",
@@ -128,7 +128,7 @@ func TestGenerateNamedTool(t *testing.T) {
 				core.WithToolChoice(core.ToolChoiceForced, "list_tree"),
 			)
 			if tc.wantErr {
-				if !errors.Is(err, errInvalidResponse) || !reflect.DeepEqual(got, core.Message{}) {
+				if !errors.Is(err, core.ErrInvalidModelResponse) || !reflect.DeepEqual(got, core.Message{}) {
 					t.Fatalf("应拒绝整条消息并返回响应校验错误，得到 %v", err)
 				}
 				return
@@ -171,10 +171,10 @@ func TestGenerateBeforeSend(t *testing.T) {
 
 func TestGenerateFailures(t *testing.T) {
 	for _, tc := range []struct {
-		name        string
-		status      int
-		contentType string
-		body        string
+		name        string // 模型请求失败的场景。
+		status      int    // 模拟 HTTP 状态码，429 表示限流，200 仍需校验响应格式和内容。
+		contentType string // 响应媒体类型，使用 application/json 或故意设置的异常类型。
+		body        string // 本地服务返回的正文，错误信息不得回显其中的敏感内容。
 	}{
 		{"限流不自动重试", http.StatusTooManyRequests, "application/json", `{"error":{"message":"private-detail"}}`},
 		{"响应头不回显", http.StatusOK, "text/private-detail", "private-detail"},

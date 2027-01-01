@@ -1,0 +1,17 @@
+sequenceDiagram
+    participant A as RepoPilot 应用
+    participant M as 模型服务
+    participant T as list_tree
+    participant G as GitHub
+
+    A->>M: 第一次 Generate，提出用户问题
+    M-->>A: assistant，包含 call_001
+    Note over A,M: 第一次 HTTP 请求结束
+
+    A->>T: Execute(ctx, scope, args)
+    T->>G: 查询锁定提交与根树
+    G-->>T: 返回目录数据
+    T-->>A: ToolResult，包含 compose/
+
+    Note over A: 已经持有真实目录证据
+    Note over M: 尚未收到工具执行结果

@@ -38,3 +38,24 @@ render_repopilot_example --check && render_repopilot_example --out "$work/d01.ht
 - 网页图用 `div.diagram`，用 `.box` 嵌套说明包含，`.down` 写方向和动作，`.pair` 比较两项。`.symbol` 只在技术视图标技术名。发送与返回可用 `.exchange`、`.send` 和 `.reply`。判断用 `.fork`。直接子项每轮按 `.box` 条件、`.warn` 停止原因、`.down` 继续条件排列，最后接 `.ok` 结果。
 - 外部原图只用本次核实可公开的 PNG、JPEG 或 WebP。写 `<img src="flow.png" alt="第二项参数截断时，适配器退回整条消息">`，命令加 `--images` 指向单独的图片目录，文件名不含路径。替代文本说明图中实际关系。简单几何可用内联 SVG，带 `viewBox` 和具体 `aria-label`，纯装饰可用 `aria-hidden="true"`。长文字用可换行的 HTML。
 - 看得见的内容只留读者需要的事实。图片、标题、摘要、页面源码也要排查内部路径、原始会话、密钥、个人评价和编辑痕迹。
+
+<a name="series"></a>
+
+## 同目录系列与双向对照
+
+整组双视图一起交付时，为每篇的预检和生成传入同一份有序书目，例如 `--chapter D01=模型自检 --chapter D02=目录授权 --chapter D03=查证与回答`。按日编号写到同一目录的 `d01.html` 等文件。篇首、篇尾可直接换篇，技术视图仍进入技术视图。只交单页时省略此选项。
+
+交付前按书目顺序运行下列检查，传入全部实际成品。另按[读者验收](review.md)检查实页中的标签、跳转和事实。
+
+```sh
+python3 -B .agents/skills/blog-series/scripts/check_series.py \
+  docs/blog/repopilot/d01.html docs/blog/repopilot/d02.html docs/blog/repopilot/d03.html
+```
+
+- 两幅对照图各设唯一的 `id`，在 `figure` 上加 `data-peer="对方的图锚点"`，省略井号。两图必须互指。渲染器在图注后插入普通链接，禁用脚本也能跳。只对真正对应的图使用，正文里保留指向实现小节的说明。单视图去掉配对属性和跨视图链接。
+- `.diagram.layers` 下每个 `.layer` 用 `strong` 写职责、`div` 写分工。编号全局链路用 `.diagram.trace` 下的 `.step`，同样两段，自动编号。职责图不能仅凭上下排列表示调用。
+- `.diagram.wires` 的每个 `.wire` 放调用者 `strong`、带两个 `span` 的 `.across`、实际接收者 `strong`。两个标签依次是请求和返回。见[方法调用样例](../assets/example-body.html)。窄屏从上往下发出，返回朝上。
+- 对照一项输入可在 `.diagram` 内放 `.cases`，以 `aria-label` 说明修改条件。每种情况用一个直接子项 `.case`。成对图内用 `data-case="root"` 这样的短名区分条件，两个视图短名和顺序一致，按钮可各用适合本视图的说法。首个 `strong` 写简短条件，其后写变化和结果。所有例子在生成时写入，页面脚本只切换显示。标清推演或回放，保留能判断后果的正文。切换标签不写成真实执行按钮。
+- 调用关系可用 `.diagram.topology`。上下两个 `.hub` 之间插入 `.traffic`，用两个 `span` 分别写发出内容和交回内容。两个分支有同一上层时，放入 `.branches` 的两个直接子项中。共享存储、先后顺序不画成调用关系。
+- [四方时序样例](../../../../docs/blog/repopilot/d03.html#tech-fig-sequence)在 `.lifelines` 下依次写四个 `strong` 列头。按时间逐行放 `div`，`.edge-ab`、`.edge-bc`、`.edge-bd` 选两列，`.out` 朝右，`.in` 朝左。`.at-b`、`.at-c` 只表示本列动作。每行的 `small` 写双方和方向，手机展开为文字。跨栏用 `span` 包住标签，避免背景线穿过字。角色数量或交接不同就按真实关系重画。
+- 从旧成品取回片段时只取两个 `article` 的内部，去掉生成的 `.peer` 链接和表格容器的 `tabindex`。已内嵌的原图用核实过的图片文件重新指定。比较新旧锚点及人工修订，预检和输出须使用同一批片段。

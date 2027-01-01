@@ -1,0 +1,12 @@
+flowchart TD
+    A["接收本轮完整 ToolCalls"] --> B["validateToolCallIDs"]
+    B --> C{"同轮 ID 全部合法？"}
+    C -->|否| D["返回缺失或同轮重复错误"]
+    C -->|是| E["遍历本轮调用，查询 seenIDs"]
+    E --> F{"存在历史重复 ID？"}
+    F -->|是| G["返回跨轮重复错误"]
+    F -->|否| H["必要时初始化 seenIDs"]
+    H --> I["统一登记本轮全部 ID"]
+    I --> J["返回 nil"]
+    D --> K["历史集合保持不变"]
+    G --> K

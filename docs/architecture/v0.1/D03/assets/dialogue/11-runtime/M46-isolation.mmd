@@ -1,0 +1,19 @@
+flowchart TD
+    R[可复用 Runtime]
+
+    R --> M[Model]
+    R --> T[Registry]
+    R --> S[只读 ToolSpecs]
+
+    R --> A[Run A]
+    R --> B[Run B]
+
+    A --> A1[taskState A]
+    B --> B1[taskState B]
+
+    A1 --> A2["Scope A<br/>Messages A<br/>seenIDs A<br/>Evidence A<br/>工具余额 0"]
+
+    B1 --> B2["Scope B<br/>Messages B<br/>seenIDs B<br/>Evidence B<br/>工具余额 12"]
+
+    A2 --> A3["call_001 → E1<br/>仅允许收尾"]
+    B2 --> B3["call_001 → E1<br/>允许继续执行"]

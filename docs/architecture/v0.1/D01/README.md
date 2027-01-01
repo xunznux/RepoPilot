@@ -6,6 +6,8 @@
 
 > [第一篇](../README.md) · [FR01 / D01](../../../feishu/TECHNICAL_PLAN.md#d01) · 工程基线 `3a83d71` → 产品代码 `192b08d`。报告依据[后续验收记录](../../../PROGRESS.md#d01-report-revision)修订。`v0.1` 是阶段目标。
 
+[思考题与变体](questions.md) · [35 个设计追问](details.md) · [过程图与版本对照](figures.md)
+
 [单页读完整章](review.md) · [项目架构](#architecture) · [逐节阅读](#sections) · [四组推演](review.md#practice)
 
 ## 从终端里的一行结果倒推
@@ -30,9 +32,11 @@
 
 **中间的蓝条是一处调用。** `internal/core` 给双方约定一条消息怎样表示，以及生成一次回复要提供什么。Go 接口 `core.Model` 的 `Generate` 方法由 `internal/model` 的 [(*chatModel).Generate](../../../../internal/model/generate.go#L24) 实现。调用这个接口就进入该方法。方法内部先组装请求，再调用官方 Go 客户端库（SDK）发出请求，最后把服务的回复转回核心消息。三步中任一步失败，后续步骤都会跳过。
 
-**从下往上看信息如何减少。** 按名探测拿到 `core.Message` 时还能逐项检查函数名、编号和参数。通过后，它只把这一轮的模型 ID 交回 `probeChat`。随后 [run](../../../../cmd/repopilot/main.go#L59) 补上版本、状态和未启用能力，写出脱敏报告。调用参数留在这次处理的内存中，报告里找不到它们。
+**从下往上看信息如何减少。** 按名探测拿到 `core.Message` 时还能逐项检查函数名、编号和参数。通过后，它只把这一轮的模型 ID 交回 `probeChat`。随后 D01 的 `run`（现由 [runDoctor](../../../../cmd/repopilot/main.go#L63-L105) 负责）补上版本、状态和未启用能力，写出脱敏报告。调用参数留在这次处理的内存中，报告里找不到它们。
 
 D00 已有工程检查和 `repos.lock`。D01 新增图里的 Go 入口、运行时清单校验和模型适配。D02 才会给工具提供受限的读取能力，D03 再让程序把结果按调用编号交回模型。两步都在当前图的终点之外。
+
+**回看今天的入口**　[调用链](../../../PROJECT_STRUCTURE.md#doctor)里的 `runCLI` 将自检分给 `runDoctor`。点名探测现在复用目录工具的声明，依然不执行工具。若要对照空对象、越界路径和合法根目录从哪一步开始分流，请看[跨章参数对照](figures.md#arguments)。
 
 窄屏上可以单独打开[架构原图](assets/doctor-architecture.png)放大查看。
 
@@ -56,7 +60,7 @@ D00 已有工程检查和 `repos.lock`。D01 新增图里的 Go 入口、运行�
 <details>
 <summary>本章对照的实现版本</summary>
 
-Markdown 中的仓内链接按照 `192b08d` 定位。下列三个本地仓库只作开发对照，引用固定提交。Eino 和 WeKnora 的产品读取范围仍由 [repos.lock](../../../../repos.lock) 决定。
+讲解以 `192b08d` 的自检为准。仓内相对链接指向当前检出版本，行号按 D03 收尾提交 `d4fd1d6` 复核。核对原始入口可用 `git show 192b08d:cmd/repopilot/main.go`。下列三个本地仓库只作开发对照，引用固定提交。Eino 和 WeKnora 的产品读取范围仍由 [repos.lock](../../../../repos.lock) 决定。
 
 | 仓库 | 实际阅读提交 | 借鉴的部分 |
 | --- | --- | --- |

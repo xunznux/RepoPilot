@@ -1,0 +1,38 @@
+flowchart TD
+    CLI[cmd/repopilot] -.待接入.-> R
+
+    subgraph Core["internal/core · 公共契约"]
+        R[Runtime 接口]
+        Q[Request]
+        A[Answer]
+        M[Model 接口]
+        T[Tool 接口]
+    end
+
+    subgraph Native["internal/runtime/native"]
+        N[NewRuntime]
+        RT[Runtime.Run]
+        S[taskState]
+        RUN[run]
+        LOOP[runLoop]
+        TR[runToolRound]
+
+        N --> RT
+        RT --> S
+        S --> RUN
+        RUN --> LOOP
+        LOOP --> TR
+        TR --> LOOP
+    end
+
+    R -.实现.-> RT
+    Q --> RT
+    RUN --> A
+
+    LOOP --> M
+    M --> SDK[模型适配器]
+
+    TR --> REG[Registry.Lookup]
+    REG --> T
+    T --> LT[list_tree]
+    LT --> GH[GitHub TreeReader]

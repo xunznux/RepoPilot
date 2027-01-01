@@ -1,0 +1,13 @@
+flowchart LR
+    A["core.Evidence<br/>内部完整对象"] --> B{"显式选择字段"}
+
+    B --> C["ID、Kind、Repo<br/>SHA、Path、Text"]
+    B --> D["Blob、URL、Symbol<br/>排名、分数等"]
+
+    C --> E["treeMessageEvidence"]
+    E --> F["模型上下文"]
+
+    D --> G["保留在应用内部"]
+
+    style C fill:#dcfce7,stroke:#16a34a
+    style G fill:#f1f5f9,stroke:#64748b

@@ -3,7 +3,7 @@
 
 <h2 id="project-overview">一次自检，为什么先问好</h2>
 <p>本机先核对连接设置和允许查看的项目清单。清单有误就停下。通过后，自检程序依次发出两个预先写好的问题。沿虚线看两次分别收回了什么。</p>
-<figure data-architecture="overview">
+<figure id="business-checks" data-peer="checks" data-architecture="overview">
   <div class="diagram">
     <div class="exchange">
       <div class="box"><strong>你的电脑</strong><small>启动自检，核对设置和清单</small></div>
@@ -22,7 +22,7 @@
 
 <h2 id="project-request">谁告诉模型要怎么查</h2>
 <p>根目录就是存放项目文件的最外层。第②步，程序指定模型用“列目录”这个工具。谁负责传话，谁记得最初的要求？</p>
-<figure data-architecture="calls">
+<figure id="business-calls" data-peer="calls" data-architecture="calls">
   <div class="diagram">
     <div class="box"><strong>本机的自检程序</strong><small>选定“列目录”，记住这个名字</small></div>
     <div class="down">↓ 请本机的收发程序代为提问</div>
@@ -41,7 +41,7 @@
 
 <h2 id="project-queries">一条回复里有两项查询</h2>
 <p>假设模型在第二次回复里提出，想查根目录和里面的文档目录。两项都叫“列目录”，本机靠什么认出第二项？</p>
-<figure data-architecture="flow">
+<figure id="business-values" data-peer="values" data-architecture="flow">
   <div class="diagram">
     <div class="label">模型的一条回复 · 举例</div>
     <div class="pair">
@@ -59,7 +59,7 @@
 
 <h2 id="project-failure">第二项有错，第一项还能交出去吗</h2>
 <p>从完整回复出发，每次只改第二项。一次删掉填写内容的后半截，另一次只把工具名换成“读文件”。假设其他检查都通过，第③步能收到什么？</p>
-<figure data-architecture="decision">
+<figure id="business-stop" data-peer="stop" data-architecture="decision">
   <div class="diagram">
     <div class="fork">
       <div class="box"><strong>收发程序</strong><small>两项的填写内容都能读完整吗？</small></div>

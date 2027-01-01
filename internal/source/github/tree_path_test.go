@@ -39,7 +39,10 @@ func TestTreeReaderSubdirectory(t *testing.T) {
 		agent = "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
 		react = "ffffffffffffffffffffffffffffffffffffffff"
 	)
-	steps := []struct{ uri, body string }{
+	steps := []struct {
+		uri  string // 该步预期的 API 路径，相对于 /repos/{owner}/{repo}/。
+		body string // 模拟提交或当前层目录的 JSON 响应。
+	}{
 		{"commits/" + repo.SHA, commitJSON(repo.SHA)},
 		{"git/trees/" + testRootSHA, `{"sha":"` + testRootSHA + `","truncated":false,"tree":[
 			{"path":"flow_extra","type":"tree","mode":"040000","sha":"` + testItemSHA + `"},
@@ -54,9 +57,11 @@ func TestTreeReaderSubdirectory(t *testing.T) {
 			{"path":"callback.go","type":"blob","mode":"100644","sha":"` + testItemSHA + `"}]}`},
 	}
 	for _, tc := range []struct {
-		dir, code, text string
-		requests        int
-		truncated       bool
+		dir       string // 工具收到的原始目录参数。
+		code      string // 预期状态，OK 表示列举成功，FORBIDDEN 表示拒绝访问。
+		text      string // 预期可见的直接子项，空串表示没有证据。
+		requests  int    // 应沿目标路径发出的 GET 次数，越权时为零。
+		truncated bool   // 预期工具结果是否保留了目标目录的截断标记。
 	}{
 		{"flow/agent/react", "OK", "callback.go", 5, true},
 		{"flow/agent", "OK", "react/", 4, false},
@@ -106,11 +111,12 @@ func TestTreeReaderStopsAtAncestor(t *testing.T) {
 		link = `{"path":"sub","type":"blob","mode":"120000","sha":"` + testRootSHA + `"}`
 	)
 	for _, tc := range []struct {
-		name, entries string
-		truncated     bool
-		status        int
-		cause         error
-		code          string
+		name      string // 查询在祖先目录停止的场景。
+		entries   string // 模拟 schema 目录的 tree 数组内容，不含外层方括号。
+		truncated bool   // 上游是否截断祖先目录，读取器和工具都应保留此标记。
+		status    int    // 第三次 GET 的 HTTP 状态，200 成功，403 拒绝访问，504 网关超时。
+		cause     error  // 预期的读取器错误，祖先截断时通过标记说明原因，错误为 nil。
+		code      string // 工具预期返回 UNAVAILABLE 不可用、FORBIDDEN 拒绝访问或 TIMEOUT 超时，调用方取消时为空串。
 	}{
 		{"只有相似前缀", `{"path":"sub_extra","type":"tree","mode":"040000","sha":"` + testRootSHA + `"}`, false, 200, fs.ErrNotExist, "UNAVAILABLE"},
 		{"普通文件", `{"path":"sub","type":"blob","mode":"100644","sha":"` + testRootSHA + `"}`, false, 200, fs.ErrInvalid, "UNAVAILABLE"},

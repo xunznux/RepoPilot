@@ -15,8 +15,8 @@ const (
 )
 
 type listTreeAccess struct {
-	Mode     accessMode
-	Children []string // 仅部分可见时使用。候选按名称排序去重，目录保留末尾的 /。
+	Mode     accessMode // accessDenied 拒绝列举，accessPartial 仅展示授权路径上的子项，accessFull 允许列举本层所有合法文件和目录。
+	Children []string   // 仅部分可见时使用。候选按名称排序去重，目录保留末尾的 /。
 }
 
 // checkListTreePermission

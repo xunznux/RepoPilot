@@ -1,0 +1,13 @@
+flowchart TD
+    A[用户输入] --> B[prepareAsk]
+    B --> C{参数是否合法}
+    C -->|否| D[errAskUsage]
+    C -->|是| E[LoadLock 加载并校验清单]
+    E -->|失败| F[返回清单错误]
+    E -->|成功| G{仓库与 SHA 是否匹配同一条记录}
+    G -->|否| H[errAskRevision]
+    G -->|是| I[提取锁定记录]
+    I --> J[复制路径授权规则]
+    J --> K[构造 askInput]
+    K -.下一步.-> L[装配模型和工具]
+    L -.-> M[调用原生 ReAct 循环]

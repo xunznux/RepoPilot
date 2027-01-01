@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="994" viewBox="0 0 1280 994" role="img" aria-labelledby="title desc">
+<title id="title">读锁下没找到，拿到写锁还要再查吗？</title>
+<desc id="desc">RWMutex 加双重检查锁定仅做过临时实验。放开读锁后其他调用可能先占位，所以只有写锁下仍未命中才允许登记和加载。产品使用 Mutex。</desc>
+<defs>
+<style>text{font-family:"PingFang SC","Noto Sans CJK SC",sans-serif}</style>
+<marker id="a245ca7" orient="auto" markerUnits="userSpaceOnUse" markerWidth="17" markerHeight="18" refX="15" refY="9"><path d="M0 1 16 9 0 17Z" fill="#245ca7"/></marker>
+<marker id="a98410f" orient="auto" markerUnits="userSpaceOnUse" markerWidth="17" markerHeight="18" refX="15" refY="9"><path d="M0 1 16 9 0 17Z" fill="#98410f"/></marker>
+<marker id="a006a52" orient="auto" markerUnits="userSpaceOnUse" markerWidth="17" markerHeight="18" refX="15" refY="9"><path d="M0 1 16 9 0 17Z" fill="#006a52"/></marker>
+<marker id="a4c657d" orient="auto" markerUnits="userSpaceOnUse" markerWidth="17" markerHeight="18" refX="15" refY="9"><path d="M0 1 16 9 0 17Z" fill="#4c657d"/></marker>
+</defs>
+<rect x="0" y="0" width="1280" height="994" rx="0" fill="#fdfbf6" stroke="none" stroke-width="2"/>
+<text x="44" y="65" font-size="39" font-weight="700" fill="#173653" text-anchor="start">读锁下没找到，拿到写锁还要再查吗？</text>
+<text x="1236" y="62" font-size="24" font-weight="550" fill="#4c657d" text-anchor="end">D02  /  06  ·  备选方案</text>
+<path d="M44 94 L1236 94" fill="none" stroke="#b7cdea" stroke-width="2"/>
+<text x="640" y="146" font-size="25" font-weight="550" fill="#4c657d" text-anchor="middle">双重检查锁定（DCL） ·  只做过临时实验，产品保留 sync.Mutex。</text>
+<rect x="44" y="181" width="1192" height="77" rx="14" fill="#173653" stroke="none" stroke-width="2"/>
+<text x="640" y="228.5" font-size="26" font-weight="700" fill="#fff" text-anchor="middle">对照当前实现  ·  Mutex 一次加锁就完成查表和必要的登记，随后解锁。</text>
+<text x="44" y="314" font-size="27" font-weight="700" fill="#98410f" text-anchor="start">RWMutex  ·  未采用</text>
+<path d="M345 306 L1236 306" fill="none" stroke="#b7cdea" stroke-width="2"/>
+<rect x="44" y="350" width="612" height="98" rx="14" fill="#e8eff8" stroke="none" stroke-width="2"/>
+<text x="350" y="389" font-size="27" font-weight="700" fill="#173653" text-anchor="middle">RLock　第一次查表　RUnlock</text>
+<text x="350" y="425" font-size="25" font-weight="500" fill="#173653" text-anchor="middle">先释放读锁，才能申请写锁。</text>
+<path d="M656 399 L817 399" fill="none" stroke="#245ca7" stroke-width="3" marker-end="url(#a245ca7)"/>
+<text x="736" y="382" font-size="24" font-weight="650" fill="#245ca7" text-anchor="middle">命中</text>
+<rect x="818" y="350" width="418" height="98" rx="14" fill="#e8eff8" stroke="none" stroke-width="2"/>
+<text x="1027" y="389" font-size="26" font-weight="700" fill="#173653" text-anchor="middle">锁外等 ready</text>
+<text x="1027" y="425" font-size="24" font-weight="500" fill="#173653" text-anchor="middle">也可因自己的 ctx 取消退出</text>
+<path d="M350 448 L350 581" fill="none" stroke="#245ca7" stroke-width="3" marker-end="url(#a245ca7)"/>
+<text x="375" y="489" font-size="25" font-weight="650" fill="#245ca7" text-anchor="start">未命中</text>
+<text x="375" y="535" font-size="25" font-weight="650" fill="#98410f" text-anchor="start">在这段间隙，另一个调用可能已登记同一个键。</text>
+<rect x="44" y="582" width="612" height="98" rx="14" fill="#e8eff8" stroke="none" stroke-width="2"/>
+<text x="350" y="621" font-size="27" font-weight="700" fill="#173653" text-anchor="middle">Lock　拿到写锁，第二次查表</text>
+<text x="350" y="657" font-size="25" font-weight="500" fill="#173653" text-anchor="middle">需要确认此刻有没有人先占位。</text>
+<path d="M656 631 L817 631" fill="none" stroke="#245ca7" stroke-width="3" marker-end="url(#a245ca7)"/>
+<text x="736" y="614" font-size="24" font-weight="650" fill="#245ca7" text-anchor="middle">命中</text>
+<rect x="818" y="582" width="418" height="98" rx="14" fill="#e8eff8" stroke="none" stroke-width="2"/>
+<text x="1027" y="621" font-size="26" font-weight="700" fill="#173653" text-anchor="middle">Unlock 后再等 ready</text>
+<text x="1027" y="657" font-size="24" font-weight="500" fill="#173653" text-anchor="middle">同样允许自己的 ctx 取消</text>
+<path d="M350 680 L350 771" fill="none" stroke="#245ca7" stroke-width="3" marker-end="url(#a245ca7)"/>
+<text x="375" y="736" font-size="25" font-weight="650" fill="#245ca7" text-anchor="start">仍未命中</text>
+<rect x="44" y="772" width="1192" height="100" rx="14" fill="#dff3eb" stroke="none" stroke-width="2"/>
+<text x="640" y="812" font-size="27" font-weight="700" fill="#006a52" text-anchor="middle">登记新条目，Unlock 后由 fill 加载并通知等待者</text>
+<text x="640" y="848" font-size="25" font-weight="500" fill="#006a52" text-anchor="middle">需要访问 GitHub 时，网络等待仍放在锁外。</text>
+<rect x="44" y="906" width="1192" height="62" rx="14" fill="#fce8cf" stroke="none" stroke-width="2"/>
+<text x="640" y="946" font-size="25" font-weight="700" fill="#98410f" text-anchor="middle">若第二次不查表，后来的调用可能覆盖已有条目，导致同一棵树被请求两次。</text>
+</svg>

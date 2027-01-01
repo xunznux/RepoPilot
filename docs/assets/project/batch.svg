@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="767" viewBox="0 0 1280 767" font-family="PingFang SC,Helvetica Neue,Microsoft YaHei,Noto Sans CJK SC,sans-serif" stroke-linecap="round" stroke-linejoin="round" role="img" aria-labelledby="title description">
+  <title id="title">多一个斜杠，为什么整轮被拒？</title>
+  <desc id="description">两次离线回放都先列根目录。第二项传 compose 时整轮完成，模型收到 E1 和 E2。传 compose/ 时在读取子树前被拒绝，两条结果都不会回填。</desc>
+  <defs>
+    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M0 32V0H32" fill="none" stroke="#d2dacc" stroke-width="1.2" opacity=".48"/>
+    </pattern>
+    <marker id="go" markerWidth="16" markerHeight="16" refX="14" refY="8" orient="auto" markerUnits="userSpaceOnUse"><path fill="#245ca7" d="M1 1L15 8L1 15Z"/></marker>
+  </defs>
+  <rect x="0" y="0" width="1280" height="767" rx="0" fill="#fdfbf6" stroke="none" stroke-width="2.5"/>
+  <rect x="0" y="0" width="1280" height="767" rx="0" fill="url(#grid)" stroke="none" stroke-width="2.5"/>
+  <g id="heading">
+    <g transform="translate(41 26) scale(1.2500)" aria-hidden="true">
+      <path d="M5 48V13Q5 9 10 9H24L30 16H49Q54 16 54 21V49Z" stroke="#173653" stroke-width="3" fill="#f6ad46"/>
+      <path d="M4 48L11 25H60L53 49Q52 52 48 52H8Q5 52 4 48Z" stroke="#173653" stroke-width="3" fill="#bad7fc"/>
+      <circle cx="36" cy="36" r="11" fill="#fffefb" stroke="#173653" stroke-width="3"/>
+      <path d="M44 44L56 56" stroke="#173653" stroke-width="5" fill="none"/>
+    </g>
+    <path d="M588 85q106.56 -8 222 -3" stroke="#ffd18a" stroke-width="12" fill="none"/>
+    <text x="143" y="80" font-size="45" font-weight="700" text-anchor="start" fill="#173653">多一个斜杠，为什么整轮被拒？</text>
+  </g>
+  <text x="1221" y="73" font-size="25" font-weight="600" text-anchor="end" fill="#435f78">list_tree  ·  离线对照</text>
+  <g id="common-first-call">
+    <rect x="49" y="123" width="1182" height="121" rx="16" fill="#e7f2ff" stroke="#648fcd" stroke-width="2.5"/>
+    <g transform="translate(73 148) scale(1.0625)" aria-hidden="true">
+      <path d="M5 48V13Q5 9 10 9H24L30 16H49Q54 16 54 21V49Z" stroke="#173653" stroke-width="3" fill="#f6ad46"/>
+      <path d="M4 48L11 25H60L53 49Q52 52 48 52H8Q5 52 4 48Z" stroke="#173653" stroke-width="3" fill="#bad7fc"/>
+      <circle cx="36" cy="36" r="11" fill="#fffefb" stroke="#173653" stroke-width="3"/>
+      <path d="M44 44L56 56" stroke="#173653" stroke-width="5" fill="none"/>
+    </g>
+    <text x="167" y="176" font-size="30" font-weight="700" text-anchor="start" fill="#245ca7">第一项  call_001</text>
+    <text x="167" y="215" font-size="27" font-weight="600" text-anchor="start" fill="#173653">path = "."</text>
+    <path d="M427 184h75" stroke="#245ca7" stroke-width="4" fill="none" marker-end="url(#go)"/>
+    <text x="535" y="176" font-size="30" font-weight="700" text-anchor="start" fill="#173653">读取根目录，清单中有 compose/</text>
+    <text x="535" y="216" font-size="26" font-weight="550" text-anchor="start" fill="#173653">暂存 E1，等待同轮的第二项</text>
+  </g>
+  <g id="second-call">
+    <path d="M640 246V284" stroke="#245ca7" stroke-width="4" fill="none"/>
+    <path d="M640 284H345Q333 284 333 296V330" stroke="#245ca7" stroke-width="4" fill="none" marker-end="url(#go)"/>
+    <path d="M640 284H935Q947 284 947 296V330" stroke="#245ca7" stroke-width="4" fill="none" marker-end="url(#go)"/>
+    <rect x="496" y="263" width="288" height="44" rx="11" fill="#fdfbf6" stroke="none" stroke-width="2.5"/>
+    <text x="640" y="294" font-size="27" font-weight="700" text-anchor="middle" fill="#245ca7">第二项  call_002</text>
+  </g>
+  <g id="accepted">
+    <rect x="49" y="334" width="568" height="381" rx="16" fill="#e3f6ee" stroke="#52a190" stroke-width="2.5"/>
+    <rect x="73" y="358" width="520" height="72" rx="11" fill="#fff" stroke="none" stroke-width="2.5"/>
+    <g transform="translate(99.5 367.5) scale(0.8281)" aria-hidden="true">
+      <path d="M32 4Q42 11 55 13V28Q53 49 32 59Q10 49 9 28V13Q22 11 32 4Z" stroke="#173653" stroke-width="3" fill="#fffefb"/>
+      <path d="M32 11Q40 16 48 18V29Q46 43 32 51Q17 43 16 29V18Q24 16 32 11Z" stroke="none" stroke-width="3" fill="#a1e0c6"/>
+      <path d="M22 31L29 38 43 23" stroke="#173653" stroke-width="4" fill="none"/>
+    </g>
+    <text x="353" y="406" font-size="35" font-weight="700" text-anchor="middle" fill="#08705e">path = "compose"</text>
+    <text x="333" y="478" font-size="28" font-weight="650" text-anchor="middle" fill="#173653">通过授权，读取子树并暂存 E2</text>
+    <path d="M89 511h488" stroke="#52a190" stroke-width="2" fill="none" stroke-dasharray="5 7"/>
+    <text x="91" y="566" font-size="24" font-weight="700" text-anchor="start" fill="#08705e">本轮</text>
+    <text x="210" y="566" font-size="25.5" font-weight="600" text-anchor="start" fill="#173653" data-max="380">一起写入两条结果</text>
+    <text x="91" y="621" font-size="24" font-weight="700" text-anchor="start" fill="#08705e">模型</text>
+    <text x="210" y="621" font-size="25.5" font-weight="600" text-anchor="start" fill="#173653" data-max="380">收到 E1 和 E2，再次生成</text>
+    <text x="91" y="676" font-size="24" font-weight="700" text-anchor="start" fill="#08705e">终端</text>
+    <text x="210" y="676" font-size="25.5" font-weight="600" text-anchor="start" fill="#173653" data-max="380">答复只引用 E1，退出 0</text>
+  </g>
+  <g id="forbidden">
+    <rect x="663" y="334" width="568" height="381" rx="16" fill="#ffebe4" stroke="#cf7663" stroke-width="2.5"/>
+    <rect x="687" y="358" width="520" height="72" rx="11" fill="#fff" stroke="none" stroke-width="2.5"/>
+    <g transform="translate(713.5 367.5) scale(0.8281)" aria-hidden="true">
+      <path d="M21 6H43L58 21V43L43 58H21L6 43V21Z" stroke="#173653" stroke-width="3" fill="#fffefb"/>
+      <path d="M21 21L43 43M21 43L43 21" stroke="#a43934" stroke-width="5" fill="none"/>
+    </g>
+    <text x="967" y="406" font-size="35" font-weight="700" text-anchor="middle" fill="#a43934">path = "compose/"</text>
+    <text x="947" y="478" font-size="28" font-weight="650" text-anchor="middle" fill="#173653">尾随斜杠使路径无效，拒绝读取</text>
+    <path d="M703 511h488" stroke="#cf7663" stroke-width="2" fill="none" stroke-dasharray="5 7"/>
+    <text x="705" y="566" font-size="24" font-weight="700" text-anchor="start" fill="#a43934">本轮</text>
+    <text x="824" y="566" font-size="25.5" font-weight="600" text-anchor="start" fill="#173653" data-max="380">丢弃暂存的消息与证据</text>
+    <text x="705" y="621" font-size="24" font-weight="700" text-anchor="start" fill="#a43934">模型</text>
+    <text x="824" y="621" font-size="25.5" font-weight="600" text-anchor="start" fill="#173653" data-max="380">没有第二次模型请求</text>
+    <text x="705" y="676" font-size="24" font-weight="700" text-anchor="start" fill="#a43934">终端</text>
+    <text x="824" y="676" font-size="25.5" font-weight="600" text-anchor="start" fill="#173653" data-max="380">没有结论和证据，退出 5</text>
+  </g>
+</svg>

@@ -1,0 +1,23 @@
+flowchart TB
+    U["用户"] --> CLI["应用入口与装配<br/>cmd/repopilot"]
+    CLI -.->|"ask"| R["Agent 运行时<br/>runtime/native"]
+
+    R -.->|"Generate(messages)"| M["模型适配层<br/>model"]
+    M --> SDK["OpenAI SDK"]
+    SDK --> LLM["大模型"]
+
+    R -.->|"Lookup + Execute"| T["工具执行层<br/>tools"]
+    T -->|"注入的 ReadDirFunc"| G["数据源适配层<br/>source/github"]
+    G --> C["目录缓存"]
+    G --> GH["GitHub API"]
+
+    CORE["公共契约 core<br/>Model · Message · ToolCall<br/>Tool · ToolResult · Scope · Evidence"]
+
+    CLI --- CORE
+    R --- CORE
+    M --- CORE
+    T --- CORE
+    G --- CORE
+
+    style R fill:#fff1ce,stroke:#bb8500
+    style CORE fill:#e2efff,stroke:#4777aa

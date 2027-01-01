@@ -1,0 +1,16 @@
+flowchart TD
+    A[runLoop] --> B[runToolRound]
+    B --> C[prepareBatch 整轮预检]
+    C --> D[遍历工具调用]
+    D --> E[executeWithRetry]
+    E --> F[executeTool 首次执行]
+    F --> G{是否需要重试}
+    G -->|是| H[等待 1 秒]
+    H --> I[executeTool 再次执行]
+    G -->|否| J[返回最终结果]
+    I --> J
+    J --> K[构造 tool 消息并暂存证据]
+    K --> L{还有调用吗}
+    L -->|有| D
+    L -->|没有| M[统一更新消息历史和证据]
+    M --> A

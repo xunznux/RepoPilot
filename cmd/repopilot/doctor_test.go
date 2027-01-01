@@ -37,7 +37,9 @@ func setupDoctorServer(t *testing.T, handler http.HandlerFunc) {
 
 func TestDoctorInvalidLock(t *testing.T) {
 	for _, tc := range []struct {
-		name, data, hint string
+		name string // 清单异常场景。
+		data string // 写入 repos.lock 的测试内容，空串表示移除文件。
+		hint string // 标准错误流中必须出现的脱敏提示。
 	}{
 		{"缺失", "", "找不到"},
 		{"损坏", `{"private-detail":`, "JSON"},
@@ -57,7 +59,7 @@ func TestDoctorInvalidLock(t *testing.T) {
 				t.Fatal(err)
 			}
 			var stdout, stderr bytes.Buffer
-			code := run(t.Context(), []string{"doctor"}, &stdout, &stderr)
+			code := runCLI(t.Context(), []string{"doctor"}, &stdout, &stderr)
 			if code != 2 || stdout.Len() != 0 || !strings.Contains(stderr.String(), "repos.lock") ||
 				!strings.Contains(stderr.String(), tc.hint) || strings.Contains(stderr.String(), "private") {
 				t.Fatal("无效清单应退出 2，只提示文件名和脱敏原因")
@@ -124,7 +126,7 @@ func setupDoctorProbes(t *testing.T, toolStatus int, toolReply string) {
 func TestDoctorTextAndNamedTool(t *testing.T) {
 	setupDoctorProbes(t, http.StatusOK, doctorToolReply(doctorToolCall))
 	var stdout, stderr bytes.Buffer
-	code := run(t.Context(), []string{"doctor"}, &stdout, &stderr)
+	code := runCLI(t.Context(), []string{"doctor"}, &stdout, &stderr)
 	if code != 0 || !strings.Contains(stderr.String(), "仓库清单") {
 		t.Fatal("清单和两项模型探测都通过时应退出 0")
 	}
@@ -148,10 +150,10 @@ func TestDoctorTextAndNamedTool(t *testing.T) {
 func TestDoctorNamedToolFailures(t *testing.T) {
 	const wrongName = `{"id":"private-other","type":"function","function":{"name":"private-name","arguments":"{}"}}`
 	for _, tc := range []struct {
-		name   string
-		status int
-		body   string
-		hint   string
+		name   string // 按名调用探测的失败场景。
+		status int    // 第二次请求的 HTTP 状态，200 用于测试响应内容，400 模拟服务拒绝。
+		body   string // 模型服务返回的模拟响应体。
+		hint   string // 标准错误流中用于定位失败原因的片段。
 	}{
 		{"只回普通文本", 200, doctorTextReply, "未收到助手的工具调用"},
 		{"调用错误函数", 200, doctorToolReply(wrongName), "未调用指定函数"},
@@ -164,7 +166,7 @@ func TestDoctorNamedToolFailures(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			setupDoctorProbes(t, tc.status, tc.body)
 			var stdout, stderr bytes.Buffer
-			code := run(t.Context(), []string{"doctor"}, &stdout, &stderr)
+			code := runCLI(t.Context(), []string{"doctor"}, &stdout, &stderr)
 			if code != 3 || stdout.Len() != 0 || !strings.Contains(stderr.String(), "按名调用 list_tree 探测失败") ||
 				!strings.Contains(stderr.String(), tc.hint) || strings.Contains(stderr.String(), "private") {
 				t.Fatal("按名探测失败应退出 3，只提示失败阶段和脱敏原因")
@@ -176,10 +178,10 @@ func TestDoctorNamedToolFailures(t *testing.T) {
 func TestDoctorTextFailures(t *testing.T) {
 	const prefix = `{"model":"chat-v1","choices":[{"index":0,"message":{"role":"assistant","content":"private-reply"},"finish_reason":`
 	for _, tc := range []struct {
-		name   string
-		status int
-		body   string
-		hint   string
+		name   string // 普通文本探测的失败场景。
+		status int    // 第一次请求的 HTTP 状态，200 用于测试响应内容，400 模拟服务拒绝。
+		body   string // 首次探测的模拟响应体，失败后不应发起第二次请求。
+		hint   string // 标准错误流中预期出现的脱敏原因。
 	}{
 		{"长度截断", 200, prefix + `"length"}]}`, "长度限制"},
 		{"内容过滤", 200, prefix + `"content_filter"}]}`, "内容过滤"},
@@ -202,7 +204,7 @@ func TestDoctorTextFailures(t *testing.T) {
 				io.WriteString(w, tc.body)
 			})
 			var stdout, stderr bytes.Buffer
-			code := run(t.Context(), []string{"doctor"}, &stdout, &stderr)
+			code := runCLI(t.Context(), []string{"doctor"}, &stdout, &stderr)
 			if requests.Load() != 1 {
 				t.Fatal("文本失败后不应继续按名探测")
 			}
@@ -221,14 +223,16 @@ func TestDoctorTextCanceled(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 	var stdout, stderr bytes.Buffer
-	code := run(ctx, []string{"doctor"}, &stdout, &stderr)
+	code := runCLI(ctx, []string{"doctor"}, &stdout, &stderr)
 	if code != 4 || stdout.Len() != 0 || !strings.Contains(stderr.String(), "取消") {
 		t.Fatal("调用方取消后应退出 4，不应输出成功结果")
 	}
 }
 
 // 不经过 HTTP 适配器，直接验证探测对 core.Model 返回值的要求。
-type fixedReply struct{ msg core.Message }
+type fixedReply struct {
+	msg core.Message // Generate 直接返回的预设消息，用于绕过 HTTP 层测试探测条件。
+}
 
 func (f fixedReply) Generate(context.Context, []core.Message, ...core.Option) (core.Message, error) {
 	return f.msg, nil
@@ -261,8 +265,8 @@ func TestProbeNamedToolReply(t *testing.T) {
 		t.Fatal("应允许说明正文和多次同名调用")
 	}
 	for _, tc := range []struct {
-		name string
-		edit func(*core.Message)
+		name string              // 应拒绝的助手回复类型。
+		edit func(*core.Message) // 修改一份有效回复，单独触发待验证的错误分支。
 	}{
 		{"角色错误", func(m *core.Message) { m.Role = core.RoleUser }},
 		{"无响应信息", func(m *core.Message) { m.ResponseMeta = nil }},
@@ -290,7 +294,7 @@ func TestDoctorOutputError(t *testing.T) {
 	reader.Close()
 	defer writer.Close()
 	var stderr bytes.Buffer
-	if code := run(t.Context(), []string{"doctor"}, writer, &stderr); code != 3 || stderr.String() != "无法写入探测结果\n" {
+	if code := runCLI(t.Context(), []string{"doctor"}, writer, &stderr); code != 3 || stderr.String() != "无法写入探测结果\n" {
 		t.Fatal("报告写入失败时不能给出正常完成的提示")
 	}
 }

@@ -33,7 +33,7 @@ func (treeFixture) Execute(ctx context.Context, scope core.Scope, args json.RawM
 		return core.ToolResult{}, errors.New("测试样例需要一个仓库")
 	}
 	var input struct {
-		Path string `json:"path"`
+		Path string `json:"path"` // 模拟工具接收的非空目录路径，根目录用 "." 表示。
 	}
 	if err := json.Unmarshal(args, &input); err != nil || input.Path == "" {
 		return core.ToolResult{Code: "BAD_ARGS", Summary: "需要目录路径"}, nil

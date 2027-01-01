@@ -1,0 +1,14 @@
+flowchart LR
+    C1["结论 1"] --> E1["E1"]
+    C2["结论 2"] --> E2["E2"]
+    C3["结论 3"] --> E2
+
+    E1 --> R["referenced 集合"]
+    E2 --> R
+
+    T["正式证据表<br/>E1、E2、E3"] --> F["locations 筛选"]
+    R --> F
+
+    F --> A["Answer.Evidence<br/>E1、E2"]
+
+    style A fill:#dcfce7,stroke:#16a34a

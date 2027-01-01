@@ -1,0 +1,15 @@
+flowchart TD
+    A[模型返回两个 ToolCall] --> B[native 整轮预检]
+    B --> C{预算、ID、工具名称合法？}
+    C -->|否| D[整轮拒绝]
+    C -->|是| E[ListTree.Execute]
+    E --> F{参数和 Scope 合法？}
+    F -->|否| G[拒绝读取]
+    F -->|是| H[TreeReader.ReadDir]
+    H --> I[读取缓存或 Git 树]
+    I --> J{路径实际指向合法目录？}
+    J -->|否| K[拒绝继续访问]
+    J -->|是| L[GitHub API]
+    L --> M{远端允许访问？}
+    M -->|否| N[识别权限拒绝或限流]
+    M -->|是| O[生成目录证据]

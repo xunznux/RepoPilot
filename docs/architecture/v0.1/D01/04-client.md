@@ -41,7 +41,7 @@ Generate(ctx context.Context, messages []Message, opts ...Option) (Message, erro
 | 命令入口读出地址、模型名和凭据 | [`NewChatModel`](../../../../internal/model/client.go#L29) 按值接收 `ChatConfig`。地址和凭据交给 `ChatCompletionService`，模型名保存在 `chatModel` 上 | 复用该实例的配置。构造本身不发请求 |
 | 每次探测提供用户消息、工具列表、选择策略 | `Generate` 收到参数后为本次组装请求 | 下次重新提供。客户端不会自动把上一轮问候或回复加入历史 |
 
-在[本地模拟服务收到的请求](../../../../cmd/repopilot/doctor_test.go#L80)中，两次都发往 `/compatible/v1/chat/completions`。前缀 `/compatible/v1` 来自基地址，末尾的 `/chat/completions` 由 SDK 追加。第一次只有问候，第二次只带目录问题和对应的工具字段。这也解释了为什么配置中不能再写一遍完整的接口路径。
+在[本地模拟服务收到的请求](../../../../cmd/repopilot/doctor_test.go#L82)中，两次都发往 `/compatible/v1/chat/completions`。前缀 `/compatible/v1` 来自基地址，末尾的 `/chat/completions` 由 SDK 追加。第一次只有问候，第二次只带目录问题和对应的工具字段。这也解释了为什么配置中不能再写一遍完整的接口路径。
 
 ### 共享切片会带来什么问题？
 
@@ -60,7 +60,7 @@ Go 复制切片时，两个切片仍可能指向同一块底层数组。假如�
 
 两个服务各收到一次请求，认证信息分别匹配各自的配置，没有多余请求头。即使所有请求都用了同一个错误地址，也可能没有数据竞争。所以还要看每个接收端实际拿到什么。这是 [D01-P03](../../../PROGRESS.md#d01-p03) 和 [ADR-008](../../../DECISIONS.md#adr-008) 在这次调用里的含义。
 
-还有一个容易忽略的出口。HTTP 307 重定向能让客户端把原有的 POST 正文重新送到另一个路径。同一主机的两个路径也可能属于不同服务。RepoPilot [拒绝跟随重定向](../../../../internal/model/client_test.go#L111)，要求调用方直接提供可信的最终基地址。
+还有一个容易忽略的出口。HTTP 307 重定向能让客户端把原有的 POST 正文重新送到另一个路径。同一主机的两个路径也可能属于不同服务。RepoPilot [拒绝跟随重定向](../../../../internal/model/client_test.go#L114)，要求调用方直接提供可信的最终基地址。
 
 <details>
 <summary>保持 B 的请求不变，只让 B 返回同主机 307。两个路径各会收到几次请求？</summary>
@@ -68,6 +68,8 @@ Go 复制切片时，两个切片仍可能指向同一块底层数组。假如�
 B 的原路径收到一次，跳转目标收到零次。调用方得到检查基地址的提示。使用者需要先核实真正的服务地址，再按该地址创建实例。这样的保护无法替用户判断最初提供的地址是否可信。
 
 </details>
+
+[本节练习的三点解答](questions.md#q13) · [继续追问设计](details.md)
 
 <a name="attempts"></a>
 

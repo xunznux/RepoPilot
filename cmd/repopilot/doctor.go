@@ -14,30 +14,30 @@ import (
 
 // doctorReport 仅列出允许展示的字段，避免序列化模型回复正文、调用参数或配置。
 type doctorReport struct {
-	Status               string            `json:"status"`
-	Repos                []github.Revision `json:"repos"`
-	ModelID              string            `json:"model_id"`
-	TextAvailable        bool              `json:"text_available"`
-	ToolModelID          string            `json:"tool_model_id"`
-	NamedToolAvailable   bool              `json:"named_tool_available"`
-	DisabledCapabilities []string          `json:"disabled_capabilities"`
+	Status               string            `json:"status"`                // 仅在清单与两项探测均通过时输出 "ok"，失败时不生成报告。
+	Repos                []github.Revision `json:"repos"`                 // 按清单顺序列出的仓库名和锁定提交，不含授权路径。
+	ModelID              string            `json:"model_id"`              // 普通文本探测时服务端实际返回的模型 ID。
+	TextAvailable        bool              `json:"text_available"`        // 为 true 表示模型正常结束并返回了不含工具调用的有效正文。
+	ToolModelID          string            `json:"tool_model_id"`         // 按名调用探测时返回的模型 ID，可能与文本探测不同。
+	NamedToolAvailable   bool              `json:"named_tool_available"`  // 为 true 表示模型按要求请求了 list_tree，尚未验证实际执行。
+	DisabledCapabilities []string          `json:"disabled_capabilities"` // doctor 当前列出 "tool_execution"，表示探测期间不执行工具。
 }
 
 // probeChat 复用同一个客户端，分别用独立的消息历史验证文本和按名调用。
 func probeChat(ctx context.Context, chat core.Model) (doctorReport, error) {
-	textID, err := probeText(ctx, chat)
+	textModelID, err := probeText(ctx, chat)
 	if err != nil {
 		return doctorReport{}, fmt.Errorf("普通文本探测失败：%w", err)
 	}
-	toolID, err := probeNamedTool(ctx, chat)
+	toolModelID, err := probeNamedTool(ctx, chat)
 	if err != nil {
 		return doctorReport{}, fmt.Errorf("普通文本探测通过，按名调用 list_tree 探测失败：%w", err)
 	}
 	// 网关可能将同一别名路由到不同模型，分别报告两次的实际 ID。
 	return doctorReport{
-		ModelID:            textID,
+		ModelID:            textModelID,
 		TextAvailable:      true,
-		ToolModelID:        toolID,
+		ToolModelID:        toolModelID,
 		NamedToolAvailable: true,
 	}, nil
 }

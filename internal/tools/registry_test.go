@@ -13,8 +13,8 @@ import (
 )
 
 type stubTool struct {
-	spec  core.ToolSpec
-	calls int
+	spec  core.ToolSpec // 测试工具提供的声明，描述也用来区分同名实例的执行结果。
+	calls int           // 该实例实际执行的次数，注册和查找不应增加计数。
 }
 
 func (s *stubTool) Spec() core.ToolSpec { return s.spec }
@@ -56,8 +56,8 @@ func TestRegistryDuplicateKeepsOriginal(t *testing.T) {
 func TestRegistryRejectsInvalidTools(t *testing.T) {
 	var r tools.Registry
 	for _, tc := range []struct {
-		name string
-		tool core.Tool
+		name string    // 工具不可注册的原因。
+		tool core.Tool // 待拒绝的接口值，覆盖空接口、空指针和无效名称。
 	}{
 		{"空接口", nil},
 		{"空指针装入接口", (*stubTool)(nil)},
@@ -85,7 +85,9 @@ func TestRegistryZeroValue(t *testing.T) {
 	}
 
 	// 包装工具可以按值实现接口，空值检查不能对结构体直接调用 IsNil。
-	type wrapper struct{ core.Tool }
+	type wrapper struct {
+		core.Tool // 嵌入工具接口，使包装后的结构体值也能直接注册。
+	}
 	tool := wrapper{&stubTool{spec: core.ToolSpec{Name: "list_tree"}}}
 	if err := r.Register(tool); err != nil {
 		t.Fatal(err)

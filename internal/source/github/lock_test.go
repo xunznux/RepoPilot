@@ -63,7 +63,11 @@ func TestLoadLock(t *testing.T) {
 }
 
 func TestLoadLockRejectsOverlappingAllow(t *testing.T) {
-	for _, tc := range []struct{ name, first, last string }{
+	for _, tc := range []struct {
+		name  string // 授权重复或父子覆盖的场景。
+		first string // 放在 allow[0] 的读取规则。
+		last  string // 放在 allow[2]、与首项重叠的读取规则。
+	}{
 		{"重复文件", "private.go", "private.go"},
 		{"重复目录", "private/", "private/"},
 		{"父目录在前", "private/", "private/xx/"},
@@ -99,7 +103,11 @@ func TestLoadLockAllowsDistinctRules(t *testing.T) {
 }
 
 func TestLoadLockFirstAllowError(t *testing.T) {
-	for _, tc := range []struct{ name, rules, want string }{
+	for _, tc := range []struct {
+		name  string // 多种错误并存时的报告顺序场景。
+		rules string // 替换首个仓库 allow 的 JSON 数组。
+		want  string // 预期最先报告的错误片段，含原始规则下标。
+	}{
 		{"父目录覆盖多个子项", `["a/z.go","a/b.go","a/"]`, "allow[0] 与 allow[2] 重叠"},
 		{"两组独立冲突", `["z/","z/file","a/","a/file"]`, "allow[0] 与 allow[1] 重叠"},
 		{"相似目录隔开父子项", `["docs/","docs-old/","docs/sub/"]`, "allow[0] 与 allow[2] 重叠"},
@@ -120,7 +128,12 @@ func TestLoadLockRejectsInvalidEntry(t *testing.T) {
 	const secondSHA = "abcdef0123456789abcdef0123456789abcdef01"
 	const secondRepo = "Tencent/WeKnora"
 	const index = `["README.md","agent/sub/","agent/search*.go"]`
-	for _, tc := range []struct{ name, from, to, hint string }{
+	for _, tc := range []struct {
+		name string // 清单格式或授权异常的场景。
+		from string // 在合法清单中查找的原始片段。
+		to   string // 用于构造无效清单的替换内容。
+		hint string // 预期错误中可用于定位问题的提示。
+	}{
 		{"多份 JSON", `"schema_version": 1`, `"schema_version": 1} {"schema_version": 1`, "JSON"},
 		{"重复字段", `"schema_version": 1`, `"schema_version": 2, "schema_version": 1`, "JSON"},
 		{"拼错字段", "index_include", "private_index_include", "JSON"},

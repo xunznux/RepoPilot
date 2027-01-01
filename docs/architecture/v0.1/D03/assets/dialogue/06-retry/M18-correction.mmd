@@ -1,0 +1,19 @@
+stateDiagram-v2
+    state "尚未使用" as Available
+    state "等待修正" as Pending
+    state "已经使用" as Used
+    state "仅允许回答" as Closed
+
+    [*] --> Available
+
+    Available --> Available : 正常执行工具
+    Available --> Pending : BAD_ARGS 且预算充足
+    Available --> Closed : BAD_ARGS 且预算不足
+
+    Pending --> Used : 下一批首项开始执行
+    Pending --> [*] : 模型直接回答
+
+    Used --> Used : 修正成功后继续查证
+    Used --> Closed : 再次出现 BAD_ARGS
+
+    Closed --> [*] : 生成候选答案

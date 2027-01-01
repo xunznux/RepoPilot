@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"xunznux.top/repopilot/internal/core"
 	"xunznux.top/repopilot/internal/tools"
@@ -27,9 +28,9 @@ func singleRepo(repo core.Repo) core.Scope {
 }
 
 type treeStub struct {
-	calls   int
-	listing core.TreeListing
-	err     error
+	calls   int              // 读目录的次数，用于检查非法请求是否提前返回。
+	listing core.TreeListing // 模拟数据源返回的直接子项和截断标记。
+	err     error            // 随目录数据一同返回的模拟错误，nil 表示读取成功。
 }
 
 func (s *treeStub) readDir(context.Context, string, string, string) (core.TreeListing, error) {
@@ -51,7 +52,8 @@ func TestListTreeRejectsBeforeRead(t *testing.T) {
 	}
 	// 注册表只负责查找。直接调用也必须经过同样的参数校验和授权判断。
 	for _, tc := range []struct {
-		raw, code string
+		raw  string // 应在读取目录前被拒绝的原始参数。
+		code string // 预期状态，BAD_ARGS 表示参数格式有误，FORBIDDEN 表示无权列举目标路径。
 	}{
 		{`{}`, "BAD_ARGS"},
 		{`{"path":""}`, "BAD_ARGS"},
@@ -116,9 +118,9 @@ func TestListTreeNavigation(t *testing.T) {
 	tool := tools.NewListTree([]core.Repo{repo}, source.readDir)
 	dir := func(name string) core.TreeEntry { return core.TreeEntry{Name: name, Mode: fs.ModeDir} }
 	for i, tc := range []struct {
-		path    string
-		entries []core.TreeEntry
-		want    string
+		path    string           // 本次导航请求的目录。
+		entries []core.TreeEntry // 模拟数据源返回的未过滤子项。
+		want    string           // 权限过滤和排序后预期写入证据的文本。
 	}{
 		{".", []core.TreeEntry{dir("flow"), dir("hidden"), dir("compose"), {Name: "README.md"}}, "README.md\ncompose/\nflow/"},
 		{"flow", []core.TreeEntry{dir("retriever"), dir("agent")}, "agent/"},
@@ -227,9 +229,9 @@ func TestListTreeIncompleteAndEmpty(t *testing.T) {
 	source := &treeStub{}
 	tool := tools.NewListTree([]core.Repo{repo}, source.readDir)
 	for _, tc := range []struct {
-		dir       string
-		truncated bool
-		code      string
+		dir       string // 模拟根目录中唯一返回的子目录名。
+		truncated bool   // 上游是否截断，工具应保留同一标记。
+		code      string // 预期状态，OK 有可见项，EMPTY 确认无可见项，UNAVAILABLE 因截断无法确认。
 	}{
 		{"other", false, "EMPTY"},
 		{"other", true, "UNAVAILABLE"},
@@ -251,19 +253,24 @@ func TestListTreeReadFailure(t *testing.T) {
 	source := &treeStub{listing: core.TreeListing{Entries: []core.TreeEntry{{Name: "compose", Mode: fs.ModeDir}}}}
 	tool := tools.NewListTree([]core.Repo{repo}, source.readDir)
 	for _, tc := range []struct {
-		err   error
-		code  string
-		retry bool
+		err   error  // 模拟目录读取失败的原因，可能同时包含多个错误。
+		code  string // 预期状态，TIMEOUT 读取超时，FORBIDDEN 权限拒绝，RATE_LIMITED 限流，UNAVAILABLE 其他读取失败。
+		retry bool   // 预期工具是否将这次失败标为可重试。
 	}{
 		{context.DeadlineExceeded, "TIMEOUT", true},
 		{fs.ErrPermission, "FORBIDDEN", false},
 		{errors.Join(fs.ErrPermission, context.DeadlineExceeded), "FORBIDDEN", false},
+		{errors.Join(fs.ErrPermission, &core.RateLimitError{RetryAfter: time.Second}), "FORBIDDEN", false},
+		{&core.RateLimitError{RetryAfter: time.Second}, "RATE_LIMITED", true},
 		{errors.New("private"), "UNAVAILABLE", false},
 	} {
 		source.err = fmt.Errorf("private: %w", tc.err)
 		got, err := tool.Execute(t.Context(), scope, raw)
 		if err != nil || got.Code != tc.code || got.Retryable != tc.retry || len(got.Evidence) != 0 || strings.Contains(got.Summary, "private") {
 			t.Fatalf("不能回显后端错误或交出部分证据：%+v，%v", got, err)
+		}
+		if tc.code == "RATE_LIMITED" && got.RetryAfter != time.Second || tc.code != "RATE_LIMITED" && got.RetryAfter != 0 {
+			t.Fatal("只有确认限流时才能保留上游等待时长")
 		}
 	}
 	got, err := tools.NewListTree([]core.Repo{repo}, nil).Execute(t.Context(), scope, raw)
@@ -284,7 +291,7 @@ func TestListTreeCancellation(t *testing.T) {
 			tool := tools.NewListTree([]core.Repo{repo}, func(readCtx context.Context, _, _, _ string) (core.TreeListing, error) {
 				calls++
 				if stage == "source" {
-					return core.TreeListing{}, fmt.Errorf("private: %w", context.Canceled)
+					return core.TreeListing{}, fmt.Errorf("private: %w", errors.Join(context.Canceled, &core.RateLimitError{RetryAfter: time.Second}))
 				}
 				cancel()
 				if readCtx.Err() == nil {

@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/signal"
 	"strings"
+	"syscall"
 
 	"xunznux.top/repopilot/internal/model"
 	"xunznux.top/repopilot/internal/source/github"
@@ -19,21 +20,47 @@ const (
 	exitInvalidInput = 2
 	exitFailure      = 3
 	exitPartial      = 4
+	exitRejected     = 5
 )
 
 func main() {
+	// 下游提前关闭管道时，让标准输出返回写入错误，避免进程先被 SIGPIPE 终止而丢掉诊断和退出码。
+	signal.Ignore(syscall.SIGPIPE)
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
-	code := run(ctx, os.Args[1:], os.Stdout, os.Stderr)
+	// 首次中断取消任务并恢复系统处理。若管道仍打开却无人读取，阻塞的 Write 不响应 ctx，
+	// 用户可以再次按 Ctrl+C 终止进程。正常返回时撤销回调，直接释放信号监听。
+	stopCallback := context.AfterFunc(ctx, stop)
+	code := runCLI(ctx, os.Args[1:], os.Stdout, os.Stderr)
+	stopCallback()
 	stop()
 	os.Exit(code)
 }
 
-func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
-	if len(args) != 1 || args[0] != "doctor" {
+// runCLI 分发子命令并返回进程退出码。未知命令只打印用法，不加载配置或回显参数。
+//
+//	ask    → executeAsk → finishAsk    查证后分别写答复和诊断
+//	doctor → runDoctor                 只探测模型协议，不执行工具
+func runCLI(ctx context.Context, args []string, stdout, stderr io.Writer) int {
+	switch {
+	case len(args) > 0 && args[0] == "ask":
+		answer, err := executeAsk(ctx, ".", args[1:])
+		return finishAsk(answer, err, stdout, stderr)
+	case len(args) == 1 && args[0] == "doctor":
+		return runDoctor(ctx, stdout, stderr)
+	default:
 		fmt.Fprintln(stderr, "用法：repopilot doctor")
+		if len(args) == 0 || args[0] != "doctor" {
+			fmt.Fprintln(stderr, errAskUsage)
+		}
 		return exitInvalidInput
 	}
+}
 
+// runDoctor 先验证配置和清单，两项探测都通过后才向标准输出写入脱敏报告。
+//
+//	chatConfigFromEnv → model.NewChatModel → github.LoadLock    全部在本地完成
+//	probeChat → probeText → probeNamedTool                    前一项失败即停止
+func runDoctor(ctx context.Context, stdout, stderr io.Writer) int {
 	cfg, missing := chatConfigFromEnv()
 	if len(missing) > 0 {
 		fmt.Fprintln(stderr, "缺少", strings.Join(missing, "、"))

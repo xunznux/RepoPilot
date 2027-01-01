@@ -75,8 +75,8 @@ func ruleCovers(allowed, rule string) bool {
 // allowTrie 按路径段建树。first 是最早创建该节点的规则下标，仅在新建节点时写入、
 // 不会被后续规则覆盖；叶节点代表一条完整规则。
 type allowTrie struct {
-	first    int
-	children map[string]*allowTrie
+	first    int                   // 首次创建该节点的规则在原始 allow 中的下标，根节点不用。
+	children map[string]*allowTrie // 按下一段路径查找子节点，目录段保留末尾的 /。
 }
 
 // insert

@@ -86,6 +86,8 @@ class Article(HTMLParser):
         self.parents = []
         self.heading = None
         self.ids, self.links = set(), {}
+        self.peers, self.cases = {}, {}
+        self.peer = None
         self.covered = set()
         self.views = set()
         self.has_graphic = self.has_caption = self.caption_seen = False
@@ -100,6 +102,9 @@ class Article(HTMLParser):
                    "项目图解请用职责和动作标注节点，源码标识放到技术视图")
         if tag == "figure":
             ensure("figure" not in self.stack, "请将图分开放置")
+            if "data-peer" in a:
+                ensure(a.get("id") and a.get("data-architecture") and "details" not in self.stack,
+                       "对照图需要 id、图意和可直接定位的正文位置")
         if tag == "figcaption" and self.views:
             ensure(self.stack[-1] == "figure" and not self.caption_seen,
                    "每幅架构图只能有一个直接放在 figure 内的 figcaption")
@@ -114,6 +119,12 @@ class Article(HTMLParser):
                 ensure(self.views <= ARCHITECTURE.keys(),
                        "架构图标记可选 " + "、".join(ARCHITECTURE) + "，以空格分开")
                 self.has_graphic = self.has_caption = self.caption_seen = False
+            elif k == "data-peer" and tag == "figure":
+                ensure(re.fullmatch("[a-z][a-z0-9-]*", value), "对照图锚点无效")
+                self.peers[a["id"]] = value
+                self.peer = value
+            elif k == "data-case" and tag == "div" and "case" in a.get("class", "").split():
+                ensure(self.views and re.fullmatch("[a-z][a-z0-9-]*", value), "请在图中使用有效的分支标识")
             elif k == "href" and tag == "a":
                 ensure(re.fullmatch(r"#[a-z][a-z0-9-]*", value),
                        f"正文第 {self.getpos()[0]} 行只允许链接本篇的有效锚点")
@@ -125,6 +136,10 @@ class Article(HTMLParser):
                 ensure(re.fullmatch(r"none|currentColor|#[0-9a-fA-F]{3,8}", value), "图形请使用纯色")
             else:
                 ensure(k in ATTRS, f"不支持属性 {k}")
+        if self.peer and tag == "div" and "case" in a.get("class", "").split():
+            cases = self.cases.setdefault(self.peer, [])
+            ensure(a.get("data-case") and a["data-case"] not in cases, "成对图内的分支需有唯一的 data-case")
+            cases.append(a["data-case"])
         if self.views and "figcaption" not in self.stack:
             # 空容器不会显示内容，等读到图中文字或实际图形再计入。
             if tag == "div" and "diagram" in a.get("class", "").split():
@@ -175,7 +190,12 @@ class Article(HTMLParser):
             self.heading = None
         if self.diagram_depth > len(self.stack):
             self.diagram_depth = 0
+        if tag == "figcaption" and self.peer:
+            label = "对照技术视图" if self.project else "对照项目图解"
+            self.out.append(f'<a class="peer" href="#{self.peer}">{label} ↗</a>')
+            self.links.setdefault(self.peer, self.getpos()[0])
         if tag == "figure" and self.views:
+            self.peer = None
             ensure(self.has_graphic and self.has_caption, "架构图需要图形和非空的 figcaption 图注")
             # 折叠区可以另放补充图。新文章的主线必须不展开答案也能读到。
             if not self.full_article or "details" not in self.stack:
@@ -219,6 +239,32 @@ def reading_minutes(article):
     return max(1, (len(re.sub(r"\s+", "", words)) + 299) // 300)
 
 
+def series_navigation(chapters, day, dual):
+    """用同一份有序书目生成离线导航。只从开发日推导相邻文件名。"""
+    if not chapters:
+        return ""
+    items = {}
+    for entry in chapters:
+        key, _, label = entry.partition("=")
+        ensure(re.fullmatch(r"D[0-9]{2}", key) and label.strip() and not PRIVATE.search(label),
+               "篇目格式如 D01=模型自检")
+        ensure(key not in items, "系列开发日重复")
+        items[key] = escape(label.strip())
+    ensure(day in items and len(items) >= 2, "系列需要本篇和至少一篇已完成的邻篇")
+    rows = []
+    for pane in (["project", "technical"] if dual else [""]):
+        attr = f' data-pane="{pane}"' if pane else ""
+        suffix = f"#view-{pane}" if pane else ""
+        links = []
+        for key, title in items.items():
+            target = f"{key.lower()}.html{suffix}"
+            label = f'<b>{key}</b>{title}'
+            links.append(f'<span aria-current="page">{label}</span>' if key == day
+                         else f'<a href="{target}">{label}</a>')
+        rows.append(f'<div class="chapters"{attr}>{"".join(links)}</div>')
+    return '<div class="series" role="navigation" aria-label="系列文章">' + "".join(rows) + '</div>'
+
+
 def render(args):
     template = TEMPLATE.read_text(encoding="utf-8")
     for field in (args.title, args.topic, args.description):
@@ -251,6 +297,15 @@ def render(args):
         ids.update(article.ids)
         pages[key] = article
 
+    # 链接到另一视图里的任意有效锚点仍可能跳错图。对照图及可切换的条件都要逐项配对。
+    for key, article in pages.items():
+        other = pages.get("technical" if key == "project" else "project")
+        for current, peer in article.peers.items():
+            ensure(other and other.peers.get(peer) == current,
+                   f"对照图 #{current} 与 #{peer} 必须在两视图中互指")
+            ensure(article.cases.get(peer) == other.cases.get(current),
+                   f"对照图 #{current} 与 #{peer} 的分支标识和顺序需一致")
+
     body = toc = minutes = skip = switch = back = end = ""
     for key, label, _ in sources:
         article = pages[key]
@@ -276,6 +331,7 @@ def render(args):
     if dual:
         switch = f'<div class="modes" role="navigation" aria-label="阅读视图">{switch}</div>'
     parts = dict(day=args.day, title=escape(args.title), topic=escape(args.topic),
+                 series=series_navigation(getattr(args, "chapter", None), args.day, dual),
                  logo=embed(TEMPLATE.parent, "repopilot.png"),
                  description=escape(args.description), minutes=minutes, toc=toc, body=body,
                  skip=skip, switch=switch, back=back, end=end)
@@ -289,6 +345,7 @@ def main():
     parser.add_argument("--body", type=Path, help="技术视图的 HTML 片段，兼容原单视图正文")
     parser.add_argument("--project-body", type=Path, help="项目图解需加 --full-article，同传 --body 时生成双视图")
     parser.add_argument("--images", type=Path, help="本次确认可公开的配图目录")
+    parser.add_argument("--chapter", action="append", help="同目录内已完成的篇目，按顺序重复传入 D01=模型自检 等")
     parser.add_argument("--full-article", action="store_true",
                         help="完整博客需在折叠区外画清项目全貌、结构、数据流、调用和决策。省略时兼容旧片段")
     mode = parser.add_mutually_exclusive_group(required=True)

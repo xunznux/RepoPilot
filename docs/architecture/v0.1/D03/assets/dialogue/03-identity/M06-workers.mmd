@@ -1,0 +1,16 @@
+flowchart TD
+    A["主 goroutine<br/>运行 ReAct 循环"] --> B["请求模型"]
+    B --> C["检查整轮调用 ID"]
+    C --> D["统一登记 seenIDs"]
+    D --> E["分发工具任务"]
+
+    E --> F["goroutine 1<br/>执行工具 A"]
+    E --> G["goroutine 2<br/>执行工具 B"]
+    E --> H["goroutine 3<br/>执行工具 C"]
+
+    F --> I["等待全部结果"]
+    G --> I
+    H --> I
+
+    I --> J["主 goroutine<br/>更新消息历史"]
+    J --> B

@@ -1,0 +1,18 @@
+flowchart TD
+    A["初始化任务状态与消息历史"] --> B{"是否还有执行预算？"}
+    B -->|否| C["预算耗尽"]
+    B -->|是| D["Model.Generate"]
+    D --> E{"err != nil？"}
+    E -->|是| F["错误处理"]
+    E -->|否| G{"检查生成结束原因"}
+    G -->|异常或截断| H["异常处理"]
+    G -->|tool_calls| I["校验并执行工具"]
+    I --> J["回填结果并更新历史"]
+    J --> B
+    G -->|stop| K["校验最终答案与证据"]
+    K --> L["返回任务结果"]
+
+    style D fill:#dcecff,stroke:#5086c1,color:#222
+    style I fill:#dff4e5,stroke:#459666,color:#222
+    style J fill:#dff4e5,stroke:#459666,color:#222
+    style K fill:#fff1cc,stroke:#c58b22,color:#222

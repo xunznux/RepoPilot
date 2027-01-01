@@ -9,8 +9,8 @@ import (
 func TestMessageResponseMeta(t *testing.T) {
 	// 本地保存和恢复消息时，未提供用量与明确返回零用量应保持可区分。
 	tests := []struct {
-		name string
-		msg  Message
+		name string  // 响应元数据和用量的组合场景。
+		msg  Message // 经 JSON 编码再解码的消息，回读时应保留 nil 和零值的区别。
 	}{
 		{"用户消息无响应信息", Message{Role: RoleUser, Content: "你好"}},
 		{"未返回用量", Message{Role: RoleAssistant, ResponseMeta: &ResponseMeta{FinishReason: "stop"}}},
@@ -62,11 +62,13 @@ func TestToolCallArguments(t *testing.T) {
 
 	// 用具体参数类型回读，若参数被重复编码成字符串，这里会失败。
 	var decoded []struct {
-		ID       string
+		ID       string // 按原始调用编号核对回读的路径。
 		Function struct {
-			Name      string
-			Arguments struct{ Path string }
-		}
+			Name      string // 回读的工具注册名，本例两次均为 list_tree。
+			Arguments struct {
+				Path string // 本次调用指定的目录，分别为 compose 和 schema。
+			} // 用对象接收实参，重复编码成字符串时应解码失败。
+		} // 同一次调用的函数名称和实参。
 	}
 	if err := json.Unmarshal(data, &decoded); err != nil {
 		t.Fatal(err)

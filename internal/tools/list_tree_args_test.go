@@ -9,9 +9,9 @@ import (
 
 func TestParseListTreeArgs(t *testing.T) {
 	for _, tc := range []struct {
-		name string
-		raw  string
-		want string
+		name string // 本例验证的路径写法。
+		raw  string // 工具收到的原始 JSON 参数。
+		want string // 预期解码后的路径，保留空格和待检查的路径段。
 	}{
 		{"根目录", `{"path":"."}`, "."},
 		{"数字组成的目录名", `{"path":"123"}`, "123"},
@@ -33,8 +33,8 @@ func TestParseListTreeArgs(t *testing.T) {
 
 func TestParseListTreeArgsRejectsInvalid(t *testing.T) {
 	for _, tc := range []struct {
-		name string
-		raw  string
+		name string // 参数不符合约定的原因。
+		raw  string // 应被解析器拒绝的原始输入。
 	}{
 		{"空输入", ""},
 		{"截断", `{"path":"private-dir"`},

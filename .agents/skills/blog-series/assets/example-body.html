@@ -1,8 +1,8 @@
 <p>要确认项目里有没有 README，先看 RepoPilot 自检的返回值。<mark>它记录模型标识和检查结果，手里没有目录清单。</mark> 沿着 Go 接口追踪一次回复，就能找到程序停下来的位置。</p>
 
 <h2 id="check">报告里的“通过”指什么</h2>
-<p>自检命令 doctor 进入 run 后先检查配置和清单，再由 probeChat 组织两次独立请求。看<a href="#project-overview">项目图解的两次提问</a>，或直接沿下图查为什么程序只拿到两次检查的结论。</p>
-<figure id="checks" data-architecture="overview">
+<p>D01 版本中，自检命令 doctor 进入 run 后先检查配置和清单，再由 probeChat 组织两次独立请求。看<a href="#project-overview">项目图解的两次提问</a>，或直接沿下图查为什么程序只拿到两次检查的结论。</p>
+<figure id="checks" data-peer="business-checks" data-architecture="overview">
   <div class="diagram">
     <div class="exchange">
       <div class="box"><strong>本机 · probeChat</strong><small>两项检查各调用一次 core.Model.Generate</small></div>
@@ -30,21 +30,14 @@
 <p>列目录的工具叫 list_tree。按它的用法，填一个位置，就能列出那一层的文件和文件夹。位置填一个英文句点，代表仓库最外层，也叫根目录。这次自检把工具的用法告诉了模型，真正去读目录的程序还没接上。</p>
 <p><a href="#project-request">项目图解的第 ② 步</a>只发一次请求。probeNamedTool 用一条用户消息提出问题，用 WithTools 声明工具和参数规则，再用 WithToolChoice 指定 list_tree。这些输入一起交给适配器。</p>
 <p>看看下面两次交接。谁把三样东西装在一起？谁还记得当初点名要用哪个工具？</p>
-<figure data-architecture="calls">
-  <div class="diagram">
-    <div class="box"><strong>② 自检程序 <span class="symbol">probeChat</span></strong><small>问候通过后，调用 <span class="symbol">probeNamedTool</span> 检查模型能否按要求选工具。</small></div>
-    <div class="down">↓ probeNamedTool 调用一次 Generate</div>
-    <div class="box">
-      <strong>适配器里的 <span class="symbol">Generate</span> 依次调用</strong>
-      <ol>
-        <li><span class="symbol">buildRequest</span> 把问题、工具说明和选择要求装进一份请求。</li>
-        <li><span class="symbol">m.completions.New</span> 发给模型服务，等它回复。</li>
-        <li><span class="symbol">fromResponse</span> 检查回复，转成一条助手消息。</li>
-      </ol>
-      <small>哪一步出错，Generate 就带着错误返回，剩下的步骤跳过。</small>
-    </div>
-    <div class="down">↓ Generate 把助手消息交还 probeNamedTool</div>
-    <div class="box">③ <strong class="symbol">probeNamedTool</strong> 逐项核对工具名等信息。通过后，把模型标识交给 probeChat。</div>
+<figure id="calls" data-peer="business-calls" data-architecture="calls">
+  <div class="diagram wires">
+    <div class="label">② probeNamedTool 经 core.Model 调用一次 (*chatModel).Generate</div>
+    <div class="wire"><strong>Generate</strong><div class="across"><span>问题、声明、点名要求</span><span>一份请求</span></div><strong>buildRequest</strong></div>
+    <div class="wire"><strong>Generate</strong><div class="across"><span>把请求发给服务</span><span>模型回复</span></div><strong>m.completions.<wbr>New</strong></div>
+    <div class="wire"><strong>Generate</strong><div class="across"><span>检查并转换回复</span><span>一条助手消息</span></div><strong>fromResponse</strong></div>
+    <div class="ok">③ Generate 交回消息，probeNamedTool 逐项核对，全部通过才把模型标识交给 probeChat。</div>
+    <div class="warn">任一步出错，Generate 向上返回错误，余下步骤都跳过。</div>
   </div>
   <figcaption>从总图 ② 走到 ③，Generate 依次调用三个方法，只有中间那次调用要联系模型服务。</figcaption>
 </figure>
@@ -53,7 +46,7 @@
 
 <h2 id="identity">同一条回复里有两次查询</h2>
 <p>沿用<a href="#project-queries">项目图解中的两项查询</a>。假设模型在第二次回复中既想查根目录，也想查 docs 子目录。图里的编号是举例用的。跟着第二项 call_008，看编号和路径分别存在哪里。</p>
-<figure data-architecture="types flow">
+<figure id="values" data-peer="business-values" data-architecture="types flow">
   <div class="diagram">
     <div class="label">模型服务送回的一组请求 · 构造示例</div>
     <div class="pair">
@@ -83,7 +76,7 @@
 <p>回到<a href="#project-failure">项目图解的第 ③ 步</a>。本机要核对第二次提问收到的回复。沿用<a href="#identity">同一条回复中的两项查询</a>，只改查 docs 的那一项，编号始终是 call_008。</p>
 <p>先把第二项的参数删掉后半截。再从原来的完整请求出发，只把第二项的工具名换成读文件的 read_file。假设其余检查都通过。</p>
 <p>两次自检都会失败。有个地方能看出差别，负责点名的那段程序到底有没有拿到两项查询？</p>
-<figure data-architecture="decision">
+<figure id="stop" data-peer="business-stop" data-architecture="decision">
   <div class="diagram">
     <div class="label">只改第二项 call_008，沿“是”往下走</div>
     <div class="fork">

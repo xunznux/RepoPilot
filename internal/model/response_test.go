@@ -48,7 +48,10 @@ func TestFromResponseText(t *testing.T) {
 }
 
 func TestFromResponseTextWithoutCalls(t *testing.T) {
-	for _, tc := range []struct{ reason, calls string }{
+	for _, tc := range []struct {
+		reason string // 本组覆盖的 finish_reason 原值，stop 表示正常结束，content_filter 表示内容过滤。
+		calls  string // tool_calls 的原始 JSON，空数组 [] 和 null 均表示没有调用。
+	}{
 		{"stop", "[]"},
 		{"content_filter", "null"},
 	} {
@@ -68,7 +71,11 @@ func TestFromResponseTextWithoutCalls(t *testing.T) {
 }
 
 func TestFromResponseToolCalls(t *testing.T) {
-	for _, tc := range []struct{ name, contentField, wantText string }{
+	for _, tc := range []struct {
+		name         string // 调用消息附带正文的场景。
+		contentField string // 插入响应的 content 字段片段，空串表示省略整个字段。
+		wantText     string // 解码后应保留的助手正文，字段缺失或为 null 时取空串。
+	}{
 		{"省略正文", "", ""},
 		{"正文为 null", `"content":null,`, ""},
 		{"正文为空字符串", `"content":"",`, ""},
@@ -116,9 +123,9 @@ func TestFromResponseUsage(t *testing.T) {
 		{"index":0,"finish_reason":"stop","message":{"role":"assistant","content":"你好"}}
 	]`
 	for _, tc := range []struct {
-		name  string
-		field string
-		want  *core.TokenUsage
+		name  string           // 用量信息的解码场景。
+		field string           // 附加到响应末尾的 usage 字段片段，空串表示缺失。
+		want  *core.TokenUsage // 期望保留的用量，nil 表示未知，非空指针可表示明确报告的零用量。
 	}{
 		{"未提供用量", "", nil},
 		{"显式 null", `,"usage":null`, nil},
@@ -140,7 +147,10 @@ func TestFromResponseUsage(t *testing.T) {
 }
 
 func TestFromResponseInvalid(t *testing.T) {
-	for _, tc := range []struct{ name, body string }{
+	for _, tc := range []struct {
+		name string // 响应校验失败的场景。
+		body string // 交给 SDK 解码的响应 JSON，空串用于模拟响应指针为 nil。
+	}{
 		{"空响应指针", ""},
 		{"空候选列表", `{"model":"m","choices":[]}`},
 		{"缺少模型 ID", `{"choices":[{"index":0,"finish_reason":"stop","message":{"role":"assistant","content":"private"}}]}`},
@@ -250,7 +260,10 @@ func TestFromToolCallsInvalid(t *testing.T) {
 	// 首项有效，第二项出错时不能返回已转换的首项。
 	const prefix = `{"choices":[{"message":{"role":"assistant","tool_calls":[
 		{"id":"a","type":"function","function":{"name":"status","arguments":"{}"}},`
-	for _, tc := range []struct{ name, call string }{
+	for _, tc := range []struct {
+		name string // 第二项调用的非法字段或类型。
+		call string // 第二项调用的 JSON，适配器仅支持 function 函数调用，拒绝 custom 自定义调用。
+	}{
 		{"不支持的类型", `{"id":"b","type":"custom","custom":{"name":"run","input":"private"}}`},
 		{"缺少类型", `{"id":"b","function":{"name":"status","arguments":"{}"}}`},
 		{"同时携带两个分支", `{"id":"b","type":"function","function":{"name":"status","arguments":"{}"},"custom":{"name":"run","input":"private"}}`},

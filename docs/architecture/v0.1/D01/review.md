@@ -6,6 +6,8 @@
 
 > FR01 起点 · [D01](README.md) · 工程基线 `3a83d71` → 产品代码 `192b08d` · [当日清单](../../../PROGRESS.md#d01) 25/25。文中用本地模拟展示协议字段，真实服务的脱敏结果单列。
 
+[思考题与变体](questions.md) · [35 个设计追问](details.md) · [过程图与版本对照](figures.md)
+
 [项目架构](#architecture) · [请求组装](#request) · [响应与编号](#response) · [两处失败](#failures) · [验收与取舍](#evidence) · [独立练习](#practice)
 
 <a name="architecture"></a>
@@ -28,7 +30,7 @@ RepoPilot 是一个 Go 命令行程序。运行 `go run ./cmd/repopilot doctor` 
 
 ![main 把参数交给 run，run 校验配置和仓库清单后调用 probeChat。两次探测经 core.Model 进入同一个 Generate 实现，依次组装、发送和转换。结果逐层返回到命令入口](assets/doctor-architecture.png)
 
-- **入口决定能否开始。** `cmd/repopilot` 中的 [main](../../../../cmd/repopilot/main.go#L24) 创建能响应中断信号的上下文，交给 `run`。`run` 先读环境、创建客户端，再请 `internal/source/github` 的 [LoadLock](../../../../internal/source/github/lock.go#L43) 读取本地 `repos.lock`。到这里，网络请求数还是零。
+- **入口决定能否开始。** `cmd/repopilot` 中的 [main](../../../../cmd/repopilot/main.go#L26) 创建能响应中断信号的上下文，交给 `run`。D01 的自检流程（现由 [runDoctor](../../../../cmd/repopilot/main.go#L63) 负责）先读环境、创建客户端，再请 `internal/source/github` 的 [LoadLock](../../../../internal/source/github/lock.go#L43) 读取本地 `repos.lock`。到这里，网络请求数还是零。
 - **探测函数决定要证明什么。** [probeChat](../../../../cmd/repopilot/doctor.go#L26) 先调用 `probeText`，再调用 `probeNamedTool`。它们都向 `core.Model.Generate` 传入上下文、消息列表和本轮选项，期望收到一条助手消息或一个错误。
 - **适配器负责跟模型服务通信。** `internal/core` 定义接口和消息，`internal/model` 的 [(*chatModel).Generate](../../../../internal/model/generate.go#L24) 实现接口。图中蓝条表示同一次 Go 方法调用。该方法先用 `buildRequest` 组装请求，再用官方 Go 客户端库（SDK）的 `m.completions.New` 发送 HTTP POST，收到完整回复才调用 `fromResponse` 转成核心消息。
 - **返回时逐层缩小信息范围。** 探测函数检查消息，通过后只交回本次模型标识。`probeChat` 分开保存两次的标识和能力判断。`run` 加入本地仓库版本、状态和未启用能力，才把结果写到终端。
@@ -52,7 +54,7 @@ RepoPilot 是一个 Go 命令行程序。运行 `go run ./cmd/repopilot doctor` 
 
 ![buildRequest 解析本轮选项，分别经 toMessages、toTools、toToolChoice 把用户消息、函数声明和点名对象写入同一个请求](assets/request-assembly.png)
 
-这是[本地模拟服务](../../../../cmd/repopilot/doctor_test.go#L80)收到的第二份请求。`chat-alias` 是配置的模型别名。第一处名字在 `tools`，告诉模型有什么可用、怎样传参。第二处在 `tool_choice`，告诉模型本次必须选谁。
+这是[本地模拟服务](../../../../cmd/repopilot/doctor_test.go#L82)收到的第二份请求。`chat-alias` 是配置的模型别名。第一处名字在 `tools`，告诉模型有什么可用、怎样传参。第二处在 `tool_choice`，告诉模型本次必须选谁。
 
 ```json
 {
@@ -81,7 +83,7 @@ RepoPilot 是一个 Go 命令行程序。运行 `go run ./cmd/repopilot doctor` 
 
 工具作者可以用字段名作键，写一张 `map[string]*ParameterInfo`。例如键是 `"path"`，值里的 `Type`、`MinLength`、`Required` 分别表示字符串、至少一个字符和必填。转换时递归生成对象规则，按名称排列必填项，拒绝把长度限制写给整数等错误，也阻止定义循环引用。遇到简写表达不了的约束，可以直接提供完整 Schema，顶层须为对象，是否禁止额外字段由作者写明。
 
-两种写法都从 [ToJSONSchema](../../../../internal/core/tool.go#L72) 取得定义，沿用 Eino 的 [ParamsOneOf](https://github.com/cloudwego/eino/blob/2a53e467b071335fc9010f829f7a9aae76743668/schema/tool.go#L250-L334) 设计。核心用独立的 JSON Schema 基础库，无需引入 Agent 框架。[ADR-005](../../../DECISIONS.md#adr-005) 选择多维护一次转换，换来 Go 对约束名和类型的检查。拼错 `MinLength` 会编译失败，写错字符串键 `"path"` 仍需要从实际请求里发现。
+两种写法都从 [ToJSONSchema](../../../../internal/core/tool.go#L73) 取得定义，沿用 Eino 的 [ParamsOneOf](https://github.com/cloudwego/eino/blob/2a53e467b071335fc9010f829f7a9aae76743668/schema/tool.go#L250-L334) 设计。核心用独立的 JSON Schema 基础库，无需引入 Agent 框架。[ADR-005](../../../DECISIONS.md#adr-005) 选择多维护一次转换，换来 Go 对约束名和类型的检查。拼错 `MinLength` 会编译失败，写错字符串键 `"path"` 仍需要从实际请求里发现。
 
 还有一层容易忽略的转换。SDK 要求一张通用字段表。开发时用大整数 `9007199254740993` 做过对照，转成 `float64` 会损失精度，保留成 `json.Number` 又被 openai-go v3.111.0 加了引号。适配器现在只拆开 Schema 最外层，用 `json.RawMessage` 保存每个值的原始 JSON，付出一次额外编解码，最终数字仍然精确且没有引号。
 
@@ -145,7 +147,7 @@ SDK 在基地址后追加 `/chat/completions`。每次发送最多等待 30 秒�
 
 ### 编号看起来像数字，能转成整数吗？
 
-另换一组[仅做列表转换的输入](../../../../internal/model/response_test.go#L207)。原来的 `call_008` 带字母，很难暴露误转数字的问题。现在让第二项叫 `"007"`。沿[往返图](assets/id-roundtrip.png)竖着看第二项的编号，再看旁边的实参表示。
+另换一组[仅做列表转换的输入](../../../../internal/model/response_test.go#L217)。原来的 `call_008` 带字母，很难暴露误转数字的问题。现在让第二项叫 `"007"`。沿[往返图](assets/id-roundtrip.png)竖着看第二项的编号，再看旁边的实参表示。
 
 ![独立转换样例中，第二项字符串编号 007 始终保留前导零。参数从 SDK 字符串变成核心 JSON 字节，写回历史时再转为字符串](assets/id-roundtrip.png)
 
@@ -245,13 +247,15 @@ Eino 让调用方依赖消息和[模型接口](https://github.com/cloudwego/eino
 
 ## 只看图和字段，能推断下一步吗？
 
-D00 备好了离线工程检查和锁清单，D01 增加了运行时检查和完整的非流式模型往返。已归档 1 个产品开发日。[独立讲解](../../../PROGRESS.md#d01)已完成，独立复写整条路径尚未验证。[协作记录](../../../PROGRESS.md#d01-review)区分了本人选择和 AI 协助，实际投入与返工耗时未知。
+D00 备好了离线工程检查和锁清单，D01 增加了运行时检查和完整的非流式模型往返。截至 D01 收尾，已归档 1 个产品开发日。[独立讲解](../../../PROGRESS.md#d01)已完成，独立复写整条路径尚未验证。[协作记录](../../../PROGRESS.md#d01-review)区分了本人选择和 AI 协助，实际投入与返工耗时未知。
 
 | 领域 | 已有参与和证据 | 下一次独立练习 |
 | --- | --- | --- |
 | 消息与策略 | 开发者参与消息结构选型，增加禁止模式，核对多候选需求 | 推断切换策略后留下的名单和发出的字段 |
 | 请求与响应 | AI 按委托实现转换、补反例并复测 | 说出坏回复最先被谁拒绝，那一层交出了什么 |
 | 运行与验收 | 开发者实测两项模型能力，AI 在接入清单后复测完整命令 | 从一份新报告中分清本地声明、模型证据和未执行动作 |
+
+[原自测 2 的两版题干](questions.md#q03)分别考查调用归属和按名要求。想核对这两道闭卷题的实现、代价和其他方案，见[复盘题解](questions.md#q16)。
 
 ### 两道闭卷追问
 
@@ -284,7 +288,7 @@ D00 备好了离线工程检查和锁清单，D01 增加了运行时检查和完
 | B | 两项 | 看到两项，拒绝第二项错名 | 无成功报告，退出 3 |
 | C | 两项 | 两项匹配，空对象符合格式 | 成功报告，退出 0 |
 
-四组都没有访问远端仓库。终端从不输出调用列表，C 还缺执行所需的路径。
+四组都没有访问远端仓库。另取 A 的残缺对象和 C 的空对象，加上上级路径和根目录，[对照自检与独立执行](figures.md#arguments)，就能看出两个入口的检查范围。终端从不输出调用列表，C 还缺执行所需的路径。
 
 </details>
 

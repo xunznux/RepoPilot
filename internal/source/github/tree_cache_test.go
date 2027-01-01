@@ -47,7 +47,12 @@ func TestTreeCacheScopes(t *testing.T) {
 	})
 	repo := core.Repo{Name: r.Repo, SHA: r.SHA, Allow: r.Allow}
 	tool := tools.NewListTree([]core.Repo{repo}, reader.ReadDir)
-	for _, tc := range []struct{ allow, path, code, text string }{
+	for _, tc := range []struct {
+		allow string // 本次任务允许读取的目录或文件。
+		path  string // 传给 list_tree 的目录，. 表示根目录。
+		code  string // 预期状态，OK 表示列举成功，FORBIDDEN 表示超出任务授权。
+		text  string // 预期可见的子项，按换行分隔，空串表示没有证据。
+	}{
 		{"schema/", "schema", "OK", "a.go\nb.go"},
 		{"schema/a.go", "schema", "OK", "a.go"},
 		{"README.md", "schema", "FORBIDDEN", ""},
@@ -115,9 +120,9 @@ func TestTreeCacheRecovery(t *testing.T) {
 		}
 	})
 	for _, tc := range []struct {
-		want      error
-		truncated bool
-		requests  int32
+		want      error // 预期的请求或响应校验错误，nil 表示成功返回目录。
+		truncated bool  // 预期本次返回的目录是否被上游截断。
+		requests  int32 // 到本次查询结束时预期的累计 GET 次数。
 	}{
 		{errTreeRequest, false, 1}, {errInvalidTreeResponse, false, 3},
 		{nil, true, 4}, {nil, false, 5}, {nil, false, 5},
@@ -198,9 +203,9 @@ func TestTreeCacheVersions(t *testing.T) {
 		}
 	})
 	for _, tc := range []struct {
-		repo     Repository
-		entries  int
-		requests int32
+		repo     Repository // 本次查询的仓库及提交，用于切换版本或仓库。
+		entries  int        // 预期根目录的直接子项数。
+		requests int32      // 到本次查询结束时预期的累计 GET 次数。
 	}{
 		{a, 1, 2},
 		{b, 0, 4},
@@ -222,9 +227,11 @@ func TestTreeCacheVersions(t *testing.T) {
 // 逻辑简述：用 synctest.Wait 确认协程已经阻塞，不依赖网络速度或定时休眠。
 func TestTreeCacheWaiters(t *testing.T) {
 	for _, tc := range []struct {
-		name                  string
-		loadErr, waitErr      error
-		wantFirst, wantSecond string
+		name       string // 同键加载期间的取消或失败场景。
+		loadErr    error  // 首次加载模拟返回的错误，也是加载者预期收到的错误。
+		waitErr    error  // 等待者预期收到的错误，nil 表示接手加载成功。
+		wantFirst  string // 首个加载者预期取得的值，失败时为空串。
+		wantSecond string // 等待者预期取得的值，取消或共享失败时为空串。
 	}{
 		{"等待者取消", nil, context.Canceled, "first", ""},
 		{"加载者取消", context.Canceled, nil, "", "second"},

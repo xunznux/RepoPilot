@@ -27,11 +27,11 @@ HTTP 响应包含一条由模型发出的消息，协议称它为助手消息。
 
 ## 哪些字段放在一起，哪些只靠编号关联
 
-在图中找到绿色的第二项。先看大框里套了几层，再沿绿线找到下面那条独立的消息。这条线只表示编号相等。
+在图中找到绿色的第二项。先看大框里套了几层，再沿绿线找到下面那条独立的消息。这条线只表示编号相等。图里单独画出第二项方便追踪，若要在 D03 回填这整轮，两项都须有结果。
 
-![助手的 core.Message 包含两个 ToolCall，各自有 ID 和 FunctionCall。示意工具结果用单个 ToolCallID 关联 call_008。ResponseMeta 及其用量均可选](assets/message-structure.png)
+![助手的 core.Message 包含两个 ToolCall，各自有 ID 和 FunctionCall。示意工具结果用单个 ToolCallID 关联 call_008。通用消息允许省略 ResponseMeta，成功的模型回复携带元数据，用量可以未知](assets/message-structure.png)
 
-[响应转换](../../../../internal/model/response.go#L38)创建一条 [core.Message](../../../../internal/core/message.go#L57)。`ToolCalls` 是切片，`ToolCalls[1].ID` 为 `"call_008"`。同一项的 `Function` 是一个 `FunctionCall`，里面装 `Name` 和参数字节 `Arguments`。`ResponseMeta` 可选，记录服务报告的模型标识、结束原因和可选用量，供本地判断。
+[响应转换](../../../../internal/model/response.go#L38)创建一条 [core.Message](../../../../internal/core/message.go#L58)。`ToolCalls` 是切片，`ToolCalls[1].ID` 为 `"call_008"`。同一项的 `Function` 是一个 `FunctionCall`，里面装 `Name` 和参数字节 `Arguments`。`ResponseMeta` 可选，记录服务报告的模型标识、结束原因和可选用量，供本地判断。
 
 把一项调用和一份结果分开看，就能知道为什么助手有列表，结果只需要一个编号。假设程序以后拿到了第二份结果，它会另建一条 `RoleTool` 消息，把 `ToolCallID` 设为 `"call_008"`。结果正文可以为空。结果即使先到，仍能找到它属于哪项请求。真正处理重复编号、缺失结果和跨轮配对的循环留到 D03。
 
@@ -45,7 +45,7 @@ Eino 的 [ToolCall 和 FunctionCall](https://github.com/cloudwego/eino/blob/2a53
 
 ## 把同一条调用写回历史，哪些值必须原样回来？
 
-现在**单独换一组输入**，专门观察编号会不会丢掉前导零。上例的 `call_008` 带字母，不容易暴露把编号当数字的错误。这里两项的 ID 是 `"call_b"` 和 `"007"`，第二项的路径还含有引号。这组[局部转换测试](../../../../internal/model/response_test.go#L207)直接拿 SDK 已解码的列表开始，只构造下一轮的历史消息。
+现在**单独换一组输入**，专门观察编号会不会丢掉前导零。上例的 `call_008` 带字母，不容易暴露把编号当数字的错误。这里两项的 ID 是 `"call_b"` 和 `"007"`，第二项的路径还含有引号。这组[局部转换测试](../../../../internal/model/response_test.go#L217)直接拿 SDK 已解码的列表开始，只构造下一轮的历史消息。
 
 沿着图中“第二项 ID”这一列从上往下看，再看最右侧的参数类型。哪一个在三行里始终没有变化？
 
@@ -65,6 +65,8 @@ Eino 的 [ToolCall 和 FunctionCall](https://github.com/cloudwego/eino/blob/2a53
 只放行字符串。当前 SDK 可能把数字读成字符串，连字段有效标记也为真。适配器还要[检查原始 JSON 类型](../../../../internal/model/response.go#L141)，发现数字就拒绝整批。这个对照只改变类型。先前的 `"007"` 例子专门检查前导零，回答的是另一个问题。
 
 </details>
+
+[本节练习的三点解答](questions.md#q09) · [继续追问设计](details.md)
 
 如果服务根本没给编号呢？WeKnora 的 [Ollama 转换器](https://github.com/Tencent/WeKnora/blob/3d8a814284a4622f48c9353df37044d3c8265142/internal/models/chat/ollama.go#L413-L437)用 `toolCallTo` 逐项转换，优先保留原编号，缺失时取函数的 `Index` 转成字符串。RepoPilot 此时在检查 Chat Completions 服务能否交回可配对的请求。自行填入下标会掩盖服务缺失编号的问题，也没有证据说明对端认得这个新编号，所以直接拒绝。
 

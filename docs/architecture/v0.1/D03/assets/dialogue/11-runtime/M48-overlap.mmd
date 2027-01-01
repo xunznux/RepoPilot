@@ -1,0 +1,17 @@
+sequenceDiagram
+    participant A as 用户 A
+    participant R as 共享 Runtime
+    participant B as 用户 B
+
+    A->>R: Run，查询 compose
+    Note over R: 创建状态 A，预算 6/12
+    Note over R: 执行 call_001 至 call_012
+    Note over R: A 进入第二次生成，预算 5/0
+
+    B->>R: Run，查询 schema
+    Note over R: 创建状态 B，预算 6/12
+    Note over R: B 执行 call_001
+    Note over R: B 进入第二次生成，预算 5/11
+    R-->>B: schema/，E1
+
+    R-->>A: compose/，E1

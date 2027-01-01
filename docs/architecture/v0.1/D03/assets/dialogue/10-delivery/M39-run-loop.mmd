@@ -1,0 +1,21 @@
+flowchart TD
+    A["run<br/>一次用户提问"] --> B["初始化 RunID 和 Answer"]
+    B --> C["runLoop"]
+    C --> D["Model.Generate"]
+    D --> E{"是否请求工具"}
+    E -->|是| F["runToolRound"]
+    F --> G["executeWithRetry"]
+    G --> H["更新消息历史和证据表"]
+    H --> D
+    E -->|否| I["解析正文并核验证据"]
+    I --> J["返回 answerCandidate"]
+    C -->|执行异常| K["返回 error"]
+
+    J --> L{"run 判断最终状态"}
+    K --> L
+    L --> M["组装 Answer"]
+    M --> N["返回 Answer, error"]
+
+    style A fill:#dbeafe,stroke:#2563eb
+    style L fill:#fef3c7,stroke:#d97706
+    style M fill:#dcfce7,stroke:#16a34a

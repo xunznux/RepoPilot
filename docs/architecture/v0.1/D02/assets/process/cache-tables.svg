@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="1090" viewBox="0 0 1280 1090" role="img" aria-labelledby="title desc">
+<title id="title">查一个目录，两张缓存表怎样接力？</title>
+<desc id="desc">提交表按仓库与提交查根树号。树表按仓库与每层树号返回一棵树。到达目标后，证据仍须引用提交 SHA。</desc>
+<defs>
+<style>text{font-family:"PingFang SC","Noto Sans CJK SC",sans-serif}</style>
+<marker id="a245ca7" orient="auto" markerUnits="userSpaceOnUse" markerWidth="17" markerHeight="18" refX="15" refY="9"><path d="M0 1 16 9 0 17Z" fill="#245ca7"/></marker>
+<marker id="a98410f" orient="auto" markerUnits="userSpaceOnUse" markerWidth="17" markerHeight="18" refX="15" refY="9"><path d="M0 1 16 9 0 17Z" fill="#98410f"/></marker>
+<marker id="a006a52" orient="auto" markerUnits="userSpaceOnUse" markerWidth="17" markerHeight="18" refX="15" refY="9"><path d="M0 1 16 9 0 17Z" fill="#006a52"/></marker>
+<marker id="a4c657d" orient="auto" markerUnits="userSpaceOnUse" markerWidth="17" markerHeight="18" refX="15" refY="9"><path d="M0 1 16 9 0 17Z" fill="#4c657d"/></marker>
+</defs>
+<rect x="0" y="0" width="1280" height="1090" rx="0" fill="#fdfbf6" stroke="none" stroke-width="2"/>
+<text x="44" y="65" font-size="39" font-weight="700" fill="#173653" text-anchor="start">查一个目录，两张缓存表怎样接力？</text>
+<text x="1236" y="62" font-size="24" font-weight="550" fill="#4c657d" text-anchor="end">D02  /  04  ·  提交与树</text>
+<path d="M44 94 L1236 94" fill="none" stroke="#b7cdea" stroke-width="2"/>
+<text x="640" y="146" font-size="25" font-weight="550" fill="#4c657d" text-anchor="middle">cloudwego/eino  ·  只展示成功加载后的值。键里都有仓库名，SHA 仅展示前八位。</text>
+<rect x="44" y="180" width="1192" height="76" rx="14" fill="#173653" stroke="none" stroke-width="2"/>
+<text x="640" y="227" font-size="27" font-weight="700" fill="#fff" text-anchor="middle">ReadDir 先复查清单，再从提交 2a53e467 查找 flow/agent/react。</text>
+<path d="M640 256 L640 306" fill="none" stroke="#245ca7" stroke-width="3" marker-end="url(#a245ca7)"/>
+<rect x="44" y="307" width="1192" height="115" rx="14" fill="#e8eff8" stroke="none" stroke-width="2"/>
+<text x="71" y="351" font-size="30" font-weight="700" fill="#245ca7" text-anchor="start">roots</text>
+<text x="71" y="394" font-size="25" font-weight="550" fill="#4c657d" text-anchor="start">提交表</text>
+<text x="405" y="351" font-size="26" font-weight="650" fill="#173653" text-anchor="middle">键  ·  Revision</text>
+<text x="405" y="394" font-size="26" font-weight="550" fill="#173653" text-anchor="middle">提交 2a53e467</text>
+<path d="M571 367 L779 367" fill="none" stroke="#245ca7" stroke-width="3" marker-end="url(#a245ca7)"/>
+<text x="1001" y="351" font-size="26" font-weight="650" fill="#173653" text-anchor="middle">值  ·  string</text>
+<text x="1001" y="394" font-size="26" font-weight="550" fill="#173653" text-anchor="middle">根树 0c804213</text>
+<path d="M1001 422 V463 H306 V511" fill="none" stroke="#245ca7" stroke-width="3" marker-end="url(#a245ca7)"/>
+<text x="645" y="452" font-size="24" font-weight="600" fill="#245ca7" text-anchor="middle">用根树号查第一层</text>
+<rect x="44" y="512" width="1192" height="349" rx="14" fill="#e8eff8" stroke="none" stroke-width="2"/>
+<text x="74" y="560" font-size="30" font-weight="700" fill="#245ca7" text-anchor="start">trees</text>
+<text x="305" y="560" font-size="26" font-weight="650" fill="#173653" text-anchor="middle">键  ·  treeKey</text>
+<text x="658" y="560" font-size="26" font-weight="650" fill="#173653" text-anchor="middle">值  ·  gitTree</text>
+<text x="1047" y="560" font-size="26" font-weight="650" fill="#173653" text-anchor="middle">下一步</text>
+<path d="M65 582 L1215 582" fill="none" stroke="#b7cdea" stroke-width="2"/>
+<text x="99" y="628" font-size="24" font-weight="650" fill="#4c657d" text-anchor="middle">01</text>
+<text x="305" y="628" font-size="26" font-weight="650" fill="#173653" text-anchor="middle">0c804213</text>
+<path d="M425 620 L501 620" fill="none" stroke="#245ca7" stroke-width="3" marker-end="url(#a245ca7)"/>
+<text x="659" y="628" font-size="25" font-weight="550" fill="#173653" text-anchor="middle">根目录 中查 flow</text>
+<path d="M815 620 L893 620" fill="none" stroke="#245ca7" stroke-width="3" marker-end="url(#a245ca7)"/>
+<text x="1047" y="628" font-size="26" font-weight="650" fill="#245ca7" text-anchor="middle">e5881700</text>
+<text x="99" y="693" font-size="24" font-weight="650" fill="#4c657d" text-anchor="middle">02</text>
+<text x="305" y="693" font-size="26" font-weight="650" fill="#245ca7" text-anchor="middle">e5881700</text>
+<path d="M425 685 L501 685" fill="none" stroke="#245ca7" stroke-width="3" marker-end="url(#a245ca7)"/>
+<text x="659" y="693" font-size="25" font-weight="550" fill="#173653" text-anchor="middle">flow 中查 agent</text>
+<path d="M815 685 L893 685" fill="none" stroke="#245ca7" stroke-width="3" marker-end="url(#a245ca7)"/>
+<text x="1047" y="693" font-size="26" font-weight="650" fill="#245ca7" text-anchor="middle">ddf624c6</text>
+<text x="99" y="758" font-size="24" font-weight="650" fill="#4c657d" text-anchor="middle">03</text>
+<text x="305" y="758" font-size="26" font-weight="650" fill="#245ca7" text-anchor="middle">ddf624c6</text>
+<path d="M425 750 L501 750" fill="none" stroke="#245ca7" stroke-width="3" marker-end="url(#a245ca7)"/>
+<text x="659" y="758" font-size="25" font-weight="550" fill="#173653" text-anchor="middle">agent 中查 react</text>
+<path d="M815 750 L893 750" fill="none" stroke="#245ca7" stroke-width="3" marker-end="url(#a245ca7)"/>
+<text x="1047" y="758" font-size="26" font-weight="650" fill="#245ca7" text-anchor="middle">70a637b1</text>
+<text x="99" y="823" font-size="24" font-weight="650" fill="#4c657d" text-anchor="middle">04</text>
+<text x="305" y="823" font-size="26" font-weight="650" fill="#245ca7" text-anchor="middle">70a637b1</text>
+<path d="M425 815 L501 815" fill="none" stroke="#245ca7" stroke-width="3" marker-end="url(#a245ca7)"/>
+<text x="659" y="823" font-size="25" font-weight="550" fill="#173653" text-anchor="middle">react 已到目标</text>
+<path d="M815 815 L893 815" fill="none" stroke="#245ca7" stroke-width="3" marker-end="url(#a245ca7)"/>
+<text x="1047" y="823" font-size="26" font-weight="650" fill="#006a52" text-anchor="middle">6 个直接子项</text>
+<path d="M640 861 L640 911" fill="none" stroke="#245ca7" stroke-width="3" marker-end="url(#a245ca7)"/>
+<rect x="44" y="912" width="1192" height="102" rx="14" fill="#dff3eb" stroke="none" stroke-width="2"/>
+<text x="640" y="953" font-size="27" font-weight="700" fill="#006a52" text-anchor="middle">listing 复制子项，treeResult 再按任务授权过滤</text>
+<text x="640" y="989" font-size="25" font-weight="500" fill="#006a52" text-anchor="middle">证据保留提交 2a53e467 和路径 flow/agent/react。</text>
+<text x="640" y="1061" font-size="25" font-weight="600" fill="#4c657d" text-anchor="middle">两张表全部命中时可省去 5 次 GET。换仓库后，即使 SHA 相同也要独立查表。</text>
+</svg>

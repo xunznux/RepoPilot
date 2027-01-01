@@ -20,10 +20,10 @@ func TestToTools(t *testing.T) {
 	read := map[string]any{"type": "function", "function": map[string]any{"name": "read_file"}}
 	search := map[string]any{"type": "function", "function": map[string]any{"name": "search_code"}}
 	for _, tc := range []struct {
-		name       string
-		opts       []core.Option
-		wantTools  []any
-		wantChoice any
+		name       string        // 候选工具筛选场景。
+		opts       []core.Option // 本次请求的声明、选择策略和候选名称。
+		wantTools  []any         // 按声明顺序发送的 tools 数组，nil 表示省略该字段。
+		wantChoice any           // 预期的 tool_choice，auto 自选，required 至少调用一个，none 禁止调用，function 对象指定函数，nil 省略字段。
 	}{
 		{"无工具时省略两个字段", nil, nil, nil},
 		{"空名单保留全部声明", []core.Option{all}, []any{list, read, search}, "auto"},
@@ -98,9 +98,9 @@ func TestToToolsInvalidSchema(t *testing.T) {
 func TestToTool(t *testing.T) {
 	const desc = "列出当前授权仓库中指定目录的直接子项，根目录使用点号。"
 	for _, tc := range []struct {
-		name string
-		spec core.ToolSpec
-		want map[string]any
+		name string         // 单个工具声明的编码场景。
+		spec core.ToolSpec  // 待转换的工具名、说明和参数定义。
+		want map[string]any // 编码后 tools 数组中的函数工具对象，用于核对可选字段是否省略。
 	}{
 		{
 			name: "list_tree 完整声明",

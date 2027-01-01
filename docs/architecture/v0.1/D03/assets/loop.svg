@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="1090" viewBox="0 0 1280 1090" font-family="PingFang SC,Helvetica Neue,sans-serif"><title>一次生成结束，任务走向哪里？</title>
+<rect x="0" y="0" width="1280" height="1090" rx="0" fill="#fdfbf6" stroke="none" stroke-width="2"/>
+<text x="44" y="66" font-size="39" font-weight="650" text-anchor="start" fill="#173653" data-max="880">一次生成结束，任务走向哪里？</text>
+<text x="1236" y="63" font-size="23" font-weight="550" text-anchor="end" fill="#4a6580" data-max="365">D03  /  原生 ReAct 状态机</text>
+<path d="M44 94 L1236 94" stroke="#ccd9e6" stroke-width="2" stroke-dasharray="none"/>
+<rect x="142" y="127" width="996" height="110" rx="14" fill="#173653" stroke="none" stroke-width="2"/>
+<text x="640" y="172" font-size="28" font-weight="620" text-anchor="middle" fill="#fff" data-max="974">循环入口  ·  检查取消与余额，决定是否开放工具</text>
+<text x="640" y="211" font-size="25" font-weight="480" text-anchor="middle" fill="#fff" data-max="974">拼装本轮请求，扣 1 次模型额度后进入 Generate</text>
+<path d="M640 237 L640 280" stroke="#245ca7" stroke-width="3.6" stroke-dasharray="none"/>
+<path d="M0,0 L-16,-8 L-16,8 Z" transform="translate(640 280) rotate(90)" fill="#245ca7"/>
+<rect x="142" y="280" width="996" height="66" rx="13" fill="#e7eff9" stroke="none" stroke-width="2"/>
+<text x="640" y="321.5" font-size="25" font-weight="600" text-anchor="middle" fill="#173653" data-max="972">classifyReply  ·  先看请求错误，再核对角色、结束原因和调用列表</text>
+<path d="M366 346 L366 394" stroke="#245ca7" stroke-width="3.6" stroke-dasharray="none"/>
+<path d="M0,0 L-16,-8 L-16,8 Z" transform="translate(366 394) rotate(90)" fill="#245ca7"/>
+<path d="M912 346 L912 394" stroke="#245ca7" stroke-width="3.6" stroke-dasharray="none"/>
+<path d="M0,0 L-16,-8 L-16,8 Z" transform="translate(912 394) rotate(90)" fill="#245ca7"/>
+<rect x="142" y="394" width="450" height="110" rx="14" fill="#e7eff9" stroke="none" stroke-width="2"/>
+<text x="367" y="439" font-size="28" font-weight="620" text-anchor="middle" fill="#173653" data-max="428">tool_calls  ·  有调用</text>
+<text x="367" y="478" font-size="25" font-weight="480" text-anchor="middle" fill="#173653" data-max="428">本次仍允许工具才进入预检</text>
+<rect x="687" y="394" width="451" height="110" rx="14" fill="#e7eff9" stroke="none" stroke-width="2"/>
+<text x="912.5" y="439" font-size="28" font-weight="620" text-anchor="middle" fill="#173653" data-max="429">stop  ·  无调用，有正文</text>
+<text x="912.5" y="478" font-size="25" font-weight="480" text-anchor="middle" fill="#173653" data-max="429">解析候选格式，再核对引用</text>
+<path d="M366 504 L366 558" stroke="#245ca7" stroke-width="3.6" stroke-dasharray="none"/>
+<path d="M0,0 L-16,-8 L-16,8 Z" transform="translate(366 558) rotate(90)" fill="#245ca7"/>
+<path d="M912 504 L912 558" stroke="#245ca7" stroke-width="3.6" stroke-dasharray="none"/>
+<path d="M0,0 L-16,-8 L-16,8 Z" transform="translate(912 558) rotate(90)" fill="#245ca7"/>
+<rect x="142" y="558" width="450" height="110" rx="14" fill="#dff3eb" stroke="none" stroke-width="2"/>
+<text x="367" y="603" font-size="26" font-weight="620" text-anchor="middle" fill="#086853" data-max="428">按序执行，整轮可回填</text>
+<text x="367" y="642" font-size="23" font-weight="480" text-anchor="middle" fill="#086853" data-max="428">原始 assistant + 每项 tool</text>
+<rect x="687" y="558" width="451" height="110" rx="14" fill="#fcecd8" stroke="none" stroke-width="2"/>
+<text x="912.5" y="603" font-size="26" font-weight="620" text-anchor="middle" fill="#98511b" data-max="429">首次格式错且仍有额度</text>
+<text x="912.5" y="642" font-size="23" font-weight="480" text-anchor="middle" fill="#98511b" data-max="429">仅重写一次，禁用工具</text>
+<path d="M142 613 L69 613" stroke="#245ca7" stroke-width="3.6" stroke-dasharray="none"/>
+<path d="M69 613 L69 182" stroke="#245ca7" stroke-width="3.6" stroke-dasharray="none"/>
+<path d="M69 182 L142 182" stroke="#245ca7" stroke-width="3.6" stroke-dasharray="none"/>
+<path d="M0,0 L-16,-8 L-16,8 Z" transform="translate(142 182) rotate(0)" fill="#245ca7"/>
+<path d="M1138 613 L1210 613" stroke="#245ca7" stroke-width="3.6" stroke-dasharray="none"/>
+<path d="M1210 613 L1210 182" stroke="#245ca7" stroke-width="3.6" stroke-dasharray="none"/>
+<path d="M1210 182 L1138 182" stroke="#245ca7" stroke-width="3.6" stroke-dasharray="none"/>
+<path d="M0,0 L-16,-8 L-16,8 Z" transform="translate(1138 182) rotate(180)" fill="#245ca7"/>
+<text x="366" y="717" font-size="25" font-weight="520" text-anchor="middle" fill="#245ca7" data-max="510">左侧回到入口，再生成</text>
+<text x="912" y="717" font-size="25" font-weight="520" text-anchor="middle" fill="#245ca7" data-max="510">右侧回到入口，历史保持不变</text>
+<rect x="44" y="756" width="1192" height="66" rx="13" fill="#173653" stroke="none" stroke-width="2"/>
+<text x="640" y="797.84" font-size="26" font-weight="600" text-anchor="middle" fill="#fff" data-max="1168">离开循环的条件  ·  进入交付层</text>
+<rect x="44" y="849" width="1192" height="72" rx="13" fill="#dff3eb" stroke="none" stroke-width="2"/>
+<text x="68" y="894" font-size="24" font-weight="620" text-anchor="start" fill="#086853" data-max="298">候选核验完成</text>
+<path d="M373 862 L373 908" stroke="#b7cce0" stroke-width="2" stroke-dasharray="none"/>
+<text x="398" y="894" font-size="24" font-weight="500" text-anchor="start" fill="#086853" data-max="816">按支持的结论与缺口交付。所有读取失败时仍按故障处理。</text>
+<rect x="44" y="938" width="1192" height="72" rx="13" fill="#fcecd8" stroke="none" stroke-width="2"/>
+<text x="68" y="983" font-size="24" font-weight="620" text-anchor="start" fill="#98511b" data-max="298">终止错误</text>
+<path d="M373 951 L373 997" stroke="#b7cce0" stroke-width="2" stroke-dasharray="none"/>
+<text x="398" y="983" font-size="24" font-weight="500" text-anchor="start" fill="#98511b" data-max="816">取消、额度阻断、生成被拒、整轮中止、引用无效或格式无法修复。</text>
+<text x="640" y="1056" font-size="24" font-weight="520" text-anchor="middle" fill="#4a6580" data-max="1100">已用完最后一次请求，也可以正常交付这次生成的合格答案。</text>
+</svg>

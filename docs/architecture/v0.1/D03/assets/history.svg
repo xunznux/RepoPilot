@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="917" viewBox="0 0 1280 917" font-family="PingFang SC,Helvetica Neue,sans-serif"><title>同轮查两次根目录，为什么下一次收到五条？</title>
+<rect x="0" y="0" width="1280" height="917" rx="0" fill="#fdfbf6" stroke="none" stroke-width="2"/>
+<text x="44" y="66" font-size="39" font-weight="650" text-anchor="start" fill="#173653" data-max="880">同轮查两次根目录，为什么下一次收到五条？</text>
+<text x="1236" y="63" font-size="23" font-weight="550" text-anchor="end" fill="#4a6580" data-max="365">D03  /  双调用回放</text>
+<path d="M44 94 L1236 94" stroke="#ccd9e6" stroke-width="2" stroke-dasharray="none"/>
+<rect x="44" y="122" width="578" height="72" rx="13" fill="#173653" stroke="none" stroke-width="2"/>
+<text x="333" y="167.18" font-size="27" font-weight="600" text-anchor="middle" fill="#fff" data-max="554">任务保存的历史</text>
+<rect x="658" y="122" width="578" height="72" rx="13" fill="#173653" stroke="none" stroke-width="2"/>
+<text x="947" y="167.18" font-size="27" font-weight="600" text-anchor="middle" fill="#fff" data-max="554">发给模型的 messages</text>
+<rect x="44" y="213" width="578" height="72" rx="13" fill="#e7eff9" stroke="none" stroke-width="2"/>
+<text x="333" y="257.5" font-size="25" font-weight="600" text-anchor="middle" fill="#173653" data-max="554">第 1 次生成前  ·  1 条</text>
+<rect x="658" y="213" width="578" height="72" rx="13" fill="#e7eff9" stroke="none" stroke-width="2"/>
+<text x="947" y="257.5" font-size="25" font-weight="600" text-anchor="middle" fill="#173653" data-max="554">第 1 次请求  ·  2 条</text>
+<rect x="44" y="296" width="578" height="72" rx="13" fill="#fff" stroke="none" stroke-width="2"/>
+<text x="333" y="340.5" font-size="25" font-weight="600" text-anchor="middle" fill="#173653" data-max="554">user  ·  用户想定位 compose</text>
+<rect x="658" y="296" width="578" height="72" rx="13" fill="#fff" stroke="none" stroke-width="2"/>
+<text x="947" y="340.5" font-size="25" font-weight="600" text-anchor="middle" fill="#173653" data-max="554">system  +  user</text>
+<rect x="44" y="397" width="1192" height="66" rx="13" fill="#245ca7" stroke="none" stroke-width="2"/>
+<text x="640" y="438.5" font-size="25" font-weight="600" text-anchor="middle" fill="#fff" data-max="1168">模型返回一条 assistant，内含两个调用。应用按 call_002、call_001 顺序执行。</text>
+<rect x="44" y="486" width="578" height="72" rx="13" fill="#e7eff9" stroke="none" stroke-width="2"/>
+<text x="333" y="530.5" font-size="25" font-weight="600" text-anchor="middle" fill="#173653" data-max="554">整轮完成  ·  4 条</text>
+<rect x="658" y="486" width="578" height="72" rx="13" fill="#e7eff9" stroke="none" stroke-width="2"/>
+<text x="947" y="530.5" font-size="25" font-weight="600" text-anchor="middle" fill="#173653" data-max="554">第 2 次请求  ·  5 条</text>
+<text x="333" y="640" font-size="26" font-weight="520" text-anchor="middle" fill="#173653" data-max="510">user</text>
+<text x="947" y="640" font-size="26" font-weight="520" text-anchor="middle" fill="#173653" data-max="510">user</text>
+<text x="333" y="682" font-size="26" font-weight="520" text-anchor="middle" fill="#173653" data-max="510">assistant（call_002、call_001）</text>
+<text x="947" y="682" font-size="26" font-weight="520" text-anchor="middle" fill="#173653" data-max="510">assistant（call_002、call_001）</text>
+<text x="333" y="724" font-size="26" font-weight="520" text-anchor="middle" fill="#173653" data-max="510">tool（call_002，E1）</text>
+<text x="947" y="724" font-size="26" font-weight="520" text-anchor="middle" fill="#173653" data-max="510">tool（call_002，E1）</text>
+<text x="333" y="766" font-size="26" font-weight="520" text-anchor="middle" fill="#173653" data-max="510">tool（call_001，E1）</text>
+<text x="947" y="766" font-size="26" font-weight="520" text-anchor="middle" fill="#173653" data-max="510">tool（call_001，E1）</text>
+<text x="947" y="598" font-size="25" font-weight="520" text-anchor="middle" fill="#245ca7" data-max="510">system  ·  余额已更新，仍可用工具</text>
+<text x="333" y="598" font-size="23" font-weight="520" text-anchor="middle" fill="#4a6580" data-max="510">每次临时生成 system，历史里不存它</text>
+<rect x="44" y="816" width="1192" height="66" rx="13" fill="#dff3eb" stroke="none" stroke-width="2"/>
+<text x="640" y="857.84" font-size="26" font-weight="600" text-anchor="middle" fill="#086853" data-max="1168">问题提出目标，授权限定可读范围。只有读取结果 E1 才能支持路径结论。</text>
+</svg>

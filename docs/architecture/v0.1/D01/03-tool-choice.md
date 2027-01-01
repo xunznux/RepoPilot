@@ -41,7 +41,7 @@ reply, err := chat.Generate(ctx,
 
 ### 服务端实际能收到什么
 
-下面是[本地 HTTP 模拟服务](../../../../cmd/repopilot/doctor_test.go#L80)逐字段检查的第二个请求体，`chat-alias` 是测试别名。先看 `tools` 中的 `name`，再看最下面的 `tool_choice`。只有第一处附带参数规则。
+下面是[本地 HTTP 模拟服务](../../../../cmd/repopilot/doctor_test.go#L82)逐字段检查的第二个请求体，`chat-alias` 是测试别名。先看 `tools` 中的 `name`，再看最下面的 `tool_choice`。只有第一处附带参数规则。
 
 ```json
 {
@@ -115,6 +115,8 @@ RepoPilot 同样在 [AllowedToolNames](../../../../internal/core/model.go#L55) �
 [复用现成的联合类型（ADR-007）](../../../DECISIONS.md#adr-007)可以少维护一套编码器，代价是升级 SDK 时要重新检查最终请求。字符串是否合法、名字能否选用，仍由应用判断。
 
 </details>
+
+[本节练习的三点解答](questions.md#q11) · [Go 联合类型选型](questions.md#q12) · [继续追问设计](details.md)
 
 <a name="assertion"></a>
 

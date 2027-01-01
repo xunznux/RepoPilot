@@ -6,6 +6,8 @@
 
 > D02 · FR01 · 代码快照 `5614c5d` · 在[项目架构图](README.md#architecture)中找到注册表和列目录工具。模型返回调用这一段用来推演，真实验收从 Go 测试直接进入注册表。
 
+当日入口由测试直接查表。[今天的 ask](../../../../cmd/repopilot/ask.go#L24-L65)在启动时装配具体依赖。真正执行前，[运行时](../../../../internal/runtime/native/tool_batch.go#L59-L88)还检查这个名字是否出现在本轮候选中。工具已经注册，也可能在这一轮不可用。
+
 ## 怎样把一个公开的名字连到本地代码
 
 先把列目录的需求代入三个参考项目，看看开发者要提前准备什么。以下是三处独立的源码对照。
@@ -35,7 +37,7 @@ Eino 的检查器识别到工具调用后，[分支才转到工具节点](https:
 | 准备给模型看的工具清单 | 按注册顺序追加到 `[]core.ToolSpec` | `Specs()` 返回切片副本，能交给 `WithTools`，嵌套参数定义只读共享 |
 | 处理点名调用 | 用 `map[string]core.Tool` 把名称关联到对象 | `Lookup("list_tree")` 返回工具，拼成 `LIST_TREE` 则返回 `ErrUnknownTool`，到此停止 |
 
-直接遍历 Go 的 map 无法保证顺序。只存名字再逐次调用 `Spec()` 又可能把后改的描述发出去。现在多留一份注册时的声明，装配方就能控制展示顺序。[逆字典序测试](../../../../internal/tools/registry_test.go#L114)先登记两个替身 `read_file`、`list_tree`，即使前者排第一，按名查找仍取回第二个。展示顺序和执行选择各有依据，见 [D02-P04](../../../PROGRESS.md#d02-p04) 与 [ADR-012](../../../DECISIONS.md#adr-012)。
+直接遍历 Go 的 map 无法保证顺序。只存名字再逐次调用 `Spec()` 又可能把后改的描述发出去。现在多留一份注册时的声明，装配方就能控制展示顺序。[逆字典序测试](../../../../internal/tools/registry_test.go#L116)先登记两个替身 `read_file`、`list_tree`，即使前者排第一，按名查找仍取回第二个。展示顺序和执行选择各有依据，见 [D02-P04](../../../PROGRESS.md#d02-p04) 与 [ADR-012](../../../DECISIONS.md#adr-012)。
 
 <a name="binding"></a>
 
@@ -55,7 +57,7 @@ if err != nil {
 got, err := tool.Execute(t.Context(), scope, json.RawMessage(`{"path":"."}`))
 ```
 
-[`NewListTree`](../../../../internal/tools/list_tree.go#L31) 把绑定了 GitHub 读取器的**方法值**存进 `*ListTree`。`Lookup` 取回一个**接口值**。变量 `tool` 的静态类型是 [core.Tool](../../../../internal/core/tool_execution.go#L9)，编译器据此知道能调用 `Spec` 和 `Execute`。它此刻装着刚登记的 `*ListTree`，所以最后一行会进入 [`(*ListTree).Execute`](../../../../internal/tools/list_tree.go#L91)。这就是接口分派。方法内部通过检查后，才会调用保存的 [readDir](../../../../internal/tools/list_tree.go#L113)。
+[`NewListTree`](../../../../internal/tools/list_tree.go#L31) 把绑定了 GitHub 读取器的**方法值**存进 `*ListTree`。`Lookup` 取回一个**接口值**。变量 `tool` 的静态类型是 [core.Tool](../../../../internal/core/tool_execution.go#L10)，编译器据此知道能调用 `Spec` 和 `Execute`。它此刻装着刚登记的 `*ListTree`，所以最后一行会进入 [`(*ListTree).Execute`](../../../../internal/tools/list_tree.go#L91)。这就是接口分派。方法内部通过检查后，才会调用保存的 [readDir](../../../../internal/tools/list_tree.go#L113)。
 
 这里有两份来源不同的输入。点号表示要查根目录，应用提供的 `Scope` 决定这个根属于哪个仓库、哪个提交，任务获准读取哪些路径。把它们分开传，同一工具就能服务多个任务。[D02-P03](../../../PROGRESS.md#d02-p03) 和 [ADR-011](../../../DECISIONS.md#adr-011) 记录了这个边界。
 
@@ -81,5 +83,7 @@ got, err := tool.Execute(t.Context(), scope, json.RawMessage(`{"path":"."}`))
 两次都用 `list_tree` 查表，都选中同一个 `*ListTree`。外层应把先完成的结果关联到 `call_002`。名称和参数完全相同，只有各自的编号能区分它们。重名冲突发生在注册时，同一对象允许多次执行。这里推演的是将来的消息配对，D02 的[并发回放](../../../PROGRESS.md#d02-shared-root)只验证了两份执行结果和读取次数。
 
 </details>
+
+[本节练习的三点解答](questions.md#q03) · [继续追问设计](details.md)
 
 [本章目录](README.md) · [下一节 · 参数校验](02-arguments.md)

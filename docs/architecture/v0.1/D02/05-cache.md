@@ -20,9 +20,9 @@
 
 | 可缓存的对象 | 保留了什么 | B 再来时会怎样 |
 | --- | --- | --- |
-| [gitTree](../../../../internal/source/github/tree.go#L177) | 名称、类型和子项 SHA | 能重新筛选，还能凭 `flow` 的树 SHA 继续查下一级 |
-| [TreeListing](../../../../internal/source/github/tree.go#L191) | 名称和 Go 文件类型 | 能重新筛选，进入 `flow` 时得另找子树 SHA |
-| [ToolResult](../../../../internal/tools/list_tree.go#L177) | A 已获准查看的结果 | 若只按仓库、提交和路径复用，就会把 A 的可见范围交给 B |
+| [gitTree](../../../../internal/source/github/tree.go#L178) | 名称、类型和子项 SHA | 能重新筛选，还能凭 `flow` 的树 SHA 继续查下一级 |
+| [TreeListing](../../../../internal/source/github/tree.go#L192) | 名称和 Go 文件类型 | 能重新筛选，进入 `flow` 时得另找子树 SHA |
+| [ToolResult](../../../../internal/tools/list_tree.go#L183) | A 已获准查看的结果 | 若只按仓库、提交和路径复用，就会把 A 的可见范围交给 B |
 
 RepoPilot 选第一层。每次都要新建列表、过滤和排序，换来了任务间的权限隔离。[离线实验](../../../PROGRESS.md#d02-cache-tests)把同一问题放到 `flow/agent/react` 下。A 可以读整个目录，B 只能读 `callback.go`。按 A、B、A 的顺序查询，三次分别看到 6、1、6 个文件，新增 GET 分别为 5、0、0。
 
@@ -32,14 +32,14 @@ RepoPilot 选第一层。每次都要新建列表、过滤和排序，换来了�
 
 ## 一个根目录为什么要查两张表？
 
-[ReadDir](../../../../internal/source/github/tree.go#L60) 先核对清单上限，再依次查两张表。以下省略了 SHA 后面的字符，实际使用完整值。
+[ReadDir](../../../../internal/source/github/tree.go#L61) 先核对清单上限，再依次查两张表。以下省略了 SHA 后面的字符，实际使用完整值。
 
 1. [roots](../../../../internal/source/github/tree_cache.go#L22) 用 `cloudwego/eino` 和提交 `2a53e467` 查到根树 SHA `0c804213`。没有这一项就要请求提交。
 2. [trees](../../../../internal/source/github/tree_cache.go#L34) 用同一仓库名和 `0c804213` 查到根目录的单层 `gitTree`。没有这一项就要请求树。子目录也按自己的树 SHA 查这张表。
 
 两张表都空时，完整读完根目录需要两次 GET。再次查询时，两张表都命中就无需联网。
 
-如果两个提交指向同一棵根树呢？正式清单的 [LoadLock](../../../../internal/source/github/lock.go#L70-L74) 会拒绝重复的仓库名。[版本测试](../../../../internal/source/github/tree_cache_test.go#L178-L183)手动给读取器装入同仓三个提交，单独检验缓存键。[切到首次查询的 `sameTree` 提交](../../../../internal/source/github/tree_cache_test.go#L205-L214)时，已缓存同仓的根树，累计 GET 从 4 增至 5，只需查新提交。再换仓库，即使两个 SHA 都一样，也得分别读取，累计增至 7。测试检查 `ReadDir` 的条目数、截断标记和请求数，未经过工具层。
+如果两个提交指向同一棵根树呢？正式清单的 [LoadLock](../../../../internal/source/github/lock.go#L70-L74) 会拒绝重复的仓库名。[版本测试](../../../../internal/source/github/tree_cache_test.go#L183-L188)手动给读取器装入同仓三个提交，单独检验缓存键。[切到首次查询的 `sameTree` 提交](../../../../internal/source/github/tree_cache_test.go#L210-L219)时，已缓存同仓的根树，累计 GET 从 4 增至 5，只需查新提交。再换仓库，即使两个 SHA 都一样，也得分别读取，累计增至 7。测试检查 `ReadDir` 的条目数、截断标记和请求数，未经过工具层。
 
 <a name="waiters"></a>
 
@@ -60,6 +60,8 @@ RepoPilot 选第一层。每次都要新建列表、过滤和排序，换来了�
 | A 的上下文在加载中取消 | 等加载退出，旧项移除、通道关闭后重新查表 | 与仍有效的等待者一起竞争 |
 | B 自己取消，A 仍在加载 | 只结束 B 的等待，不取消 A | A 完成前到达的同键请求仍等待 A |
 
+**版本说明**　表中的重新加载表示旧条目没有保留。D03 的[限流窗口](../../../../internal/source/github/tree.go#L245-L253)仍可能拦住新的 GET，已经缓存的完整树可以直接复用。见[同键等待与接手](figures.md#cache-get)。
+
 `abandoned` 初值为真。[加载函数返回后](../../../../internal/source/github/tree_cache.go#L121-L133)，A 先检查自己的上下文。若已取消，标记保持为真，清理时先移除旧项再关闭 `ready`。仍在等待的 B 可以重新竞争。若 A 的上下文仍有效，标记才改为假，即使上游报错，同批等待者也共享这次错误。加载函数发生 panic 时，延迟清理仍会唤醒等待者，panic 继续向外传播。[多等待者实验](../../../PROGRESS.md#d02-cache-broadcast)中，A 取消后，8 个等待者合计只补做一次成功加载。
 
 每张表最多保留 64 个已完成对象。收尾时表长还包含正在加载的项，超限就移除当前项。已拿到指针的 B 仍能读到本次结果。这个限制管的是保留数量，内存字节数和在途请求数另计。
@@ -76,7 +78,7 @@ WeKnora 刷新一个令牌时，[getAccessToken](https://github.com/Tencent/WeKn
 
 再看持续查表时的成本。同一台 M1 Pro、Go 1.27.4，预热后交替测 5 轮取中位数。3 并发下，用总墙钟时间除以 `get` 完成次数，互斥锁为 81.90 ns，DCL 为 81.71 ns。完整读取 `flow/agent/react` 的两组样本范围重叠。提高到 10 并发，DCL 的整次读取吞吐量约高 34%，每次操作的 CPU 时间约少 7%。这里测的是全命中吞吐量，无法推算单次请求延迟。
 
-按[当前每轮最多 3 个并发读请求](../../../feishu/TECHNICAL_PLAN.md#L421)的计划，[ADR-019](../../../DECISIONS.md#adr-019) 保留每张表一把 `Mutex`。若以后多个任务长期争用同一张表，再用实际命中率和尾延迟重评。[D02-P21](../../../PROGRESS.md#d02-p21) 还要求一起检查结果、请求数和竞态。即使 map 完全安全，也可能重复发出 GET。
+[每轮最多并发 3 个独立只读请求](../../../feishu/TECHNICAL_PLAN.md#L421)是后续调度计划，D03 仍串行执行。结合这项计划和上面的测量，[ADR-019](../../../DECISIONS.md#adr-019) 保留每张表一把 `Mutex`。若以后多个任务长期争用同一张表，再用实际命中率和尾延迟重评。[D02-P21](../../../PROGRESS.md#d02-p21) 还要求一起检查结果、请求数和竞态。即使 map 完全安全，也可能重复发出 GET。
 
 <a name="predict"></a>
 
@@ -87,8 +89,10 @@ A 和 B 共用空缓存，提交读取成功，B 已在等 A 的根树。若根�
 <details>
 <summary>展开核对两张表各留下了什么</summary>
 
-新增一次。提交对应的根树 SHA 已保留，C 只需重新读取树。A、B 收到同一批截断数据，各自过滤。即使 B 一个可见项都没找到，也只能报告 `UNAVAILABLE` 并保留截断标记。把 B 的结果当成空目录，会把上游漏掉的内容误判为不存在。见[恢复测试](../../../../internal/source/github/tree_cache_test.go#L93)和[空结果判断](../../../../internal/tools/list_tree.go#L196)。
+新增一次。提交对应的根树 SHA 已保留，C 只需重新读取树。A、B 收到同一批截断数据，各自过滤。即使 B 一个可见项都没找到，也只能报告 `UNAVAILABLE` 并保留截断标记。把 B 的结果当成空目录，会把上游漏掉的内容误判为不存在。见[恢复测试](../../../../internal/source/github/tree_cache_test.go#L98)和[空结果判断](../../../../internal/tools/list_tree.go#L202)。
 
 </details>
+
+[本节练习的三点解答](questions.md#q07) · [继续追问设计](details.md)
 
 [上一节 · 逐层读树](04-trees.md) · [章导读](README.md) · [下一节 · 执行结果与调用编号](06-results.md)

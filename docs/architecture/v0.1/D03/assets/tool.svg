@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="1210" viewBox="0 0 1280 1210" font-family="PingFang SC,Helvetica Neue,sans-serif"><title>从 list_tree 到 E1，哪里会接触网络？</title>
+<rect x="0" y="0" width="1280" height="1210" rx="0" fill="#fdfbf6" stroke="none" stroke-width="2"/>
+<text x="44" y="66" font-size="39" font-weight="650" text-anchor="start" fill="#173653" data-max="880">从 list_tree 到 E1，哪里会接触网络？</text>
+<text x="1236" y="63" font-size="23" font-weight="550" text-anchor="end" fill="#4a6580" data-max="365">D03  /  冷缓存 · 根目录</text>
+<path d="M44 94 L1236 94" stroke="#ccd9e6" stroke-width="2" stroke-dasharray="none"/>
+<rect x="44" y="123" width="1192" height="110" rx="14" fill="#173653" stroke="none" stroke-width="2"/>
+<text x="640" y="168" font-size="28" font-weight="620" text-anchor="middle" fill="#fff" data-max="1170">模型提出 call_001  ·  list_tree({"path":"."})</text>
+<text x="640" y="207" font-size="25" font-weight="480" text-anchor="middle" fill="#fff" data-max="1170">应用预检整批的额度、调用 ID 和开放名称，Registry.Lookup 找到 *ListTree</text>
+<path d="M640 233 L640 273" stroke="#245ca7" stroke-width="3.6" stroke-dasharray="none"/>
+<path d="M0,0 L-16,-8 L-16,8 Z" transform="translate(640 273) rotate(90)" fill="#245ca7"/>
+<rect x="44" y="273" width="1192" height="66" rx="13" fill="#e7eff9" stroke="none" stroke-width="2"/>
+<text x="640" y="314.5" font-size="25" font-weight="600" text-anchor="middle" fill="#173653" data-max="1168">登记整批 ID，执行前扣一次工具额度，传入 Scope 和原始参数</text>
+<path d="M640 339 L640 381" stroke="#245ca7" stroke-width="3.6" stroke-dasharray="none"/>
+<path d="M0,0 L-16,-8 L-16,8 Z" transform="translate(640 381) rotate(90)" fill="#245ca7"/>
+<rect x="44" y="381" width="578" height="110" rx="14" fill="#fff" stroke="#b7cce0" stroke-width="2"/>
+<text x="333" y="426" font-size="26" font-weight="620" text-anchor="middle" fill="#173653" data-max="556">ListTree.Execute</text>
+<text x="333" y="465" font-size="23" font-weight="480" text-anchor="middle" fill="#173653" data-max="556">先解析 path，再检查清单上限和任务授权</text>
+<path d="M622 436 L693 436" stroke="#245ca7" stroke-width="3.6" stroke-dasharray="none"/>
+<path d="M0,0 L-16,-8 L-16,8 Z" transform="translate(693 436) rotate(0)" fill="#245ca7"/>
+<rect x="693" y="381" width="543" height="110" rx="14" fill="#fcecd8" stroke="none" stroke-width="2"/>
+<text x="964.5" y="426" font-size="26" font-weight="620" text-anchor="middle" fill="#98511b" data-max="521">拒绝路径  ·  无 GET</text>
+<text x="964.5" y="465" font-size="23" font-weight="480" text-anchor="middle" fill="#98511b" data-max="521">实参错误 BAD_ARGS  /  越权 FORBIDDEN</text>
+<path d="M333 491 L333 535" stroke="#245ca7" stroke-width="3.6" stroke-dasharray="none"/>
+<path d="M0,0 L-16,-8 L-16,8 Z" transform="translate(333 535) rotate(90)" fill="#245ca7"/>
+<rect x="44" y="535" width="1192" height="110" rx="14" fill="#245ca7" stroke="none" stroke-width="2"/>
+<text x="640" y="580" font-size="28" font-weight="620" text-anchor="middle" fill="#fff" data-max="1170">允许访问  ·  reader.ReadDir 复核仓库、提交与路径</text>
+<text x="640" y="619" font-size="25" font-weight="480" text-anchor="middle" fill="#fff" data-max="1170">按仓库和提交查询根树标识，再按仓库和树标识查直接子项。两级均可复用。</text>
+<path d="M309 645 L309 703" stroke="#245ca7" stroke-width="3.6" stroke-dasharray="none"/>
+<path d="M0,0 L-16,-8 L-16,8 Z" transform="translate(309 703) rotate(90)" fill="#245ca7"/>
+<rect x="44" y="703" width="542" height="110" rx="14" fill="#e7eff9" stroke="none" stroke-width="2"/>
+<text x="315" y="748" font-size="28" font-weight="620" text-anchor="middle" fill="#173653" data-max="520">① 提交 2a53e46…  ·  未命中</text>
+<text x="315" y="787" font-size="25" font-weight="480" text-anchor="middle" fill="#173653" data-max="520">GET  /commits/{sha}</text>
+<rect x="694" y="703" width="542" height="110" rx="14" fill="#e7eff9" stroke="none" stroke-width="2"/>
+<text x="965" y="748" font-size="28" font-weight="620" text-anchor="middle" fill="#173653" data-max="520">② 根树 0c80421…  ·  未命中</text>
+<text x="965" y="787" font-size="25" font-weight="480" text-anchor="middle" fill="#173653" data-max="520">GET  /git/trees/{treeSHA}</text>
+<path d="M586 758 L694 758" stroke="#245ca7" stroke-width="3.6" stroke-dasharray="none"/>
+<path d="M0,0 L-16,-8 L-16,8 Z" transform="translate(694 758) rotate(0)" fill="#245ca7"/>
+<text x="640" y="740" font-size="20" font-weight="520" text-anchor="middle" fill="#245ca7" data-max="510">根树 ID</text>
+<path d="M966 813 L966 861" stroke="#245ca7" stroke-width="3.6" stroke-dasharray="none"/>
+<path d="M0,0 L-16,-8 L-16,8 Z" transform="translate(966 861) rotate(90)" fill="#245ca7"/>
+<rect x="44" y="861" width="1192" height="110" rx="14" fill="#fff" stroke="#b7cce0" stroke-width="2"/>
+<text x="640" y="906" font-size="29" font-weight="620" text-anchor="middle" fill="#173653" data-max="1170">TreeListing  25 项  →  按本次授权筛选  →  ToolResult  6 项</text>
+<text x="640" y="945" font-size="26" font-weight="480" text-anchor="middle" fill="#173653" data-max="1170">README.md      adk/      components/      compose/      flow/      schema/</text>
+<path d="M640 971 L640 1018" stroke="#245ca7" stroke-width="3.6" stroke-dasharray="none"/>
+<path d="M0,0 L-16,-8 L-16,8 Z" transform="translate(640 1018) rotate(90)" fill="#245ca7"/>
+<rect x="44" y="1018" width="1192" height="110" rx="14" fill="#dff3eb" stroke="none" stroke-width="2"/>
+<text x="640" y="1063" font-size="28" font-weight="620" text-anchor="middle" fill="#086853" data-max="1170">native  ·  为清单编 E1，构造 tool（call_001），与原请求一起写入历史</text>
+<text x="640" y="1102" font-size="25" font-weight="480" text-anchor="middle" fill="#086853" data-max="1170">下次请求带清单和编号。给用户的证据只公开定位。</text>
+</svg>

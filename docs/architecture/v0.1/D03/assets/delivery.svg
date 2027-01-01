@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="962" viewBox="0 0 1280 962" font-family="PingFang SC,Helvetica Neue,sans-serif"><title>正式表里已有 E1，用户能看到什么？</title>
+<rect x="0" y="0" width="1280" height="962" rx="0" fill="#fdfbf6" stroke="none" stroke-width="2"/>
+<text x="44" y="66" font-size="39" font-weight="650" text-anchor="start" fill="#173653" data-max="880">正式表里已有 E1，用户能看到什么？</text>
+<text x="1236" y="63" font-size="23" font-weight="550" text-anchor="end" fill="#4a6580" data-max="365">D03  /  状态与交付</text>
+<path d="M44 94 L1236 94" stroke="#ccd9e6" stroke-width="2" stroke-dasharray="none"/>
+<rect x="44" y="125" width="1192" height="66" rx="13" fill="#173653" stroke="none" stroke-width="2"/>
+<text x="640" y="166.5" font-size="25" font-weight="600" text-anchor="middle" fill="#fff" data-max="1168">共同起点  ·  E1 的根目录清单含 compose/。以下各行分别从这里开始。</text>
+<text x="65" y="253" font-size="24" font-weight="600" text-anchor="start" fill="#4a6580" data-max="427">停止前的情况</text>
+<text x="392" y="253" font-size="24" font-weight="600" text-anchor="start" fill="#4a6580" data-max="427">Status / StopReason</text>
+<text x="854" y="253" font-size="24" font-weight="600" text-anchor="start" fill="#4a6580" data-max="427">交付内容与退出码</text>
+<rect x="44" y="279" width="1192" height="101" rx="13" fill="#dff3eb" stroke="none" stroke-width="2"/>
+<text x="66" y="338" font-size="26" font-weight="600" text-anchor="start" fill="#086853" data-max="297">查到并引用 E1</text>
+<text x="392" y="321" font-size="26" font-weight="620" text-anchor="start" fill="#086853" data-max="407">answered</text>
+<text x="392" y="356" font-size="24" font-weight="480" text-anchor="start" fill="#086853" data-max="412">complete</text>
+<text x="854" y="338" font-size="25" font-weight="570" text-anchor="start" fill="#086853" data-max="359">结论和 E1  ·  0</text>
+<rect x="44" y="393" width="1192" height="101" rx="13" fill="#e7eff9" stroke="none" stroke-width="2"/>
+<text x="66" y="452" font-size="26" font-weight="600" text-anchor="start" fill="#173653" data-max="297">有结论也有缺口</text>
+<text x="392" y="435" font-size="26" font-weight="620" text-anchor="start" fill="#173653" data-max="407">partial</text>
+<text x="392" y="470" font-size="24" font-weight="480" text-anchor="start" fill="#173653" data-max="412">insufficient_evidence</text>
+<text x="854" y="452" font-size="25" font-weight="570" text-anchor="start" fill="#173653" data-max="359">结论、E1 和缺口  ·  4</text>
+<rect x="44" y="507" width="1192" height="101" rx="13" fill="#e7eff9" stroke="none" stroke-width="2"/>
+<text x="66" y="566" font-size="26" font-weight="600" text-anchor="start" fill="#173653" data-max="297">仅有缺口</text>
+<text x="392" y="549" font-size="26" font-weight="620" text-anchor="start" fill="#173653" data-max="407">abstained</text>
+<text x="392" y="584" font-size="24" font-weight="480" text-anchor="start" fill="#173653" data-max="412">insufficient_evidence</text>
+<text x="854" y="566" font-size="25" font-weight="570" text-anchor="start" fill="#173653" data-max="359">只给缺口  ·  0</text>
+<rect x="44" y="621" width="1192" height="101" rx="13" fill="#fcecd8" stroke="none" stroke-width="2"/>
+<text x="66" y="680" font-size="26" font-weight="600" text-anchor="start" fill="#98511b" data-max="297">模型依赖故障</text>
+<text x="392" y="663" font-size="26" font-weight="620" text-anchor="start" fill="#98511b" data-max="407">failed</text>
+<text x="392" y="698" font-size="24" font-weight="480" text-anchor="start" fill="#98511b" data-max="412">dependency_error</text>
+<text x="854" y="680" font-size="25" font-weight="570" text-anchor="start" fill="#98511b" data-max="359">只带 E1 定位  ·  3</text>
+<rect x="44" y="735" width="1192" height="101" rx="13" fill="#fcecd8" stroke="none" stroke-width="2"/>
+<text x="66" y="794" font-size="26" font-weight="600" text-anchor="start" fill="#98511b" data-max="297">后续调用越权</text>
+<text x="392" y="777" font-size="26" font-weight="620" text-anchor="start" fill="#98511b" data-max="407">failed</text>
+<text x="392" y="812" font-size="24" font-weight="480" text-anchor="start" fill="#98511b" data-max="412">forbidden</text>
+<text x="854" y="794" font-size="25" font-weight="570" text-anchor="start" fill="#98511b" data-max="359">隐藏全部定位  ·  5</text>
+<text x="640" y="899" font-size="24" font-weight="520" text-anchor="middle" fill="#4a6580" data-max="1192">所有行都带运行编号和状态。假定输出成功，故障行另有非空 Go 错误。</text>
+</svg>

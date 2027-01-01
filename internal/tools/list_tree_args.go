@@ -8,7 +8,7 @@ import (
 var errInvalidListTreeArgs = errors.New("list_tree 参数必须是只含一个 path 字段的 JSON 对象，path 为非空字符串，根目录用 . 表示")
 
 type listTreeArgs struct {
-	Path string `json:"path"`
+	Path string `json:"path"` // 解码后的目录路径，根目录用 "." 表示，原始路径段留给权限检查。
 }
 
 // parseListTreeArgs

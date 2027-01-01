@@ -47,7 +47,8 @@ type TokenUsage struct {
 type ResponseMeta struct {
 	// ModelID 是服务端实际返回的模型标识，可能与请求时的别名不同。
 	ModelID string
-	// FinishReason 保留模型结束生成的原因，例如 stop、tool_calls 或 length。
+	// FinishReason 保留服务端的结束原因。stop 表示正常停止，tool_calls 表示请求工具，
+	// length 表示长度截断，content_filter 表示内容被过滤。适配器拒绝旧版 function_call，原生循环拒绝未知值。
 	FinishReason string
 	// Usage 为 nil 表示服务端未提供用量，不能按零消耗统计。
 	Usage *TokenUsage
@@ -55,7 +56,7 @@ type ResponseMeta struct {
 
 // Message 表示对话历史中的一条消息。
 type Message struct {
-	// Role 标识这条消息的发送角色。
+	// Role 标识消息角色。system 提供系统指令，user 提问，assistant 回答或请求工具，tool 回填结果。
 	Role RoleType
 	// Content 保存消息正文。模型请求调用工具时，正文可以为空。
 	Content string

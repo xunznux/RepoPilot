@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="900" viewBox="0 0 1280 900" font-family="PingFang SC,Helvetica Neue,sans-serif"><title>同一份清单，为什么还要回填两次？</title>
+<rect x="0" y="0" width="1280" height="900" rx="0" fill="#fdfbf6" stroke="none" stroke-width="2"/>
+<text x="44" y="66" font-size="39" font-weight="650" text-anchor="start" fill="#173653" data-max="880">同一份清单，为什么还要回填两次？</text>
+<text x="1236" y="63" font-size="23" font-weight="550" text-anchor="end" fill="#4a6580" data-max="365">D03  /  请求和证据</text>
+<path d="M44 94 L1236 94" stroke="#ccd9e6" stroke-width="2" stroke-dasharray="none"/>
+<rect x="44" y="124" width="1192" height="66" rx="13" fill="#173653" stroke="none" stroke-width="2"/>
+<text x="640" y="165.84" font-size="26" font-weight="600" text-anchor="middle" fill="#fff" data-max="1168">一条原始 assistant  ·  两次 list_tree 都请求根目录 .</text>
+<path d="M333 190 L333 231" stroke="#245ca7" stroke-width="3.6" stroke-dasharray="none"/>
+<path d="M0,0 L-16,-8 L-16,8 Z" transform="translate(333 231) rotate(90)" fill="#245ca7"/>
+<rect x="44" y="231" width="578" height="110" rx="14" fill="#e7eff9" stroke="none" stroke-width="2"/>
+<text x="333" y="276" font-size="27" font-weight="620" text-anchor="middle" fill="#173653" data-max="556">ToolCall.ID = call_002</text>
+<text x="333" y="315" font-size="24" font-weight="480" text-anchor="middle" fill="#173653" data-max="556">首次读取，提交与根树共 2 次 GET</text>
+<path d="M333 341 L333 391" stroke="#245ca7" stroke-width="3.6" stroke-dasharray="none"/>
+<path d="M0,0 L-16,-8 L-16,8 Z" transform="translate(333 391) rotate(90)" fill="#245ca7"/>
+<rect x="44" y="391" width="578" height="110" rx="14" fill="#fff" stroke="#b7cce0" stroke-width="2"/>
+<text x="333" y="436" font-size="28" font-weight="620" text-anchor="middle" fill="#173653" data-max="556">tool_call_id = call_002</text>
+<text x="333" y="475" font-size="25" font-weight="480" text-anchor="middle" fill="#173653" data-max="556">结果正文含同一份根目录证据 E1</text>
+<path d="M333 501 L333 547" stroke="#245ca7" stroke-width="3.6" stroke-dasharray="none"/>
+<path d="M333 547 L480 547" stroke="#245ca7" stroke-width="3.6" stroke-dasharray="none"/>
+<path d="M480 547 L480 597" stroke="#245ca7" stroke-width="3.6" stroke-dasharray="none"/>
+<path d="M0,0 L-16,-8 L-16,8 Z" transform="translate(480 597) rotate(90)" fill="#245ca7"/>
+<path d="M947 190 L947 231" stroke="#245ca7" stroke-width="3.6" stroke-dasharray="none"/>
+<path d="M0,0 L-16,-8 L-16,8 Z" transform="translate(947 231) rotate(90)" fill="#245ca7"/>
+<rect x="658" y="231" width="578" height="110" rx="14" fill="#e7eff9" stroke="none" stroke-width="2"/>
+<text x="947" y="276" font-size="27" font-weight="620" text-anchor="middle" fill="#173653" data-max="556">ToolCall.ID = call_001</text>
+<text x="947" y="315" font-size="24" font-weight="480" text-anchor="middle" fill="#173653" data-max="556">再次执行，命中缓存，0 次新 GET</text>
+<path d="M947 341 L947 391" stroke="#245ca7" stroke-width="3.6" stroke-dasharray="none"/>
+<path d="M0,0 L-16,-8 L-16,8 Z" transform="translate(947 391) rotate(90)" fill="#245ca7"/>
+<rect x="658" y="391" width="578" height="110" rx="14" fill="#fff" stroke="#b7cce0" stroke-width="2"/>
+<text x="947" y="436" font-size="28" font-weight="620" text-anchor="middle" fill="#173653" data-max="556">tool_call_id = call_001</text>
+<text x="947" y="475" font-size="25" font-weight="480" text-anchor="middle" fill="#173653" data-max="556">结果正文含同一份根目录证据 E1</text>
+<path d="M947 501 L947 547" stroke="#245ca7" stroke-width="3.6" stroke-dasharray="none"/>
+<path d="M947 547 L800 547" stroke="#245ca7" stroke-width="3.6" stroke-dasharray="none"/>
+<path d="M800 547 L800 597" stroke="#245ca7" stroke-width="3.6" stroke-dasharray="none"/>
+<path d="M0,0 L-16,-8 L-16,8 Z" transform="translate(800 597) rotate(90)" fill="#245ca7"/>
+<rect x="205" y="597" width="870" height="110" rx="14" fill="#dff3eb" stroke="none" stroke-width="2"/>
+<text x="640" y="642" font-size="28" font-weight="620" text-anchor="middle" fill="#086853" data-max="848">正式证据表  ·  E1</text>
+<text x="640" y="681" font-size="25" font-weight="480" text-anchor="middle" fill="#086853" data-max="848">同仓、同版本、同目录、相同的可见清单和截断状态</text>
+<path d="M640 707 L640 755" stroke="#245ca7" stroke-width="3.6" stroke-dasharray="none"/>
+<path d="M0,0 L-16,-8 L-16,8 Z" transform="translate(640 755) rotate(90)" fill="#245ca7"/>
+<rect x="44" y="755" width="1192" height="66" rx="13" fill="#dff3eb" stroke="none" stroke-width="2"/>
+<text x="640" y="797.18" font-size="27" font-weight="600" text-anchor="middle" fill="#086853" data-max="1168">候选  ·  存在路径「compose/」    evidence_ids = ["E1"]</text>
+<text x="640" y="864" font-size="24" font-weight="520" text-anchor="middle" fill="#4a6580" data-max="1150">对照编号可发现漏填。要检出内容互换，还要让两份清单可以区分。</text>
+</svg>

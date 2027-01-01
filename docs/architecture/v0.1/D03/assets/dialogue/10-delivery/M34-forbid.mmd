@@ -1,0 +1,9 @@
+flowchart TD
+    A[进入格式修正] --> B[系统提示词]
+    B --> C[明确禁止调用工具]
+    C --> D[模型协议选项]
+    D --> E[ToolChoiceForbidden]
+    E --> F[Model.Generate]
+    F --> G{模型仍然返回 ToolCall?}
+    G -->|是| H[应用程序拒绝执行]
+    G -->|否| I[重新解析候选答案]

@@ -41,15 +41,15 @@ func TestListTreeReplay(t *testing.T) {
 	}
 	// 从第二份样本独立取得预期树号，检验读取器能否从第一份响应中取出相同的标识。
 	var root struct {
-		SHA string `json:"sha"`
+		SHA string `json:"sha"` // 从根树样本独立读取的 SHA，用于核对第二次 GET 的路径。
 	}
 	if json.Unmarshal(tree, &root) != nil || !fullSHA.MatchString(root.SHA) {
 		t.Fatal("回放样本缺少有效的根树 SHA")
 	}
 	prefix := "/repos/" + repo.Repo + "/"
 	steps := []struct {
-		uri  string
-		body []byte
+		uri  string // 本步预期的完整请求路径，不含 recursive 参数。
+		body []byte // 本地服务原样返回的脱敏提交或根树响应。
 	}{
 		{prefix + "commits/" + repo.SHA, commit},
 		{prefix + "git/trees/" + root.SHA, tree},

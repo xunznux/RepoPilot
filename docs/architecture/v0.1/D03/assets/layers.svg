@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="1175" viewBox="0 0 1280 1175" font-family="PingFang SC,Helvetica Neue,sans-serif"><title>同一个运行时怎样隔离两个任务？</title>
+<rect x="0" y="0" width="1280" height="1175" rx="0" fill="#fdfbf6" stroke="none" stroke-width="2"/>
+<text x="44" y="66" font-size="39" font-weight="650" text-anchor="start" fill="#173653" data-max="880">同一个运行时怎样隔离两个任务？</text>
+<text x="1236" y="63" font-size="23" font-weight="550" text-anchor="end" fill="#4a6580" data-max="365">D03  /  分层与任务隔离</text>
+<path d="M44 94 L1236 94" stroke="#ccd9e6" stroke-width="2" stroke-dasharray="none"/>
+<rect x="44" y="120" width="1192" height="72" rx="13" fill="#e7eff9" stroke="none" stroke-width="2"/>
+<text x="68" y="165" font-size="25" font-weight="620" text-anchor="start" fill="#173653" data-max="298">包依赖  ·  go list</text>
+<path d="M373 133 L373 179" stroke="#b7cce0" stroke-width="2" stroke-dasharray="none"/>
+<text x="398" y="165" font-size="25" font-weight="500" text-anchor="start" fill="#173653" data-max="816">cmd 导入 native、model、tools、github 和 core</text>
+<rect x="44" y="202" width="1192" height="72" rx="13" fill="#e7eff9" stroke="none" stroke-width="2"/>
+<text x="68" y="247" font-size="25" font-weight="620" text-anchor="start" fill="#173653" data-max="298">四个实现包</text>
+<path d="M373 215 L373 261" stroke="#b7cce0" stroke-width="2" stroke-dasharray="none"/>
+<text x="398" y="247" font-size="25" font-weight="500" text-anchor="start" fill="#173653" data-max="816">各自导入 core，彼此之间没有直接导入</text>
+<path d="M640 274 L640 310" stroke="#245ca7" stroke-width="3.6" stroke-dasharray="none"/>
+<path d="M0,0 L-16,-8 L-16,8 Z" transform="translate(640 310) rotate(90)" fill="#245ca7"/>
+<rect x="44" y="310" width="1192" height="110" rx="14" fill="#173653" stroke="none" stroke-width="2"/>
+<text x="640" y="355" font-size="28" font-weight="620" text-anchor="middle" fill="#fff" data-max="1170">装配  ·  CLI 从锁记录建立权限上限</text>
+<text x="640" y="394" font-size="25" font-weight="480" text-anchor="middle" fill="#fff" data-max="1170">reader.ReadDir → NewListTree → Registry    ｜    模型与注册表 → NewRuntime</text>
+<rect x="44" y="450" width="1192" height="66" rx="13" fill="#e7eff9" stroke="none" stroke-width="2"/>
+<text x="640" y="491.5" font-size="25" font-weight="600" text-anchor="middle" fill="#173653" data-max="1168">运行时持有  ·  core.Model、声明快照、Lookup 方法值。依赖支持并发才可共用。</text>
+<path d="M333 516 L333 557" stroke="#245ca7" stroke-width="3.6" stroke-dasharray="none"/>
+<path d="M0,0 L-16,-8 L-16,8 Z" transform="translate(333 557) rotate(90)" fill="#245ca7"/>
+<rect x="44" y="557" width="578" height="235" rx="16" fill="#fff" stroke="#b7cce0" stroke-width="2"/>
+<rect x="44" y="557" width="578" height="66" rx="13" fill="#245ca7" stroke="none" stroke-width="2"/>
+<text x="333" y="598.84" font-size="26" font-weight="600" text-anchor="middle" fill="#fff" data-max="554">Run A  ·  授权仅含 compose/</text>
+<text x="333" y="668" font-size="26" font-weight="520" text-anchor="middle" fill="#173653" data-max="510">call_001 至 call_012，执行 12 次</text>
+<text x="333" y="715" font-size="25" font-weight="520" text-anchor="middle" fill="#086853" data-max="510">E1  ·  根目录仅显示 compose/</text>
+<text x="333" y="763" font-size="23" font-weight="520" text-anchor="middle" fill="#4a6580" data-max="510">模型余 5 次，工具余 0 次。各有自己的历史。</text>
+<path d="M947 516 L947 557" stroke="#245ca7" stroke-width="3.6" stroke-dasharray="none"/>
+<path d="M0,0 L-16,-8 L-16,8 Z" transform="translate(947 557) rotate(90)" fill="#245ca7"/>
+<rect x="658" y="557" width="578" height="235" rx="16" fill="#fff" stroke="#b7cce0" stroke-width="2"/>
+<rect x="658" y="557" width="578" height="66" rx="13" fill="#245ca7" stroke="none" stroke-width="2"/>
+<text x="947" y="598.84" font-size="26" font-weight="600" text-anchor="middle" fill="#fff" data-max="554">Run B  ·  授权仅含 schema/</text>
+<text x="947" y="668" font-size="26" font-weight="520" text-anchor="middle" fill="#173653" data-max="510">独立的 seenIDs 收到 call_001</text>
+<text x="947" y="715" font-size="25" font-weight="520" text-anchor="middle" fill="#086853" data-max="510">E1  ·  根目录仅显示 schema/</text>
+<text x="947" y="763" font-size="23" font-weight="520" text-anchor="middle" fill="#4a6580" data-max="510">模型余 5 次，工具余 11 次。各有自己的历史。</text>
+<rect x="44" y="823" width="1192" height="66" rx="13" fill="#e7eff9" stroke="none" stroke-width="2"/>
+<text x="640" y="864.5" font-size="25" font-weight="600" text-anchor="middle" fill="#173653" data-max="1168">切回 CLI 实际装配  ·  以下追踪一次调用。隔离测试使用模型和目录替身。</text>
+<rect x="44" y="905" width="1192" height="72" rx="13" fill="#e7eff9" stroke="none" stroke-width="2"/>
+<text x="68" y="950" font-size="25" font-weight="620" text-anchor="start" fill="#173653" data-max="298">① 工具与读取器</text>
+<path d="M373 918 L373 964" stroke="#b7cce0" stroke-width="2" stroke-dasharray="none"/>
+<text x="398" y="950" font-size="25" font-weight="500" text-anchor="start" fill="#173653" data-max="816">Lookup → Execute → ReadDir → 缓存或 GitHub → ToolResult</text>
+<rect x="44" y="990" width="1192" height="72" rx="13" fill="#e7eff9" stroke="none" stroke-width="2"/>
+<text x="68" y="1035" font-size="25" font-weight="620" text-anchor="start" fill="#173653" data-max="298">② native</text>
+<path d="M373 1003 L373 1049" stroke="#b7cce0" stroke-width="2" stroke-dasharray="none"/>
+<text x="398" y="1035" font-size="25" font-weight="500" text-anchor="start" fill="#173653" data-max="816">保留请求 ID，登记 E1。用 call_001 和结果构造 core.Message</text>
+<rect x="44" y="1075" width="1192" height="72" rx="13" fill="#dff3eb" stroke="none" stroke-width="2"/>
+<text x="68" y="1120" font-size="25" font-weight="620" text-anchor="start" fill="#086853" data-max="298">③ model</text>
+<path d="M373 1088 L373 1134" stroke="#b7cce0" stroke-width="2" stroke-dasharray="none"/>
+<text x="398" y="1120" font-size="25" font-weight="500" text-anchor="start" fill="#086853" data-max="816">把含 tool 的历史映射为 SDK 请求，将 tool_call_id 交给模型</text>
+</svg>

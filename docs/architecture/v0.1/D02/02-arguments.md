@@ -6,13 +6,15 @@
 
 > D02 · FR01 · 代码快照 `5614c5d` · 在[项目架构图](README.md#architecture)中找到 `ListTree.Execute` 的入口。下面从同一个根目录请求出发，每次只改一处。
 
+从 D01 接着学时，可先看[四份实参在两个入口的对照](../D01/figures.md#arguments)。只有把原始参数独立交给 `Execute`，才能看见本节的严格字段检查。
+
 <a name="entry"></a>
 
 ## 一份参数，谁已经检查过什么
 
 写 Go 服务时，HTTP 层能把请求体读完，业务方法仍要判断调用者填了哪些字段。这里也有两层。模型服务用字符串装入函数参数。SDK 解开外层转义后，[fromToolCalls](../../../../internal/model/response.go#L126-L134) 检查里面是否为 JSON 对象，把这些字节放进 `Function.Arguments`。这个字段的类型叫 `json.RawMessage`，让后面选中的工具自己解释内容。
 
-[D01 的转换测试](../../../../internal/model/response_test.go#L207)甚至特意保留了额外的 `limit` 和一个很大的整数，验证转换时没有改写数字。这里把数值简化成 10，观察工具会怎样处理这份输入。另一个容易漏掉的入口是普通 Go 调用者，它可以直接构造字节交给 `Execute`，完全跳过模型适配器。
+[D01 的转换测试](../../../../internal/model/response_test.go#L217)甚至特意保留了额外的 `limit` 和一个很大的整数，验证转换时没有改写数字。这里把数值简化成 10，观察工具会怎样处理这份输入。另一个容易漏掉的入口是普通 Go 调用者，它可以直接构造字节交给 `Execute`，完全跳过模型适配器。
 
 ### 参考项目各在哪一步做判断
 
@@ -20,7 +22,7 @@
 
 **WeKnora 的注册表还负责组织执行。** [ToolRegistry.execute](https://github.com/Tencent/WeKnora/blob/3d8a814284a4622f48c9353df37044d3c8265142/internal/agent/tools/registry.go#L221-L245) 先尝试按声明转换类型，再选择工具自定义校验或通用校验。目标类型为字符串时，[castValue](https://github.com/Tencent/WeKnora/blob/3d8a814284a4622f48c9353df37044d3c8265142/internal/agent/tools/param_cast.go#L166-L180) 可以把数字转换成字符串。通用的 [ValidateParams](https://github.com/Tencent/WeKnora/blob/3d8a814284a4622f48c9353df37044d3c8265142/internal/agent/tools/param_validate.go#L67-L72) 遇到未声明的字段会跳过，注释说明这是为了容忍模型多给参数。自定义校验仍可另定规则。
 
-[RepoPilot 的验收约定](../../../feishu/TECHNICAL_PLAN.md#L824)要求拒绝额外字段。[注册表的 Lookup](../../../../internal/tools/registry.go#L70) 只按名找对象。若只在查表时拦截，持有 `*ListTree` 的调用者就能绕过去。两条路径都会进入 [Execute](../../../../internal/tools/list_tree.go#L91)，所以由它保证检查完成后才读目录。[两条路径的测试](../../../../internal/tools/list_tree_test.go#L40)都传入 `{}`，都得到 `BAD_ARGS`，读取次数都为零。**必需的校验应该放在所有调用路径都会经过的位置。** 见 [D02-P06](../../../PROGRESS.md#d02-p06)。
+[RepoPilot 的验收约定](../../../feishu/TECHNICAL_PLAN.md#L825)要求拒绝额外字段。[注册表的 Lookup](../../../../internal/tools/registry.go#L70) 只按名找对象。若只在查表时拦截，持有 `*ListTree` 的调用者就能绕过去。两条路径都会进入 [Execute](../../../../internal/tools/list_tree.go#L91)，所以由它保证检查完成后才读目录。[两条路径的测试](../../../../internal/tools/list_tree_test.go#L41)都传入 `{}`，都得到 `BAD_ARGS`，读取次数都为零。**必需的校验应该放在所有调用路径都会经过的位置。** 见 [D02-P06](../../../PROGRESS.md#d02-p06)。
 
 <a name="arguments"></a>
 
@@ -82,5 +84,7 @@ if args.Path == "" {
 `\u0061` 解码为字母 `a`，两个键都叫 `path`。重复键让解码失败，解析器返回零值和固定错误。工具返回 `BAD_ARGS`，读取次数为零。即使第二个值也改成点号，重复键依然存在。对应[转义后重名用例](../../../../internal/tools/list_tree_args_test.go#L60)。
 
 </details>
+
+[本节练习的三点解答](questions.md#q04) · [继续追问设计](details.md)
 
 [上一节 · 按名分派](01-dispatch.md) · [本章目录](README.md) · [下一节 · 怎样限定读取范围](03-scope.md)

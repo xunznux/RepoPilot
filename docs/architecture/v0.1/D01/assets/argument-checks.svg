@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="960" viewBox="0 0 1280 960" font-family="PingFang SC,Helvetica Neue,sans-serif"><title>同样是 list_tree，哪一步最先拒绝？</title>
+<rect x="0" y="0" width="1280" height="960" rx="0" fill="#fdfbf6" stroke="none" stroke-width="2"/>
+<text x="44" y="66" font-size="39" font-weight="650" text-anchor="start" fill="#173653" data-max="880">同样是 list_tree，哪一步最先拒绝？</text>
+<text x="1236" y="63" font-size="23" font-weight="550" text-anchor="end" fill="#4a6580" data-max="365">D01  /  同一份参数 · 两种入口</text>
+<path d="M44 94 L1236 94" stroke="#ccd9e6" stroke-width="2" stroke-dasharray="none"/>
+<rect x="44" y="119" width="1192" height="114" rx="14" fill="#173653" stroke="none" stroke-width="2"/>
+<text x="640" y="166" font-size="29" font-weight="620" text-anchor="middle" fill="#fff" data-max="1170">只改 arguments 解开外层字符串后的内容</text>
+<text x="640" y="205" font-size="26" font-weight="480" text-anchor="middle" fill="#fff" data-max="1170">模型已给出正确的角色、结束原因、函数名和调用编号。每列单独判断。</text>
+<rect x="44" y="258" width="286" height="68" rx="13" fill="#fff" stroke="none" stroke-width="2"/>
+<text x="187" y="301.86" font-size="29" font-weight="600" text-anchor="middle" fill="#173653" data-max="262">{</text>
+<rect x="346" y="258" width="286" height="68" rx="13" fill="#fff" stroke="none" stroke-width="2"/>
+<text x="489" y="301.86" font-size="29" font-weight="600" text-anchor="middle" fill="#173653" data-max="262">{}</text>
+<rect x="648" y="258" width="286" height="68" rx="13" fill="#fff" stroke="none" stroke-width="2"/>
+<text x="791" y="301.86" font-size="29" font-weight="600" text-anchor="middle" fill="#173653" data-max="262">{"path":".."}</text>
+<rect x="950" y="258" width="286" height="68" rx="13" fill="#fff" stroke="none" stroke-width="2"/>
+<text x="1093" y="301.86" font-size="29" font-weight="600" text-anchor="middle" fill="#173653" data-max="262">{"path":"."}</text>
+<text x="46" y="377" font-size="27" font-weight="620" text-anchor="start" fill="#173653" data-max="1180">①   D01  ·  doctor 只探测协议。先转换调用列表，再逐项核对点名要求。</text>
+<rect x="44" y="403" width="286" height="106" rx="13" fill="#fcecd8" stroke="none" stroke-width="2"/>
+<text x="187" y="445" font-size="26" font-weight="640" text-anchor="middle" fill="#98511b" data-max="268">拒绝整批</text>
+<text x="187" y="484" font-size="23" font-weight="480" text-anchor="middle" fill="#98511b" data-max="268">参数对象没写完</text>
+<rect x="346" y="403" width="286" height="106" rx="13" fill="#dff3eb" stroke="none" stroke-width="2"/>
+<text x="489" y="445" font-size="26" font-weight="640" text-anchor="middle" fill="#086853" data-max="268">点名探测通过</text>
+<text x="489" y="484" font-size="23" font-weight="480" text-anchor="middle" fill="#086853" data-max="268">完整对象，名称匹配</text>
+<rect x="648" y="403" width="286" height="106" rx="13" fill="#dff3eb" stroke="none" stroke-width="2"/>
+<text x="791" y="445" font-size="26" font-weight="640" text-anchor="middle" fill="#086853" data-max="268">点名探测通过</text>
+<text x="791" y="484" font-size="23" font-weight="480" text-anchor="middle" fill="#086853" data-max="268">完整对象，名称匹配</text>
+<rect x="950" y="403" width="286" height="106" rx="13" fill="#dff3eb" stroke="none" stroke-width="2"/>
+<text x="1093" y="445" font-size="26" font-weight="640" text-anchor="middle" fill="#086853" data-max="268">点名探测通过</text>
+<text x="1093" y="484" font-size="23" font-weight="480" text-anchor="middle" fill="#086853" data-max="268">完整对象，名称匹配</text>
+<rect x="44" y="536" width="1192" height="67" rx="13" fill="#173653" stroke="none" stroke-width="2"/>
+<text x="640" y="578" font-size="25" font-weight="600" text-anchor="middle" fill="#fff" data-max="1168">自检到此结束。下面另用 D02 工具测试相同输入，两个入口之间没有自动调用。</text>
+<text x="46" y="658" font-size="26" font-weight="620" text-anchor="start" fill="#173653" data-max="1180">②   D02  ·  Execute 校验字段和权限。假设授权有效，根目录读取成功且有可见项。</text>
+<rect x="44" y="686" width="286" height="106" rx="13" fill="#fcecd8" stroke="none" stroke-width="2"/>
+<text x="187" y="728" font-size="26" font-weight="640" text-anchor="middle" fill="#98511b" data-max="268">BAD_ARGS</text>
+<text x="187" y="767" font-size="23" font-weight="480" text-anchor="middle" fill="#98511b" data-max="268">直接传入残缺对象</text>
+<rect x="346" y="686" width="286" height="106" rx="13" fill="#fcecd8" stroke="none" stroke-width="2"/>
+<text x="489" y="728" font-size="26" font-weight="640" text-anchor="middle" fill="#98511b" data-max="268">BAD_ARGS</text>
+<text x="489" y="767" font-size="23" font-weight="480" text-anchor="middle" fill="#98511b" data-max="268">缺少必填字段 path</text>
+<rect x="648" y="686" width="286" height="106" rx="13" fill="#fcecd8" stroke="none" stroke-width="2"/>
+<text x="791" y="728" font-size="26" font-weight="640" text-anchor="middle" fill="#98511b" data-max="268">FORBIDDEN</text>
+<text x="791" y="767" font-size="23" font-weight="480" text-anchor="middle" fill="#98511b" data-max="268">拒绝上级路径</text>
+<rect x="950" y="686" width="286" height="106" rx="13" fill="#dff3eb" stroke="none" stroke-width="2"/>
+<text x="1093" y="728" font-size="26" font-weight="640" text-anchor="middle" fill="#086853" data-max="268">OK</text>
+<text x="1093" y="767" font-size="23" font-weight="480" text-anchor="middle" fill="#086853" data-max="268">列出可见的子项</text>
+<rect x="44" y="807" width="286" height="62" rx="13" fill="#fff" stroke="none" stroke-width="2"/>
+<text x="187" y="846.16" font-size="24" font-weight="600" text-anchor="middle" fill="#4a6580" data-max="262">读取目录 0 次</text>
+<rect x="346" y="807" width="286" height="62" rx="13" fill="#fff" stroke="none" stroke-width="2"/>
+<text x="489" y="846.16" font-size="24" font-weight="600" text-anchor="middle" fill="#4a6580" data-max="262">读取目录 0 次</text>
+<rect x="648" y="807" width="286" height="62" rx="13" fill="#fff" stroke="none" stroke-width="2"/>
+<text x="791" y="846.16" font-size="24" font-weight="600" text-anchor="middle" fill="#4a6580" data-max="262">读取目录 0 次</text>
+<rect x="950" y="807" width="286" height="62" rx="13" fill="#fff" stroke="none" stroke-width="2"/>
+<text x="1093" y="846.16" font-size="24" font-weight="600" text-anchor="middle" fill="#086853" data-max="262">读取目录 1 次</text>
+<text x="640" y="921" font-size="24" font-weight="510" text-anchor="middle" fill="#4a6580" data-max="1190">读取次数按调用 ReadDir 计算。读取一次根目录，在空缓存的成功路径上要发两次 GET。</text>
+</svg>

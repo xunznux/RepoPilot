@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="1500" viewBox="0 0 1280 1500" font-family="PingFang SC,Helvetica Neue,sans-serif"><title>第二次提问能重新使用 call_001 吗？</title>
+<rect x="0" y="0" width="1280" height="1500" rx="0" fill="#fdfbf6" stroke="none" stroke-width="2"/>
+<text x="44" y="66" font-size="39" font-weight="650" text-anchor="start" fill="#173653" data-max="880">第二次提问能重新使用 call_001 吗？</text>
+<text x="1236" y="63" font-size="23" font-weight="550" text-anchor="end" fill="#4a6580" data-max="365">D03  /  会话与任务</text>
+<path d="M44 94 L1236 94" stroke="#ccd9e6" stroke-width="2" stroke-dasharray="none"/>
+<rect x="44" y="122" width="1192" height="66" rx="13" fill="#173653" stroke="none" stroke-width="2"/>
+<text x="640" y="163.5" font-size="25" font-weight="600" text-anchor="middle" fill="#fff" data-max="1168">会话服务推演  ·  在同一个会话里连续提问。当前 CLI 每次只处理一个问题。</text>
+<rect x="44" y="219" width="1192" height="75" rx="13" fill="#245ca7" stroke="none" stroke-width="2"/>
+<text x="65" y="265" font-size="24" font-weight="640" text-anchor="start" fill="#fff" data-max="175">任务 A 开始</text>
+<text x="258" y="265" font-size="24" font-weight="560" text-anchor="start" fill="#fff" data-max="301">定位 compose/</text>
+<text x="578" y="265" font-size="24" font-weight="520" text-anchor="start" fill="#fff" data-max="645">runLoop 驱动，seenIDs 初始为空</text>
+<rect x="44" y="304" width="1192" height="75" rx="13" fill="#e7eff9" stroke="none" stroke-width="2"/>
+<text x="65" y="350" font-size="24" font-weight="640" text-anchor="start" fill="#173653" data-max="175">Generate 1</text>
+<text x="258" y="350" font-size="24" font-weight="560" text-anchor="start" fill="#173653" data-max="301">system + user A</text>
+<text x="578" y="350" font-size="24" font-weight="520" text-anchor="start" fill="#173653" data-max="645">assistant 请求 call_001，查根目录</text>
+<rect x="44" y="389" width="1192" height="75" rx="13" fill="#e7eff9" stroke="none" stroke-width="2"/>
+<text x="65" y="435" font-size="24" font-weight="640" text-anchor="start" fill="#173653" data-max="175">执行并回填</text>
+<text x="258" y="435" font-size="24" font-weight="560" text-anchor="start" fill="#173653" data-max="301">预检后登记 call_001</text>
+<text x="578" y="435" font-size="24" font-weight="520" text-anchor="start" fill="#173653" data-max="645">Execute → tool（call_001，E1），ID 指向原请求</text>
+<rect x="44" y="474" width="1192" height="75" rx="13" fill="#e7eff9" stroke="none" stroke-width="2"/>
+<text x="65" y="520" font-size="24" font-weight="640" text-anchor="start" fill="#173653" data-max="175">Generate 2</text>
+<text x="258" y="520" font-size="24" font-weight="560" text-anchor="start" fill="#173653" data-max="301">system + user A</text>
+<text x="578" y="520" font-size="24" font-weight="520" text-anchor="start" fill="#173653" data-max="645">再带上原 assistant 和同号 tool，共 4 条</text>
+<rect x="44" y="559" width="1192" height="75" rx="13" fill="#dff3eb" stroke="none" stroke-width="2"/>
+<text x="65" y="605" font-size="24" font-weight="640" text-anchor="start" fill="#086853" data-max="175">任务 A 结束</text>
+<text x="258" y="605" font-size="24" font-weight="560" text-anchor="start" fill="#086853" data-max="301">核验并交付 compose/</text>
+<text x="578" y="605" font-size="24" font-weight="520" text-anchor="start" fill="#086853" data-max="645">任务集合到此为止。会话层只保存问题和答复。</text>
+<rect x="44" y="669" width="1192" height="66" rx="13" fill="#fcecd8" stroke="none" stroke-width="2"/>
+<text x="640" y="710.5" font-size="25" font-weight="600" text-anchor="middle" fill="#98511b" data-max="1168">推演  ·  应用取回上次问答作为背景，不重发 A 的工具历史，再创建独立任务 B</text>
+<rect x="44" y="772" width="1192" height="75" rx="13" fill="#245ca7" stroke="none" stroke-width="2"/>
+<text x="65" y="818" font-size="24" font-weight="640" text-anchor="start" fill="#fff" data-max="175">任务 B 开始</text>
+<text x="258" y="818" font-size="24" font-weight="560" text-anchor="start" fill="#fff" data-max="301">再查 schema/</text>
+<text x="578" y="818" font-size="24" font-weight="520" text-anchor="start" fill="#fff" data-max="645">新的 seenIDs 为空，授权和预算重新确定</text>
+<rect x="44" y="857" width="1192" height="75" rx="13" fill="#e7eff9" stroke="none" stroke-width="2"/>
+<text x="65" y="903" font-size="24" font-weight="640" text-anchor="start" fill="#173653" data-max="175">Generate 1</text>
+<text x="258" y="903" font-size="24" font-weight="560" text-anchor="start" fill="#173653" data-max="301">system + 背景 + user B</text>
+<text x="578" y="903" font-size="24" font-weight="520" text-anchor="start" fill="#173653" data-max="645">新 assistant 请求 call_001，再查根目录</text>
+<rect x="44" y="942" width="1192" height="75" rx="13" fill="#e7eff9" stroke="none" stroke-width="2"/>
+<text x="65" y="988" font-size="24" font-weight="640" text-anchor="start" fill="#173653" data-max="175">执行并回填</text>
+<text x="258" y="988" font-size="24" font-weight="560" text-anchor="start" fill="#173653" data-max="301">在 B 登记 call_001</text>
+<text x="578" y="988" font-size="24" font-weight="520" text-anchor="start" fill="#173653" data-max="645">Execute → tool（call_001，E1），证据只属于 B</text>
+<rect x="44" y="1027" width="1192" height="75" rx="13" fill="#e7eff9" stroke="none" stroke-width="2"/>
+<text x="65" y="1073" font-size="24" font-weight="640" text-anchor="start" fill="#173653" data-max="175">Generate 2</text>
+<text x="258" y="1073" font-size="24" font-weight="560" text-anchor="start" fill="#173653" data-max="301">首份输入加两条消息</text>
+<text x="578" y="1073" font-size="24" font-weight="520" text-anchor="start" fill="#173653" data-max="645">追加 B 的 assistant 和 tool，模型据此回答</text>
+<rect x="44" y="1112" width="1192" height="75" rx="13" fill="#dff3eb" stroke="none" stroke-width="2"/>
+<text x="65" y="1158" font-size="24" font-weight="640" text-anchor="start" fill="#086853" data-max="175">任务 B 结束</text>
+<text x="258" y="1158" font-size="24" font-weight="560" text-anchor="start" fill="#086853" data-max="301">核验并交付 schema/</text>
+<text x="578" y="1158" font-size="24" font-weight="520" text-anchor="start" fill="#086853" data-max="645">释放本次任务状态，不依赖原协程或连接存活</text>
+<rect x="44" y="1220" width="1192" height="66" rx="13" fill="#fcecd8" stroke="none" stroke-width="2"/>
+<text x="640" y="1261.84" font-size="26" font-weight="600" text-anchor="middle" fill="#98511b" data-max="1168">同一任务内，新请求同轮重号或跨轮重号都拒绝。回传原 ID 合法。</text>
+<rect x="44" y="1322" width="1192" height="72" rx="13" fill="#e7eff9" stroke="none" stroke-width="2"/>
+<text x="68" y="1367" font-size="23" font-weight="620" text-anchor="start" fill="#173653" data-max="298">本地 HTTP/1.1 实验</text>
+<path d="M373 1335 L373 1381" stroke="#b7cce0" stroke-width="2" stroke-dasharray="none"/>
+<text x="398" y="1367" font-size="23" font-weight="500" text-anchor="start" fill="#173653" data-max="816">更换连接并带齐历史，收到 4 条。复用连接只发 2 条，仍缺结果。</text>
+<text x="640" y="1452" font-size="24" font-weight="520" text-anchor="middle" fill="#4a6580" data-max="1180">同一调用栈可串行完成两次生成。上下文来自请求内容，连接只负责传输。</text>
+</svg>
