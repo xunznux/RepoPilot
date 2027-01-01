@@ -6,6 +6,8 @@
 
 > D02 · FR01 · 代码快照 `5614c5d` · 在[项目架构图](README.md#architecture)中找到 `ListTree.Execute` 的入口。下面从同一个根目录请求出发，每次只改一处。
 
+从 D01 接着学时，可先看[四份实参在两个入口的对照](../D01/figures.md#arguments)。只有把原始参数独立交给 `Execute`，才能看见本节的严格字段检查。
+
 <a name="entry"></a>
 
 ## 一份参数，谁已经检查过什么
@@ -82,5 +84,7 @@ if args.Path == "" {
 `\u0061` 解码为字母 `a`，两个键都叫 `path`。重复键让解码失败，解析器返回零值和固定错误。工具返回 `BAD_ARGS`，读取次数为零。即使第二个值也改成点号，重复键依然存在。对应[转义后重名用例](../../../../internal/tools/list_tree_args_test.go#L60)。
 
 </details>
+
+[本节练习的三点解答](questions.md#q04) · [继续追问设计](details.md)
 
 [上一节 · 按名分派](01-dispatch.md) · [本章目录](README.md) · [下一节 · 怎样限定读取范围](03-scope.md)

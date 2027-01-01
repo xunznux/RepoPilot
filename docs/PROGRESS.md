@@ -16,9 +16,9 @@
 
 **产品验收**　[两次同名同参查询](#d02-shared-root)的并发回放通过 20 轮竞态检测，共用空缓存时每轮两次 GET，分别得到两份结果。全量离线竞态测试、`go vet ./...` 和 `make verify` 通过。[GitHub 真实验收](#d02-live)与[脱敏回放](#d02-replay)分别通过。Eino 提交 `2a53e467` 指向根树 `0c804213`，原始根目录 25 项，按授权保留 6 项，含 `compose/`。子目录与[缓存并发](#d02-cache-tests)仍以离线实验证据为准。D01 已合入 `main`，25/25 完成。
 
-**D02 图文报告**　[章导读与六个小节](architecture/v0.1/D02/README.md) · [项目技术架构](architecture/v0.1/D02/README.md#architecture) · [详细工具调用图](architecture/v0.1/D02/README.md#sequence) · [单页复盘](architecture/v0.1/D02/review.md) · [22 条原则去向](architecture/v0.1/D02/review.md#principles)。[用户提问到回复](architecture/v0.1/D02/README.md#roundtrip)标出 D03 尚未接入的部分。
+**D02 图文报告**　[题库与图文复验](#d02-report-qa) · [章导读与六个小节](architecture/v0.1/D02/README.md) · [项目技术架构](architecture/v0.1/D02/README.md#architecture) · [详细工具调用图](architecture/v0.1/D02/README.md#sequence) · [单页复盘](architecture/v0.1/D02/review.md) · [22 条原则去向](architecture/v0.1/D02/review.md#principles)。[用户提问到回复](architecture/v0.1/D02/README.md#roundtrip)标出 D03 尚未接入的部分。
 
-**学习材料**　[D01 题库与版本复验](#d01-report-qa) · [D01 章导读](architecture/v0.1/D01/README.md) · [第二项参数截断的处理](architecture/v0.1/D01/05-response.md#batch) · [本章复盘与练习](architecture/v0.1/D01/review.md)。已对照 [D00 工程准备](#d00)、[D01 实现与变更](#d01-changes) 和[工程决策](DECISIONS.md)复核原因与影响。更多厂商的接入取舍见[多厂商设计时机](#d01-provider-design)。
+**学习材料**　`e792acd` · [D01 题库与版本复验](#d01-report-qa) · [D01 章导读](architecture/v0.1/D01/README.md) · [第二项参数截断的处理](architecture/v0.1/D01/05-response.md#batch) · [本章复盘与练习](architecture/v0.1/D01/review.md)。已对照 [D00 工程准备](#d00)、[D01 实现与变更](#d01-changes) 和[工程决策](DECISIONS.md)复核原因与影响。更多厂商的接入取舍见[多厂商设计时机](#d01-provider-design)。
 
 **图文报告**　按新版 Skill [重写 D01 报告和六个技术小节](#d01-report-revision)。从[项目架构图](architecture/v0.1/D01/README.md#architecture)定位各层职责，或在[单页报告](architecture/v0.1/D01/review.md)中对照同一正常输入的三种变化。保留[此前的审稿记录](#d01-skill-checks)，产品验收不变。
 
@@ -3190,7 +3190,7 @@ Lock → 第二次查表
 
 **同名同参时怎样计数**　设同一轮 `call_001`、`call_002` 均查 `.`，授权相同，共用一个新读取器且两次读取完整成功。[回放](#d02-shared-root)中两次执行共发两次 GET，分别读取提交和根树。每个键先登记的调用负责加载，另一方若遇上在途请求就等 `ready` 关闭，遇上已完成的条目则直接复用。两次执行各有一个结果。按 D03 的约定，原助手消息要保留，另回填两条工具消息，各自的 `ToolCallID` 分别为 `call_001`、`call_002`。编号、抢锁先后与完成顺序互相独立。
 
-**并发反例**　同一轮的 `call_001` 查询根目录，`call_002` 查询 `../private`。临时用 `go test -overlay` 在[本地回放](../internal/source/github/tree_acceptance_test.go#L31)中暂停第一次提交请求。第二次调用先返回 `FORBIDDEN`，没有新增 GET。放行后根目录返回 `OK`，两次 GET 分别读取提交和根树。用 `-race -count=3` 复测通过，临时文件已清理。若按完成顺序给原请求依次分配结果，拒绝就会错配给根目录。外层应在发起执行时保留 ID，连同被拒绝的结果一起按原调用回填。这次实验只验证完成顺序和读取次数。
+**并发反例**　同一轮的 `call_001` 查询根目录，`call_002` 查询 `../private`。临时用 `go test -overlay` 在[本地回放](../internal/source/github/tree_acceptance_test.go#L31)中暂停第一次提交请求。第二次调用先返回 `FORBIDDEN`，没有新增 GET。放行后根目录返回 `OK`，两次 GET 分别读取提交和根树。用 `-race -count=3` 复测通过，临时文件已清理。若按完成顺序给原请求依次分配结果，拒绝就会错配给根目录。当时设想外层在发起执行时保留 ID，连同被拒绝的结果一起按原调用回填。这次实验只验证完成顺序和读取次数。**D03 后续修正**　保留调用身份，但 [FORBIDDEN 中止整轮](architecture/v0.1/D03/review.md#two)，不发布本轮助手消息、工具消息或新增证据。详细对照见[两次 GET 的反例](architecture/v0.1/D02/questions.md#q11)。
 
 **注意事项**　当上下文和单仓授权有效时，`{}` 在参数解析时返回 `BAD_ARGS`。`{"path":"../private"}` 可以解码成非空字符串，[路径权限检查](../internal/tools/list_tree_access.go#L27) 通过 `validTreePath` 拒绝上级跳转，`Execute` 返回 `FORBIDDEN`。两者的 Go 错误都为 nil，要检查结果码。只看是否发起 HTTP 无法区分两个分支。
 
@@ -3244,6 +3244,14 @@ Lock → 第二次查表
 | [版本练习](architecture/v0.1/D02/review.md#practice)、[等待与取消](architecture/v0.1/D02/05-cache.md#waiters) | 同仓多个提交由测试手动装配，读取器只验证目录和请求，证据版本另按工具实现推演。区分加载者、等待者和新请求，说明取消时检查上下文、移除占位和唤醒的次序。 |
 
 **复测边界**　独立复读八篇终稿及两张修订图。用 cmark-gfm 和 markdown-it-py 核对 17 张表格、9 处折叠内容、相对链接及锚点。用本地 Git 对照固定版本的源码链接。离线 Chrome 在 830 和 375 像素宽度检查嵌图和折叠导航。设置 `GOPROXY=off RP_LIVE=0`，工具拒绝与导航、祖先截断与子目录、缓存版本与等待、根目录回放共 8 项通过 `-race -count=10`。全量 `go test -race -count=1 ./...`、`go vet ./...`、`make verify` 通过。真实 GitHub 用例跳过，沿用[既有真实验收](#d02-live)，未请求模型。
+
+<a name="d02-report-qa"></a>
+
+**D02 题库与过程图补编 · 接续 `e792acd`**　FR01 原题 1、2 自 `fe4dc87` 起沿用原编号。[13 题索引](architecture/v0.1/D02/questions.md)加入六节纸上推演、两道闭卷题、综合题和两个跨版本追问。按原顺序整理[22 个设计问答](architecture/v0.1/D02/details.md)，逐题列出当时实现、判断理由与代价、其他解法和适用范围。以前的专题练习按问题关联，未改写 HTML。D02 的 `5614c5d` 和 D03 的 `d4fd1d6` 分开陈述。
+
+**图与实现的差异**　[九幅原图对照表](architecture/v0.1/D02/figures.md#originals)注明当时的验收入口和今天的实现。将七幅开发期文字图整理为独立的 SVG 与 PNG，逐图链接原记录、调用点和测试。读写锁加双重检查是实验方案，产品仍用 `sync.Mutex`。原并发实验只观察工具行为。D03 采用串行调度，越权时不回填整轮，已在[原题](#d02-learning)旁加注。403 的判断也有变化，D03 内部保留限流和等待时长，只有最终需要回填时才映射为不可用。见[第 12 题](architecture/v0.1/D02/questions.md#q12)。
+
+**复验范围**　独立复查修正了 nil 接口与空接口的区别，明确“上游返回了名字”和“用户可见”是不同状态，补齐参考实现中普通任务的构造位置。11 页按 390 和 1100 像素宽度离线渲染，核对 16 组图、表格、折叠、三点答案、链接、锚点与源码行号。RepoPilot `5614c5d` 导出快照五包离线测试、当前工具与读取器专项、[脱敏回放](#d02-replay)、D03 整轮中止与配对、六包竞态测试、`go vet ./...` 和 `make verify` 通过。真实 GitHub 和真实模型沿用原验收记录，没有重复外呼。
 
 <a name="d02-review"></a>
 

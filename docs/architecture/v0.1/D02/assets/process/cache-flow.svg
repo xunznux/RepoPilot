@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="1062" viewBox="0 0 1280 1062" role="img" aria-labelledby="title desc">
+<title id="title">共享一棵树，会把别人的权限也带来吗？</title>
+<desc id="desc">两个任务列出同一目录。适配器共享未过滤的 gitTree，作用域检查和结果筛选逐次进行。授权整个目录能看到六个文件，只授权一个文件时只能看到该文件。</desc>
+<defs>
+<style>text{font-family:"PingFang SC","Noto Sans CJK SC",sans-serif}</style>
+<marker id="a245ca7" orient="auto" markerUnits="userSpaceOnUse" markerWidth="17" markerHeight="18" refX="15" refY="9"><path d="M0 1 16 9 0 17Z" fill="#245ca7"/></marker>
+<marker id="a98410f" orient="auto" markerUnits="userSpaceOnUse" markerWidth="17" markerHeight="18" refX="15" refY="9"><path d="M0 1 16 9 0 17Z" fill="#98410f"/></marker>
+<marker id="a006a52" orient="auto" markerUnits="userSpaceOnUse" markerWidth="17" markerHeight="18" refX="15" refY="9"><path d="M0 1 16 9 0 17Z" fill="#006a52"/></marker>
+<marker id="a4c657d" orient="auto" markerUnits="userSpaceOnUse" markerWidth="17" markerHeight="18" refX="15" refY="9"><path d="M0 1 16 9 0 17Z" fill="#4c657d"/></marker>
+</defs>
+<rect x="0" y="0" width="1280" height="1062" rx="0" fill="#fdfbf6" stroke="none" stroke-width="2"/>
+<text x="44" y="65" font-size="39" font-weight="700" fill="#173653" text-anchor="start">共享一棵树，会把别人的权限也带来吗？</text>
+<text x="1236" y="62" font-size="24" font-weight="550" fill="#4c657d" text-anchor="end">D02  /  03  ·  缓存位置</text>
+<path d="M44 94 L1236 94" fill="none" stroke="#b7cdea" stroke-width="2"/>
+<text x="640" y="146" font-size="25" font-weight="550" fill="#4c657d" text-anchor="middle">本地模拟  ·  两个任务共用一个读取器，均获准列出 Eino 的 flow/agent/react。</text>
+<rect x="44" y="178" width="584" height="98" rx="14" fill="#e8eff8" stroke="none" stroke-width="2"/>
+<text x="336" y="217" font-size="27" font-weight="700" fill="#173653" text-anchor="middle">任务 A  ·  允许整个目录</text>
+<text x="336" y="253" font-size="25" font-weight="500" fill="#173653" text-anchor="middle">flow/agent/react/</text>
+<rect x="652" y="178" width="584" height="98" rx="14" fill="#e8eff8" stroke="none" stroke-width="2"/>
+<text x="944" y="217" font-size="27" font-weight="700" fill="#173653" text-anchor="middle">任务 B  ·  只允许一个文件</text>
+<text x="944" y="253" font-size="25" font-weight="500" fill="#173653" text-anchor="middle">flow/agent/react/callback.go</text>
+<path d="M336 276 L336 326" fill="none" stroke="#245ca7" stroke-width="3" marker-end="url(#a245ca7)"/>
+<path d="M944 276 L944 326" fill="none" stroke="#245ca7" stroke-width="3" marker-end="url(#a245ca7)"/>
+<rect x="44" y="327" width="1192" height="90" rx="14" fill="#173653" stroke="none" stroke-width="2"/>
+<text x="640" y="362" font-size="27" font-weight="700" fill="#fff" text-anchor="middle">每次都先检查自己的 Scope</text>
+<text x="640" y="398" font-size="25" font-weight="500" fill="#fff" text-anchor="middle">ListTree.Execute 校验参数和目录权限，ReadDir 复查清单并定位目标树。</text>
+<path d="M640 417 L640 467" fill="none" stroke="#245ca7" stroke-width="3" marker-end="url(#a245ca7)"/>
+<rect x="44" y="468" width="1192" height="114" rx="14" fill="#dff3eb" stroke="none" stroke-width="2"/>
+<text x="74" y="517" font-size="30" font-weight="700" fill="#006a52" text-anchor="start">①  gitTree</text>
+<text x="74" y="557" font-size="25" font-weight="650" fill="#006a52" text-anchor="start">采用这一层</text>
+<text x="439" y="517" font-size="27" font-weight="650" fill="#006a52" text-anchor="start">cachedTree 在适配器内部复用完整的树。</text>
+<text x="439" y="557" font-size="25" font-weight="500" fill="#006a52" text-anchor="start">保留名称、模式和子项 SHA，途中可继续查子树。</text>
+<path d="M640 582 L640 632" fill="none" stroke="#245ca7" stroke-width="3" marker-end="url(#a245ca7)"/>
+<rect x="44" y="633" width="1192" height="110" rx="14" fill="#e8eff8" stroke="none" stroke-width="2"/>
+<text x="74" y="677" font-size="28" font-weight="700" fill="#173653" text-anchor="start">②  core.TreeListing</text>
+<text x="74" y="717" font-size="25" font-weight="650" fill="#4c657d" text-anchor="start">每次新建</text>
+<text x="439" y="677" font-size="26" font-weight="650" fill="#173653" text-anchor="start">到达目标后，tree.listing() 复制名称和模式。</text>
+<text x="439" y="717" font-size="25" font-weight="500" fill="#173653" text-anchor="start">丢掉子项 SHA，保留截断标记。A 和 B 各拿到 6 项。</text>
+<path d="M336 743 L336 843" fill="none" stroke="#245ca7" stroke-width="3" marker-end="url(#a245ca7)"/>
+<path d="M944 743 L944 843" fill="none" stroke="#245ca7" stroke-width="3" marker-end="url(#a245ca7)"/>
+<text x="640" y="798" font-size="25" font-weight="650" fill="#245ca7" text-anchor="middle">treeResult 按各自权限过滤</text>
+<rect x="44" y="844" width="584" height="101" rx="14" fill="#dff3eb" stroke="none" stroke-width="2"/>
+<text x="336" y="884.5" font-size="27" font-weight="700" fill="#006a52" text-anchor="middle">③  A 的 core.ToolResult</text>
+<text x="336" y="920.5" font-size="25" font-weight="500" fill="#006a52" text-anchor="middle">6 个文件名，含 callback.go</text>
+<rect x="652" y="844" width="584" height="101" rx="14" fill="#dff3eb" stroke="none" stroke-width="2"/>
+<text x="944" y="884.5" font-size="27" font-weight="700" fill="#006a52" text-anchor="middle">③  B 的 core.ToolResult</text>
+<text x="944" y="920.5" font-size="25" font-weight="500" fill="#006a52" text-anchor="middle">1 个文件名，只有 callback.go</text>
+<text x="640" y="1007" font-size="26" font-weight="650" fill="#98410f" text-anchor="middle">两份证据都引用同一提交。若直接把 A 的结果交给 B，B 会多看到 5 个名字。</text>
+</svg>

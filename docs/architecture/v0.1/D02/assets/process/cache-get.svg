@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="1178" viewBox="0 0 1280 1178" role="img" aria-labelledby="title desc">
+<title id="title">A 取消后，B 什么时候能接手？</title>
+<desc id="desc">A 先登记缓存项，B 解锁后等待。A 在加载返回时观察到取消，移除旧项并关闭 ready。B 先检查自身上下文，再按 abandoned 决定是否重新查表。</desc>
+<defs>
+<style>text{font-family:"PingFang SC","Noto Sans CJK SC",sans-serif}</style>
+<marker id="a245ca7" orient="auto" markerUnits="userSpaceOnUse" markerWidth="17" markerHeight="18" refX="15" refY="9"><path d="M0 1 16 9 0 17Z" fill="#245ca7"/></marker>
+<marker id="a98410f" orient="auto" markerUnits="userSpaceOnUse" markerWidth="17" markerHeight="18" refX="15" refY="9"><path d="M0 1 16 9 0 17Z" fill="#98410f"/></marker>
+<marker id="a006a52" orient="auto" markerUnits="userSpaceOnUse" markerWidth="17" markerHeight="18" refX="15" refY="9"><path d="M0 1 16 9 0 17Z" fill="#006a52"/></marker>
+<marker id="a4c657d" orient="auto" markerUnits="userSpaceOnUse" markerWidth="17" markerHeight="18" refX="15" refY="9"><path d="M0 1 16 9 0 17Z" fill="#4c657d"/></marker>
+</defs>
+<rect x="0" y="0" width="1280" height="1178" rx="0" fill="#fdfbf6" stroke="none" stroke-width="2"/>
+<text x="44" y="65" font-size="39" font-weight="700" fill="#173653" text-anchor="start">A 取消后，B 什么时候能接手？</text>
+<text x="1236" y="62" font-size="24" font-weight="550" fill="#4c657d" text-anchor="end">D02  /  05  ·  同键等待</text>
+<path d="M44 94 L1236 94" fill="none" stroke="#b7cdea" stroke-width="2"/>
+<text x="640" y="146" font-size="25" font-weight="550" fill="#4c657d" text-anchor="middle">同一个读取器，同一棵 react 树。沿两列向下读，假设 B 已经取得 A 登记的条目。</text>
+<rect x="44" y="178" width="580" height="65" rx="14" fill="#173653" stroke="none" stroke-width="2"/>
+<text x="334" y="219.5" font-size="27" font-weight="700" fill="#fff" text-anchor="middle">A  ·  先查 trees</text>
+<rect x="654" y="178" width="582" height="65" rx="14" fill="#245ca7" stroke="none" stroke-width="2"/>
+<text x="945" y="219.5" font-size="27" font-weight="700" fill="#fff" text-anchor="middle">B  ·  后查同一个键</text>
+<path d="M334 243 L334 875" fill="none" stroke="#b7cdea" stroke-width="3" stroke-dasharray="8 8"/>
+<path d="M944 243 L944 875" fill="none" stroke="#b7cdea" stroke-width="3" stroke-dasharray="8 8"/>
+<rect x="44" y="278" width="580" height="98" rx="14" fill="#e8eff8" stroke="none" stroke-width="2"/>
+<text x="334" y="317" font-size="27" font-weight="700" fill="#173653" text-anchor="middle">get 持锁登记新条目，随后解锁</text>
+<text x="334" y="353" font-size="25" font-weight="500" fill="#173653" text-anchor="middle">ready 尚未关闭，abandoned = true</text>
+<rect x="654" y="346" width="582" height="92" rx="14" fill="#e8eff8" stroke="none" stroke-width="2"/>
+<text x="945" y="382" font-size="27" font-weight="700" fill="#173653" text-anchor="middle">get 持锁取得同一个指针，随后解锁</text>
+<text x="945" y="418" font-size="25" font-weight="500" fill="#173653" text-anchor="middle">此时还不能读取 entry.value</text>
+<rect x="44" y="437" width="580" height="102" rx="14" fill="#fce8cf" stroke="none" stroke-width="2"/>
+<text x="334" y="478" font-size="27" font-weight="700" fill="#98410f" text-anchor="middle">fill 在锁外加载，期间 A 被取消</text>
+<text x="334" y="514" font-size="25" font-weight="500" fill="#98410f" text-anchor="middle">等 load 退出，复查 A 的 ctx</text>
+<rect x="654" y="480" width="582" height="95" rx="14" fill="#e8eff8" stroke="none" stroke-width="2"/>
+<text x="945" y="517.5" font-size="27" font-weight="700" fill="#173653" text-anchor="middle">在锁外 select 等待</text>
+<text x="945" y="553.5" font-size="25" font-weight="500" fill="#173653" text-anchor="middle">若 B 自己先取消，只有 B 退出</text>
+<rect x="44" y="601" width="580" height="104" rx="14" fill="#fce8cf" stroke="none" stroke-width="2"/>
+<text x="334" y="643" font-size="27" font-weight="700" fill="#98410f" text-anchor="middle">保留 abandoned = true</text>
+<text x="334" y="679" font-size="25" font-weight="500" fill="#98410f" text-anchor="middle">defer 重新加锁，先删除旧条目</text>
+<text x="640" y="758" font-size="26" font-weight="650" fill="#245ca7" text-anchor="middle">close(entry.ready) 唤醒所有等待者</text>
+<path d="M334 779 L944 779" fill="none" stroke="#245ca7" stroke-width="3" marker-end="url(#a245ca7)"/>
+<rect x="44" y="826" width="580" height="89" rx="14" fill="#fce8cf" stroke="none" stroke-width="2"/>
+<text x="334" y="860.5" font-size="27" font-weight="700" fill="#98410f" text-anchor="middle">释放表锁，A 收到取消错误</text>
+<text x="334" y="896.5" font-size="25" font-weight="500" fill="#98410f" text-anchor="middle">A 的取消不转交给 B</text>
+<rect x="654" y="826" width="582" height="89" rx="14" fill="#e8eff8" stroke="none" stroke-width="2"/>
+<text x="945" y="860.5" font-size="27" font-weight="700" fill="#173653" text-anchor="middle">B 先复查自己的 ctx</text>
+<text x="945" y="896.5" font-size="25" font-weight="500" fill="#173653" text-anchor="middle">仍有效时再读 abandoned</text>
+<path d="M944 915 V956 H334 V994" fill="none" stroke="#006a52" stroke-width="3" marker-end="url(#a006a52)"/>
+<path d="M944 915 V994" fill="none" stroke="#245ca7" stroke-width="3" marker-end="url(#a245ca7)"/>
+<rect x="44" y="995" width="580" height="108" rx="14" fill="#dff3eb" stroke="none" stroke-width="2"/>
+<text x="334" y="1039" font-size="26" font-weight="700" fill="#006a52" text-anchor="middle">本例为 true，B 回到 get 重新查表</text>
+<text x="334" y="1075" font-size="24" font-weight="500" fill="#006a52" text-anchor="middle">仍未命中时才竞争下一次加载权</text>
+<rect x="654" y="995" width="582" height="108" rx="14" fill="#e8eff8" stroke="none" stroke-width="2"/>
+<text x="945" y="1039" font-size="26" font-weight="700" fill="#173653" text-anchor="middle">若为 false，B 直接取值或错误</text>
+<text x="945" y="1075" font-size="24" font-weight="500" fill="#173653" text-anchor="middle">例如 A 接到普通上游错误时</text>
+<text x="640" y="1150" font-size="25" font-weight="550" fill="#4c657d" text-anchor="middle">关闭 ready 只说明这一轮加载已经结束。B 仍要自己判断该返回还是继续查表。</text>
+</svg>

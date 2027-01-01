@@ -13,6 +13,7 @@
 
 ## 怎样读 D02
 
+- [思考题与变体](v0.1/D02/questions.md) · [22 个设计追问](v0.1/D02/details.md) · [过程图与版本对照](v0.1/D02/figures.md)。
 - [从工具名到目录清单](v0.1/D02/README.md)给出项目技术架构、[详细工具调用时序](v0.1/D02/README.md#sequence)和[用户问答推演](v0.1/D02/README.md#roundtrip)。
 - [单页报告与练习](v0.1/D02/review.md)对照两个同名请求，解释哪个操作可以复用、哪些结果必须分开。
 

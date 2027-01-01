@@ -6,6 +6,8 @@
 
 > D02 · FR01 · 代码快照 `5614c5d` · 在[项目架构图](README.md#architecture)中找到 `ListTree.Execute`，跟着一次请求看读取前和返回前各做了什么检查。
 
+想看同一棵树怎样返回不同内容，可沿[缓存与两次授权](figures.md#cache-flow)对照两份证据。
+
 <a name="scope"></a>
 
 ## 同样一个点号，谁决定可见范围？
@@ -88,5 +90,7 @@ RepoPilot 保留 `docs/` 的尾斜杠，`docs-old/` 会排在它前面。这个�
 两次都允许导航，各读一次。唯一候选是 `react/`，两次都没有可见证据。完整时返回 `EMPTY`，截断时返回 `UNAVAILABLE` 并标记不完整。若直接返回 `FORBIDDEN`，就混淆了查询权限与查询后的可见数量。可对照[空集与截断测试](../../../../internal/tools/list_tree_test.go#L227)。
 
 </details>
+
+[本节练习的三点解答](questions.md#q05) · [继续追问设计](details.md)
 
 [上一节 · 参数校验](02-arguments.md) · [章导读](README.md) · [下一节 · 逐层读树](04-trees.md)

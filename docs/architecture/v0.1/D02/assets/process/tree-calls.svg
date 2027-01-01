@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="1192" viewBox="0 0 1280 1192" role="img" aria-labelledby="title desc">
+<title id="title">列出 react 目录，要经过哪些调用？</title>
+<desc id="desc">一次无缓存查询。ListTree 执行权限检查后通过绑定的方法调用 ReadDir，先查提交再依次查四棵树，最后只把目标目录的列表交回工具。</desc>
+<defs>
+<style>text{font-family:"PingFang SC","Noto Sans CJK SC",sans-serif}</style>
+<marker id="a245ca7" orient="auto" markerUnits="userSpaceOnUse" markerWidth="17" markerHeight="18" refX="15" refY="9"><path d="M0 1 16 9 0 17Z" fill="#245ca7"/></marker>
+<marker id="a98410f" orient="auto" markerUnits="userSpaceOnUse" markerWidth="17" markerHeight="18" refX="15" refY="9"><path d="M0 1 16 9 0 17Z" fill="#98410f"/></marker>
+<marker id="a006a52" orient="auto" markerUnits="userSpaceOnUse" markerWidth="17" markerHeight="18" refX="15" refY="9"><path d="M0 1 16 9 0 17Z" fill="#006a52"/></marker>
+<marker id="a4c657d" orient="auto" markerUnits="userSpaceOnUse" markerWidth="17" markerHeight="18" refX="15" refY="9"><path d="M0 1 16 9 0 17Z" fill="#4c657d"/></marker>
+</defs>
+<rect x="0" y="0" width="1280" height="1192" rx="0" fill="#fdfbf6" stroke="none" stroke-width="2"/>
+<text x="44" y="65" font-size="39" font-weight="700" fill="#173653" text-anchor="start">列出 react 目录，要经过哪些调用？</text>
+<text x="1236" y="62" font-size="24" font-weight="550" fill="#4c657d" text-anchor="end">D02  /  01  ·  成功路径</text>
+<path d="M44 94 L1236 94" fill="none" stroke="#b7cdea" stroke-width="2"/>
+<text x="640" y="146" font-size="25" font-weight="550" fill="#4c657d" text-anchor="middle">查询 Eino 的 flow/agent/react。以缓存为空、请求成功为例，按时间向下读。</text>
+<rect x="44" y="175" width="278" height="88" rx="14" fill="#173653" stroke="none" stroke-width="2"/>
+<text x="183" y="209" font-size="27" font-weight="700" fill="#fff" text-anchor="middle">工具层</text>
+<text x="183" y="245" font-size="25" font-weight="500" fill="#fff" text-anchor="middle">ListTree.Execute</text>
+<path d="M183 263 L183 1061" fill="none" stroke="#b7cdea" stroke-width="3" stroke-dasharray="8 8"/>
+<rect x="383" y="175" width="360" height="88" rx="14" fill="#173653" stroke="none" stroke-width="2"/>
+<text x="563" y="209" font-size="27" font-weight="700" fill="#fff" text-anchor="middle">读取器</text>
+<text x="563" y="245" font-size="25" font-weight="500" fill="#fff" text-anchor="middle">TreeReader.ReadDir</text>
+<path d="M563 263 L563 1061" fill="none" stroke="#b7cdea" stroke-width="3" stroke-dasharray="8 8"/>
+<rect x="766" y="175" width="468" height="88" rx="14" fill="#173653" stroke="none" stroke-width="2"/>
+<text x="1000" y="209" font-size="27" font-weight="700" fill="#fff" text-anchor="middle">缓存与加载函数</text>
+<text x="1000" y="245" font-size="25" font-weight="500" fill="#fff" text-anchor="middle">GitHub 适配器内部</text>
+<path d="M1000 263 L1000 1061" fill="none" stroke="#b7cdea" stroke-width="3" stroke-dasharray="8 8"/>
+<rect x="44" y="291" width="278" height="83" rx="14" fill="#e8eff8" stroke="none" stroke-width="2"/>
+<text x="183" y="322.5" font-size="25" font-weight="700" fill="#173653" text-anchor="middle">检查参数与权限</text>
+<text x="183" y="358.5" font-size="24" font-weight="500" fill="#173653" text-anchor="middle">核对仓库与提交</text>
+<text x="373" y="407" font-size="25" font-weight="650" fill="#245ca7" text-anchor="middle">t.readDir 传入完整路径</text>
+<path d="M183 423 L563 423" fill="none" stroke="#245ca7" stroke-width="3" marker-end="url(#a245ca7)"/>
+<rect x="381" y="456" width="364" height="63" rx="14" fill="#e8eff8" stroke="none" stroke-width="2"/>
+<text x="563" y="496.5" font-size="25" font-weight="700" fill="#173653" text-anchor="middle">allowsTreeDir 复查清单</text>
+<text x="781.5" y="559" font-size="25" font-weight="650" fill="#245ca7" text-anchor="middle">cachedRoot 查提交</text>
+<path d="M563 575 L1000 575" fill="none" stroke="#245ca7" stroke-width="3" marker-end="url(#a245ca7)"/>
+<rect x="792" y="596" width="444" height="88" rx="14" fill="#e8eff8" stroke="none" stroke-width="2"/>
+<text x="1014" y="630" font-size="25" font-weight="700" fill="#173653" text-anchor="middle">rootTreeSHA 调用 getJSON</text>
+<text x="1014" y="666" font-size="24" font-weight="500" fill="#173653" text-anchor="middle">请求后核对提交，取根树号</text>
+<text x="781.5" y="719" font-size="25" font-weight="650" fill="#245ca7" text-anchor="middle">交回根树 SHA</text>
+<path d="M1000 735 L563 735" fill="none" stroke="#245ca7" stroke-width="3" stroke-dasharray="10 7" marker-end="url(#a245ca7)"/>
+<rect x="355" y="764" width="881" height="226" rx="14" fill="#fff" stroke="#b7cdea" stroke-width="2"/>
+<text x="377" y="807" font-size="26" font-weight="700" fill="#173653" text-anchor="start">ReadDir 循环 4 轮</text>
+<text x="1212" y="807" font-size="25" font-weight="550" fill="#4c657d" text-anchor="end">根目录、flow、agent、react</text>
+<path d="M563 828 L563 940" fill="none" stroke="#b7cdea" stroke-width="2" stroke-dasharray="8 8"/>
+<path d="M1000 828 L1000 940" fill="none" stroke="#b7cdea" stroke-width="2" stroke-dasharray="8 8"/>
+<text x="781.5" y="851" font-size="25" font-weight="650" fill="#245ca7" text-anchor="middle">cachedTree 按树 SHA 查表</text>
+<path d="M563 867 L1000 867" fill="none" stroke="#245ca7" stroke-width="3" marker-end="url(#a245ca7)"/>
+<text x="781.5" y="917" font-size="25" font-weight="650" fill="#245ca7" text-anchor="middle">返回已校验的 gitTree</text>
+<path d="M1000 933 L563 933" fill="none" stroke="#245ca7" stroke-width="3" stroke-dasharray="10 7" marker-end="url(#a245ca7)"/>
+<text x="794" y="973" font-size="23" font-weight="550" fill="#4c657d" text-anchor="middle">每次未命中，readTree 用 getJSON 取一层，逐项用 fileMode 转换。</text>
+<rect x="44" y="776" width="276" height="196" rx="14" fill="#fdfbf6" stroke="#b7cdea" stroke-width="2"/>
+<text x="182" y="828" font-size="26" font-weight="700" fill="#173653" text-anchor="middle">工具等待返回</text>
+<text x="182" y="868" font-size="24" font-weight="500" fill="#173653" text-anchor="middle">在 ReadDir 内</text>
+<text x="182" y="908" font-size="24" font-weight="500" fill="#173653" text-anchor="middle">每找到一级目录</text>
+<text x="182" y="948" font-size="24" font-weight="500" fill="#173653" text-anchor="middle">就换子树 SHA</text>
+<text x="373" y="1045" font-size="25" font-weight="650" fill="#245ca7" text-anchor="middle">返回 core.TreeListing</text>
+<path d="M563 1061 L183 1061" fill="none" stroke="#245ca7" stroke-width="3" stroke-dasharray="10 7" marker-end="url(#a245ca7)"/>
+<text x="632" y="1045" font-size="25" font-weight="650" fill="#173653" text-anchor="start">读到目标层，调用 tree.listing()</text>
+<rect x="44" y="1093" width="1192" height="72" rx="14" fill="#dff3eb" stroke="none" stroke-width="2"/>
+<text x="640" y="1138" font-size="27" font-weight="700" fill="#006a52" text-anchor="middle">treeResult 按本次 Scope 筛选、排序和去重，最多交出 100 项。</text>
+</svg>

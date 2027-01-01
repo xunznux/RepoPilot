@@ -6,6 +6,8 @@
 
 > [第一篇](../README.md) · [FR01 / D02](../../../feishu/TECHNICAL_PLAN.md#L821) · 基线 `17d1f08` → 代码快照 `5614c5d`。[双调用复测](../../../PROGRESS.md#d02-shared-root)使用临时测试，另见[日终复盘](../../../PROGRESS.md#d02-review)。本文中的 `v0.1` 表示阶段目标。
 
+[思考题与变体](questions.md) · [22 个设计追问](details.md) · [过程图与版本对照](figures.md)
+
 [详细工具调用图](#sequence) · [项目技术架构](#architecture) · [一次用户提问与回复](#roundtrip) · [六个小节](#sections) · [单页报告和练习](review.md)
 
 <a name="architecture"></a>
@@ -21,6 +23,8 @@
 **调用方做了两次选择。** [lockedEino](../../../../internal/source/github/tree_acceptance_test.go#L79) 从清单选定 `cloudwego/eino` 的版本和读取上限。[checkEinoRoot](../../../../internal/source/github/tree_acceptance_test.go#L98) 绑定本次任务的读取范围，再按名字取回工具。查到对象后就离开了注册表，执行时由 Go 根据接口值里的具体类型进入 `(*ListTree).Execute`。
 
 **工具做两次权限判断。** 在读取之前，`internal/tools` 决定能否列举这个目录。读取之后，它决定能展示哪些文件名。中间调用的 `reader.ReadDir` 是装配时传入的方法值，已经绑定了具体读取器。工具只认识 [ReadDirFunc](../../../../internal/tools/list_tree.go#L17) 和 [TreeListing](../../../../internal/core/tree.go#L15)。查询 GitHub、识别文件类型和缓存都由 `internal/source/github` 负责。
+
+**观察位置**　真实测试在 [checkEinoRoot](../../../../internal/source/github/tree_acceptance_test.go#L98-L120) 断言目录结果。要严格核对请求顺序、路径与次数，另看[脱敏回放](../../../../internal/source/github/tree_acceptance_test.go#L31-L72)。[七张过程图](figures.md#tree-calls)把深层路径、缓存等待和这两种验收方式拆开。
 
 <a name="sequence"></a>
 
@@ -91,11 +95,13 @@ schema/
 
 ## 如果由用户发起，回复怎样回到用户手里？
 
-下面是**D03 的设计推演**。假设模型第一轮要求列目录，第二轮直接回答。把上一幅详细调用图放进第 ⑤ 步，再观察 `call_001` 在第 ③ 步出现后由谁保存，怎样进入第 ⑥ 步。
+下面保留 **D02 收尾时对 D03 的设计推演**。假设模型第一轮要求列目录，第二轮直接回答。把上一幅详细调用图放进第 ⑤ 步，再观察 `call_001` 在第 ③ 步出现后由谁保存，怎样进入第 ⑥ 步。
 
 ![从用户提问到回复的设计时序。应用请求模型，保留含 call_001 的助手消息，调用 D02 的受限目录工具，追加对应的工具消息后再请求模型，拿到最终回答再交还用户。完整循环尚未接入。](assets/roundtrip.png)
 
-第 ⑤ 步返回的 [ToolResult](../../../../internal/core/tool_execution.go#L21) 没有调用 ID。应用要把原 [ToolCall.ID](../../../../internal/core/message.go#L29) 填到结果消息的 [ToolCallID](../../../../internal/core/message.go#L65)。例如第 ⑦ 步的历史按顺序包含用户的提问、带 `call_001` 的助手调用、带相同 `ToolCallID` 的工具回复。模型据此可以回答“在 Eino 提交 `2a53e467…` 的根目录下找到了 `compose/`”。这是示意答复。同一轮两个请求即使共用一次目录加载，仍要各自交回结果。D01 已有[消息转换](../../../../internal/model/message.go#L114)，D02 验证了工具执行，**把两端串成一次真实用户问答还要等 [D03](../../../feishu/TECHNICAL_PLAN.md#L829)**。
+第 ⑤ 步返回的 [ToolResult](../../../../internal/core/tool_execution.go#L21) 没有调用 ID。应用要把原 [ToolCall.ID](../../../../internal/core/message.go#L29) 填到结果消息的 [ToolCallID](../../../../internal/core/message.go#L65)。例如第 ⑦ 步的历史按顺序包含用户的提问、带 `call_001` 的助手调用、带相同 `ToolCallID` 的工具回复。模型据此可以回答“在 Eino 提交 `2a53e467…` 的根目录下找到了 `compose/`”。这是示意答复。同一轮两个请求即使共用一次目录加载，仍要各自交回结果。D01 已有[消息转换](../../../../internal/model/message.go#L114)，D02 验证了工具执行，**当时尚缺 [D03 计划中的循环](../../../feishu/TECHNICAL_PLAN.md#L829)**。
+
+**接入后的两处补充**　现在调试 [D03 完整时序](../D03/README.md#sequence)，请在模型请求里加上当轮系统消息，在交付前加上引用与目录事实检查。图中第二次请求只列了历史里的三条消息。真实请求还会临时放入 `system`，共四条。若同轮有两项调用，正常回填后是五条。第二项越权时，整轮不发布，也就没有第二次请求。见[两组回放与拒绝路径](questions.md#q11)。
 
 <a name="sections"></a>
 
@@ -114,7 +120,7 @@ schema/
 <details>
 <summary>源码对照版本与阅读边界</summary>
 
-各节用本地只读源码核对架构和调用点，外部链接固定到对应提交。Eino 和 WeKnora 的产品读取范围仍以 [repos.lock](../../../../repos.lock) 为准，开发对照不扩大工具权限。
+D02 行为以 `5614c5d` 为准。仓内链接随检出版本变化，行号对照 D03 收尾版 `d4fd1d6`。各节用本地只读源码核对架构和调用点，外部链接固定到对应提交。Eino 和 WeKnora 的产品读取范围仍以 [repos.lock](../../../../repos.lock) 为准，开发对照不扩大工具权限。
 
 | 项目 | 提交 | 借鉴的问题 |
 | --- | --- | --- |

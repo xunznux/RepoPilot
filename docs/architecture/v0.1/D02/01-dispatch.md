@@ -6,6 +6,8 @@
 
 > D02 · FR01 · 代码快照 `5614c5d` · 在[项目架构图](README.md#architecture)中找到注册表和列目录工具。模型返回调用这一段用来推演，真实验收从 Go 测试直接进入注册表。
 
+当日入口由测试直接查表。[今天的 ask](../../../../cmd/repopilot/ask.go#L24-L65)在启动时装配具体依赖。真正执行前，[运行时](../../../../internal/runtime/native/tool_batch.go#L59-L88)还检查这个名字是否出现在本轮候选中。工具已经注册，也可能在这一轮不可用。
+
 ## 怎样把一个公开的名字连到本地代码
 
 先把列目录的需求代入三个参考项目，看看开发者要提前准备什么。以下是三处独立的源码对照。
@@ -81,5 +83,7 @@ got, err := tool.Execute(t.Context(), scope, json.RawMessage(`{"path":"."}`))
 两次都用 `list_tree` 查表，都选中同一个 `*ListTree`。外层应把先完成的结果关联到 `call_002`。名称和参数完全相同，只有各自的编号能区分它们。重名冲突发生在注册时，同一对象允许多次执行。这里推演的是将来的消息配对，D02 的[并发回放](../../../PROGRESS.md#d02-shared-root)只验证了两份执行结果和读取次数。
 
 </details>
+
+[本节练习的三点解答](questions.md#q03) · [继续追问设计](details.md)
 
 [本章目录](README.md) · [下一节 · 参数校验](02-arguments.md)

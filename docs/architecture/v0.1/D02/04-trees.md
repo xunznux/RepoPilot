@@ -67,9 +67,11 @@ RepoPilot 也把单层读取交给后端。为了让读者以后还能回到同�
 | `agent` 是普通文件 | 无法进入，`fs.ErrInvalid` | `UNAVAILABLE` |
 | `agent` 是链接或子模块 | 禁止跟随，`fs.ErrPermission` | `FORBIDDEN` |
 
-整条路径共用 15 秒期限。[getJSON](../../../../internal/source/github/tree.go#L245) 只接收 HTTP 200 且不超过 8 MiB 的 JSON。请求统一由固定的 GitHub API 地址构造，忽略响应里的 URL，[禁止跟随重定向](../../../../internal/source/github/tree.go#L50)。一次外部响应能提供下一棵树的编号，不能指定程序去访问其他主机。
+D02 的一次 `ReadDir` 给整条路径共用最多 15 秒，父上下文可以更早结束。D03 从 [ask 调用时](../../../../internal/runtime/native/tool_round.go#L138-L155)，每次执行另有 [10 秒上限](../../../../internal/runtime/native/tool_round.go#L13)。这些期限取先到者。[getJSON](../../../../internal/source/github/tree.go#L245) 只接收 HTTP 200 且不超过 8 MiB 的 JSON。请求统一由固定的 GitHub API 地址构造，忽略响应里的 URL，[禁止跟随重定向](../../../../internal/source/github/tree.go#L50)。一次外部响应能提供下一棵树的编号，不能指定程序去访问其他主机。
 
-即使同为 HTTP 403，也要先看剩余额度是否为零，或有没有 `Retry-After`。出现这两种信号之一，读取器把它归为限流，[工具](../../../../internal/tools/list_tree.go#L158)返回 `UNAVAILABLE`。普通 403 按权限拒绝处理，工具返回 `FORBIDDEN`。[本地测试](../../../../internal/source/github/tree_test.go#L217)对比了普通 403 和剩余额度为零的 403，真实验收没有触发限流。
+**403 在两版代码中的区别**　D02 的 `getJSON` 在剩余额度为零或 `Retry-After` 非空时识别限流，`treeReadFailure` 将它归到 `UNAVAILABLE`。普通 403 返回 `FORBIDDEN`。原实现见 `5614c5d` 的 `internal/source/github/tree.go` 第 259–263 行和 `internal/tools/list_tree.go` 第 158–169 行。真实验收没有触发限流。
+
+在当前代码中，[读取器](../../../../internal/source/github/tree.go#L261-L273)会检查等待提示是否有效。额度未明确耗尽时，损坏的等待提示无法把普通拒绝变成限流。若确认限流，[工具返回](../../../../internal/tools/list_tree.go#L158-L175) `RATE_LIMITED` 和等待时长。运行时按预算决定是否重试，若最终仍需回填这个失败，[转换时](../../../../internal/runtime/native/tool_message.go#L50-L65)才写成 `UNAVAILABLE`。对照[第 12 题](questions.md#q12)和[等待路径图](../D03/04-recovery.md#rate)。
 
 <a name="truncation"></a>
 
@@ -91,5 +93,7 @@ RepoPilot 也把单层读取交给后端。为了让读者以后还能回到同�
 这四次 GET 是按题中路径推演的。[祖先截断且已见同名目录的测试](../../../../internal/source/github/tree_path_test.go#L127)用的是更短的 `schema/sub`。第三次 GET 读到的 `schema` 树已有 `sub`，但树被截断。[测试断言](../../../../internal/source/github/tree_path_test.go#L160-L163)要求在第三次就停止，不能再读 `sub`。
 
 </details>
+
+[本节练习的三点解答](questions.md#q06) · [继续追问设计](details.md)
 
 [上一节 · 限定读取范围](03-scope.md) · [章导读](README.md) · [下一节 · 目录缓存](05-cache.md)

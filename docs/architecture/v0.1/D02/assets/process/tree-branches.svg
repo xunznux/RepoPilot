@@ -1,0 +1,86 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="1280" viewBox="0 0 1280 1280" role="img" aria-labelledby="title desc">
+<title id="title">看到 agent，能立刻读下一棵树吗？</title>
+<desc id="desc">在 ReadDir 中先确认当前树是否为目标。只有祖先完整且精确命中目录，才会改用子树 SHA 继续读取。</desc>
+<defs>
+<style>text{font-family:"PingFang SC","Noto Sans CJK SC",sans-serif}</style>
+<marker id="a245ca7" orient="auto" markerUnits="userSpaceOnUse" markerWidth="17" markerHeight="18" refX="15" refY="9"><path d="M0 1 16 9 0 17Z" fill="#245ca7"/></marker>
+<marker id="a98410f" orient="auto" markerUnits="userSpaceOnUse" markerWidth="17" markerHeight="18" refX="15" refY="9"><path d="M0 1 16 9 0 17Z" fill="#98410f"/></marker>
+<marker id="a006a52" orient="auto" markerUnits="userSpaceOnUse" markerWidth="17" markerHeight="18" refX="15" refY="9"><path d="M0 1 16 9 0 17Z" fill="#006a52"/></marker>
+<marker id="a4c657d" orient="auto" markerUnits="userSpaceOnUse" markerWidth="17" markerHeight="18" refX="15" refY="9"><path d="M0 1 16 9 0 17Z" fill="#4c657d"/></marker>
+</defs>
+<rect x="0" y="0" width="1280" height="1280" rx="0" fill="#fdfbf6" stroke="none" stroke-width="2"/>
+<text x="44" y="65" font-size="39" font-weight="700" fill="#173653" text-anchor="start">看到 agent，能立刻读下一棵树吗？</text>
+<text x="1236" y="62" font-size="24" font-weight="550" fill="#4c657d" text-anchor="end">D02  /  02  ·  逐层判断</text>
+<path d="M44 94 L1236 94" fill="none" stroke="#b7cdea" stroke-width="2"/>
+<text x="640" y="146" font-size="25" font-weight="550" fill="#4c657d" text-anchor="middle">沿左列往下判断，右侧是各自的出口。本轮读 flow，剩余路径 dir = "agent/react"。</text>
+<rect x="110" y="190" width="506" height="90" rx="14" fill="#e8eff8" stroke="none" stroke-width="2"/>
+<text x="363" y="225" font-size="27" font-weight="700" fill="#173653" text-anchor="middle">cachedTree 取得当前树</text>
+<text x="363" y="261" font-size="25" font-weight="500" fill="#173653" text-anchor="middle">未命中时加载并校验整层</text>
+<path d="M616 235 L788 235" fill="none" stroke="#98410f" stroke-width="3" marker-end="url(#a98410f)"/>
+<text x="702" y="222" font-size="24" font-weight="650" fill="#98410f" text-anchor="middle">失败</text>
+<rect x="788" y="190" width="448" height="90" rx="14" fill="#fce8cf" stroke="none" stroke-width="2"/>
+<text x="1012" y="225" font-size="26" font-weight="700" fill="#98410f" text-anchor="middle">返回读取错误</text>
+<text x="1012" y="261" font-size="24" font-weight="500" fill="#98410f" text-anchor="middle">不再选择下一段</text>
+<rect x="110" y="334" width="506" height="90" rx="14" fill="#e8eff8" stroke="none" stroke-width="2"/>
+<text x="363" y="369" font-size="27" font-weight="700" fill="#173653" text-anchor="middle">已经到达目标层吗？</text>
+<text x="363" y="405" font-size="25" font-weight="500" fill="#173653" text-anchor="middle">dir 等于 "." 或空字符串</text>
+<path d="M616 379 L788 379" fill="none" stroke="#006a52" stroke-width="3" marker-end="url(#a006a52)"/>
+<text x="702" y="366" font-size="24" font-weight="650" fill="#006a52" text-anchor="middle">是</text>
+<rect x="788" y="334" width="448" height="90" rx="14" fill="#dff3eb" stroke="none" stroke-width="2"/>
+<text x="1012" y="369" font-size="26" font-weight="700" fill="#006a52" text-anchor="middle">返回 tree.listing()</text>
+<text x="1012" y="405" font-size="24" font-weight="500" fill="#006a52" text-anchor="middle">保留这一层的截断标记</text>
+<rect x="110" y="478" width="506" height="90" rx="14" fill="#e8eff8" stroke="none" stroke-width="2"/>
+<text x="363" y="513" font-size="27" font-weight="700" fill="#173653" text-anchor="middle">祖先树是否截断？</text>
+<text x="363" y="549" font-size="25" font-weight="500" fill="#173653" text-anchor="middle">检查 tree.truncated</text>
+<path d="M616 523 L788 523" fill="none" stroke="#98410f" stroke-width="3" marker-end="url(#a98410f)"/>
+<text x="702" y="510" font-size="24" font-weight="650" fill="#98410f" text-anchor="middle">是</text>
+<rect x="788" y="478" width="448" height="90" rx="14" fill="#fce8cf" stroke="none" stroke-width="2"/>
+<text x="1012" y="513" font-size="26" font-weight="700" fill="#98410f" text-anchor="middle">只返回 Truncated = true</text>
+<text x="1012" y="549" font-size="24" font-weight="500" fill="#98410f" text-anchor="middle">由工具报告 UNAVAILABLE</text>
+<rect x="110" y="622" width="506" height="90" rx="14" fill="#e8eff8" stroke="none" stroke-width="2"/>
+<text x="363" y="657" font-size="27" font-weight="700" fill="#173653" text-anchor="middle">strings.Cut 拆出第一段</text>
+<text x="363" y="693" font-size="25" font-weight="500" fill="#173653" text-anchor="middle">name = "agent"　rest = "react"</text>
+<rect x="788" y="622" width="448" height="90" rx="14" fill="#fdfbf6" stroke="none" stroke-width="2"/>
+<text x="1012" y="657" font-size="26" font-weight="700" fill="#4c657d" text-anchor="middle">查表时必须精确命中</text>
+<text x="1012" y="693" font-size="24" font-weight="500" fill="#4c657d" text-anchor="middle">agent_extra 不能代替 agent</text>
+<rect x="110" y="766" width="506" height="90" rx="14" fill="#e8eff8" stroke="none" stroke-width="2"/>
+<text x="363" y="801" font-size="27" font-weight="700" fill="#173653" text-anchor="middle">tree.entries[name]</text>
+<text x="363" y="837" font-size="25" font-weight="500" fill="#173653" text-anchor="middle">先看查表是否成功</text>
+<path d="M616 811 L788 811" fill="none" stroke="#98410f" stroke-width="3" marker-end="url(#a98410f)"/>
+<text x="702" y="798" font-size="24" font-weight="650" fill="#98410f" text-anchor="middle">不存在</text>
+<rect x="788" y="766" width="448" height="90" rx="14" fill="#fce8cf" stroke="none" stroke-width="2"/>
+<text x="1012" y="801" font-size="26" font-weight="700" fill="#98410f" text-anchor="middle">fs.ErrNotExist</text>
+<text x="1012" y="837" font-size="24" font-weight="500" fill="#98410f" text-anchor="middle">缺失条目的模式是零值</text>
+<rect x="110" y="910" width="506" height="90" rx="14" fill="#e8eff8" stroke="none" stroke-width="2"/>
+<text x="363" y="945" font-size="27" font-weight="700" fill="#173653" text-anchor="middle">它是普通文件吗？</text>
+<text x="363" y="981" font-size="25" font-weight="500" fill="#173653" text-anchor="middle">检查 child.mode.IsRegular()</text>
+<path d="M616 955 L788 955" fill="none" stroke="#98410f" stroke-width="3" marker-end="url(#a98410f)"/>
+<text x="702" y="942" font-size="24" font-weight="650" fill="#98410f" text-anchor="middle">是</text>
+<rect x="788" y="910" width="448" height="90" rx="14" fill="#fce8cf" stroke="none" stroke-width="2"/>
+<text x="1012" y="945" font-size="26" font-weight="700" fill="#98410f" text-anchor="middle">fs.ErrInvalid</text>
+<text x="1012" y="981" font-size="24" font-weight="500" fill="#98410f" text-anchor="middle">普通文件不能当作目录</text>
+<rect x="110" y="1054" width="506" height="90" rx="14" fill="#e8eff8" stroke="none" stroke-width="2"/>
+<text x="363" y="1089" font-size="27" font-weight="700" fill="#173653" text-anchor="middle">它是目录吗？</text>
+<text x="363" y="1125" font-size="25" font-weight="500" fill="#173653" text-anchor="middle">检查 child.mode.IsDir()</text>
+<path d="M616 1099 L788 1099" fill="none" stroke="#98410f" stroke-width="3" marker-end="url(#a98410f)"/>
+<text x="702" y="1086" font-size="24" font-weight="650" fill="#98410f" text-anchor="middle">否</text>
+<rect x="788" y="1054" width="448" height="90" rx="14" fill="#fce8cf" stroke="none" stroke-width="2"/>
+<text x="1012" y="1089" font-size="26" font-weight="700" fill="#98410f" text-anchor="middle">fs.ErrPermission</text>
+<text x="1012" y="1125" font-size="24" font-weight="500" fill="#98410f" text-anchor="middle">禁止跟随链接或子模块</text>
+<path d="M363 280 L363 333" fill="none" stroke="#245ca7" stroke-width="3" marker-end="url(#a245ca7)"/>
+<text x="387" y="316" font-size="24" font-weight="600" fill="#245ca7" text-anchor="start">成功</text>
+<path d="M363 424 L363 477" fill="none" stroke="#245ca7" stroke-width="3" marker-end="url(#a245ca7)"/>
+<text x="387" y="460" font-size="24" font-weight="600" fill="#245ca7" text-anchor="start">否</text>
+<path d="M363 568 L363 621" fill="none" stroke="#245ca7" stroke-width="3" marker-end="url(#a245ca7)"/>
+<text x="387" y="604" font-size="24" font-weight="600" fill="#245ca7" text-anchor="start">否</text>
+<path d="M363 712 L363 765" fill="none" stroke="#245ca7" stroke-width="3" marker-end="url(#a245ca7)"/>
+<path d="M363 856 L363 909" fill="none" stroke="#245ca7" stroke-width="3" marker-end="url(#a245ca7)"/>
+<text x="387" y="892" font-size="24" font-weight="600" fill="#245ca7" text-anchor="start">存在</text>
+<path d="M363 1000 L363 1053" fill="none" stroke="#245ca7" stroke-width="3" marker-end="url(#a245ca7)"/>
+<text x="387" y="1036" font-size="24" font-weight="600" fill="#245ca7" text-anchor="start">否</text>
+<path d="M363 1144 L363 1197" fill="none" stroke="#245ca7" stroke-width="3" marker-end="url(#a245ca7)"/>
+<text x="387" y="1180" font-size="24" font-weight="600" fill="#245ca7" text-anchor="start">是</text>
+<rect x="110" y="1198" width="1126" height="60" rx="14" fill="#dff3eb" stroke="none" stroke-width="2"/>
+<text x="673" y="1237" font-size="26" font-weight="700" fill="#006a52" text-anchor="middle">更新 treeSHA 和 dir，下一轮读 agent 树，剩余路径为 "react"。</text>
+<path d="M110 1228 H54 V235 H109" fill="none" stroke="#245ca7" stroke-width="3" marker-end="url(#a245ca7)"/>
+</svg>

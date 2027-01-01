@@ -45,6 +45,8 @@
 
 按 [D03 计划](../../../feishu/TECHNICAL_PLAN.md#L829)，外层要先保留这条助手消息，校验全轮 ID，执行时带着原下标收集结果，再按[原请求顺序](../../../feishu/TECHNICAL_PLAN.md#L616)追加两条 `RoleTool` 消息。第二条的 [ToolCallID](../../../../internal/core/message.go#L65) 应为 `call_002`，`Content` 承载第二次执行的结果正文。
 
+**实现回看**　上图假设请求按 001、002 排列。D03 [同参回放](../../../../cmd/repopilot/ask_replay_test.go#L59-L114)故意先给 `call_002`，再给 `call_001`。回填沿用此顺序，不按编号排序。两条消息都有独立的调用 ID，只有材料相同时才共用 E1。
+
 D01 的 [toToolResultMessage](../../../../internal/model/message.go#L114) 能把正文和非空编号编码到请求中。[转换测试](../../../../internal/model/message_test.go#L236)还检查了 `007` 的两个前导零。但两条消息互换编号也可能各自编码成功。跨消息是否配对正确，得由循环检查。
 
 这就是 [D02-P02](../../../PROGRESS.md#d02-p02) 和 [D02-P21](../../../PROGRESS.md#d02-p21) 的交点。工具名选择实现，缓存键识别可共享的只读数据，调用 ID 指向一次请求。把这三个问题分开，就能在减少网络访问的同时保留两份答复。
@@ -68,8 +70,10 @@ D01 的 [toToolResultMessage](../../../../internal/model/message.go#L114) 能把
 <details>
 <summary>展开核对请求数、完成顺序和编号</summary>
 
-`call_002` 先返回 `FORBIDDEN`，发出 0 次 GET。`call_001` 放行后完成提交和根树两次 GET，返回 `OK`。若按完成顺序分配，根目录会收到拒绝，越界请求会拿到根目录结果，两项都配错了。[离线反例](../../../PROGRESS.md#d02-learning)已核对先后顺序和请求次数。按原编号配对、保留助手消息以及决定本轮何时停止，留给 D03 的循环验收。
+`call_002` 先返回 `FORBIDDEN`，发出 0 次 GET。`call_001` 放行后完成提交和根树两次 GET，返回 `OK`。若按完成顺序分配，根目录会收到拒绝，越界请求会拿到根目录结果，两项都配错了。[离线反例](../../../PROGRESS.md#d02-learning)已核对先后顺序和请求次数。这次仅测两个独立的工具执行。D03 [按原请求顺序串行执行](../D03/03-tools.md#publish)，不产生本题的逆序。若第二项越权，整轮暂存结果都不发布。
 
 </details>
+
+[本节练习的三点解答](questions.md#q08) · [继续追问设计](details.md)
 
 [上一节 · 目录树缓存](05-cache.md) · [章导读](README.md) · [本章复盘](review.md)
