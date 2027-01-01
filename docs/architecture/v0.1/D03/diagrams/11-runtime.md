@@ -2,13 +2,13 @@
 
 上一组 [10 · 格式修正、停止与交付](10-delivery.md) · [返回 D03 图册](../diagrams.md)
 
-沿输入授权和 Runtime.Run 追到一次任务的私有状态，对照两个任务重叠运行和一次查询从装配到交付的离线实验。最后沿 [M50](#d03-m50) 看命令怎样报告运行结果，以及写入 JSON 失败时该返回哪个退出码。
+沿输入授权和 Runtime.Run 追到一次任务的私有状态，对照两个任务重叠运行和一次查询从装配到交付的离线实验。沿 [M50](#d03-m50) 看命令怎样报告运行结果，再从 [T184](#d03-t184) 进入双调用回放，检查第二次模型请求里的两条结果。
 
-**对照开发记录中的流程**　[命令输入与授权](../../../../PROGRESS.md#d03-ask-scope) · [共享依赖与任务状态](../../../../PROGRESS.md#d03-dialogue-runtime)
+**对照开发记录中的流程**　[命令输入与授权](../../../../PROGRESS.md#d03-ask-scope) · [共享依赖与任务状态](../../../../PROGRESS.md#d03-dialogue-runtime) · [双调用回放设计](../../../../PROGRESS.md#d03-replay-boundary)
 
 <a name="d03-11-runtime"></a>
 
-## 本组 18 张图
+## 本组 22 张图
 
 | 图号与内容 | 类型 |
 | --- | --- |
@@ -30,6 +30,10 @@
 | [T182 · 命令结果、诊断和退出码分别交给谁](#d03-t182) | 推演 |
 | [T183 · 怎样把任务答复写成公开 JSON](#d03-t183) | 阶段记录 |
 | [M50 · ask 怎样写出答复并决定退出码](#d03-m50) | 阶段记录 |
+| [T184 · 双调用回放在哪一层模拟 HTTP](#d03-t184) | 推演 |
+| [T185 · 交换结果 ID 后谁拿错了清单](#d03-t185) | 反例 |
+| [T186 · 四条任务历史怎样变成五条消息](#d03-t186) | 案例 |
+| [T187 · 编号集合相同还要逐项核对什么](#d03-t187) | 原理 |
 
 <a name="d03-m41"></a>
 
@@ -374,6 +378,126 @@ Runtime.Run
 | 依赖故障、修正后答复格式仍不合法等其他失败 | 3 |
 
 **写入失败时为什么保留 5**　例如，模型只引用了从未返回的 `E9`，引用核验失败。假设输出端接收了一半 JSON 才返回错误，重发会把残缺的前半段和新答复拼在一起。命令只向标准错误补充脱敏诊断，保留退出码 5，让调用脚本知道应停止自动操作。其他原退出码在写入失败时一律改为 3。
+
+<a name="d03-t184"></a>
+
+### T184 · 双调用回放在哪一层模拟 HTTP
+
+**推演**　T184–T187 是同轮两次 `list_tree` 的回放设计示意，后续[端到端离线回放](../../../../PROGRESS.md#d03-ask-replay)已验证两组调用。先沿左支发出模型 POST，收到两项调用后沿右支串行查询 `.` 和 `compose`，缓存未命中时发出 GitHub GET。整轮回填后再看左支的第二次 POST。两端的请求都由测试的内存传输层核对并返回固定响应。直接指定 `Runtime.Run` 的返回值会跳过整段查证与回填。
+
+![T184 双调用回放在哪一层模拟 HTTP](../assets/dialogue/11-runtime/T184.png)
+
+[PNG 原图](../assets/dialogue/11-runtime/T184.png) · [对应记录](../../../../PROGRESS.md#d03-replay-boundary) · [本组目录](#d03-11-runtime)
+
+<details>
+<summary>展开 T184 文字图源</summary>
+
+```text
+         ask → Runtime.Run → runAndBuildAnswer
+                           ↓
+                        runLoop
+                           │
+         ┌─────────────────┴─────────────────┐
+         ▼                                   ▼
+    模型适配层                        Registry.Lookup
+         │                                   ↓
+         │                               list_tree
+         │                                   ↓
+         │                            参数与权限检查
+         │                                   ↓
+         │                          GitHub 读取器查缓存
+         │                                   ↓ 未命中
+     HTTP POST                           HTTP GET
+         ▼                                   ▼
+   模拟模型服务                       模拟 GitHub 服务
+```
+
+</details>
+
+<a name="d03-t185"></a>
+
+### T185 · 交换结果 ID 后谁拿错了清单
+
+**反例**　保持助手的两项请求和两份清单原文不变，只交换工具消息外层的 `tool_call_id`。下图按原调用编号查找结果，根目录查询会拿到子目录清单。证据表中的 `E1` 仍能证明 `compose/` 存在，最终答案可能碰巧正确。
+
+![T185 交换结果 ID 后谁拿错了清单](../assets/dialogue/11-runtime/T185.png)
+
+[PNG 原图](../assets/dialogue/11-runtime/T185.png) · [对应记录](../../../../PROGRESS.md#d03-replay-boundary-tests) · [本组目录](#d03-11-runtime)
+
+<details>
+<summary>展开 T185 文字图源</summary>
+
+```text
+正确配对
+原调用      查询目录        按调用 ID 找到的结果
+call_001    .          →    E1   根目录    compose/
+call_002    compose    →    E2   子目录    tool_node.go
+
+只交换两条结果的 ID
+原调用      查询目录        按调用 ID 找到的结果
+call_001    .          →    E2   子目录    tool_node.go
+call_002    compose    →    E1   根目录    compose/
+```
+
+</details>
+
+<a name="d03-t186"></a>
+
+### T186 · 四条任务历史怎样变成五条消息
+
+**案例**　假设同一条助手消息请求查询 `.` 和 `compose`，两项都成功。任务历史保留问题、原助手消息和两条工具结果。第二次生成前，`requestMessages` 在请求开头加上当轮的 `system`，任务历史仍是四条。
+
+![T186 四条任务历史怎样变成五条消息](../assets/dialogue/11-runtime/T186.png)
+
+[PNG 原图](../assets/dialogue/11-runtime/T186.png) · [对应记录](../../../../PROGRESS.md#d03-replay-boundary) · [本组目录](#d03-11-runtime)
+
+<details>
+<summary>展开 T186 文字图源</summary>
+
+```text
+                            requestMessages
+                                   ↓
+任务历史（4 条）         第二次模型请求（5 条）
+                         [0] system      当轮指令与预算
+[0] user           →     [1] user        查询问题
+[1] assistant      →     [2] assistant   两项调用
+[2] tool           →     [3] tool        call_001  .        E1
+[3] tool           →     [4] tool        call_002  compose  E2
+```
+
+</details>
+
+<a name="d03-t187"></a>
+
+### T187 · 编号集合相同还要逐项核对什么
+
+**原理**　收到第二次模型请求时，先按预期值核对助手原始调用及 `function.arguments` 字符串，再解码每项的 `tool.content`，检查顺序并确保每个调用只收到一条结果。仅交换正文时，编号和顺序都正确，路径和可见项仍会暴露错配。
+
+![T187 编号集合相同还要逐项核对什么](../assets/dialogue/11-runtime/T187.png)
+
+[PNG 原图](../assets/dialogue/11-runtime/T187.png) · [对应记录](../../../../PROGRESS.md#d03-replay-boundary-tests) · [本组目录](#d03-11-runtime)
+
+<details>
+<summary>展开 T187 文字图源</summary>
+
+```text
+请求与结果的 ID 集合相同 {call_001, call_002}
+
+逐项核对                 第一项            第二项
+原始调用
+├── 调用 ID              call_001          call_002
+├── 工具名称             list_tree         list_tree
+└── 参数 path            .                 compose
+
+工具结果（各一条）
+├── tool_call_id         call_001          call_002
+├── 状态                 OK                OK
+├── 证据编号             E1                E2
+├── 证据路径             .                 compose
+└── 清单中的可见项       compose/          tool_node.go
+```
+
+</details>
 
 ---
 

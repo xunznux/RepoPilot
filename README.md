@@ -8,7 +8,7 @@
 
 **D02 已完成。** `list_tree` 已通过 Eino 锁定提交的 [GitHub 根目录真实验收](docs/PROGRESS.md#d02-live)和[脱敏回放](docs/PROGRESS.md#d02-replay)。子目录查询和[目录树缓存](docs/PROGRESS.md#d02-cache-tests)已用本地 HTTP 服务验证。
 
-**D03 进行中。** `ask` 已接通原生 ReAct 循环和 `list_tree`。已通过[命令入口离线测试](docs/PROGRESS.md#d03-ask-cli-tests)。同轮两次调用的端到端脱敏回放、真实模型闭环和本人独立讲解仍待验收。
+**D03 进行中。** `ask` 已接通原生 ReAct 循环和 `list_tree`。[命令入口离线测试](docs/PROGRESS.md#d03-ask-cli-tests)和[同轮两次调用的端到端脱敏回放](docs/PROGRESS.md#d03-ask-replay)已通过。真实模型闭环和本人独立讲解仍待验收。
 
 [工程学习笔记](docs/architecture/README.md) · [D01 从查询根目录读懂工具调用](docs/architecture/v0.1/D01/README.md) · [D01 复盘与闭卷练习](docs/architecture/v0.1/D01/review.md) · [D02 详细工具调用图](docs/architecture/v0.1/D02/README.md#sequence) · [D02 独立报告](docs/architecture/v0.1/D02/review.md)
 
@@ -55,6 +55,19 @@ go run ./cmd/repopilot ask \
 正常写入的失败答复仍可能带有已完成轮次的定位。写入报错时结果可能不完整，程序不会重发。第一次 Ctrl+C 请求取消任务。若下游管道持续阻塞，可再次按 Ctrl+C 强制退出，此时不能保证 JSON 完整或收到表中退出码。
 
 不请求外部服务的命令入口测试可运行 `RP_LIVE=0 go test -count=1 -run '^Test(RunAsk|FinishAsk)' ./cmd/repopilot`。
+
+### 离线回放同一轮的两次工具调用
+
+```sh
+RP_LIVE=0 go test -count=1 -v -run '^TestAskReplay$' ./cmd/repopilot
+```
+
+[回放测试](cmd/repopilot/ask_replay_test.go#L22)从命令分发入口执行同一个问题。模型响应由测试固定，GitHub 响应取自[目录样本](testdata/github/)，HTTP 请求在内存中处理。无需凭据或本地参考仓库。两组都应看到消息数从 2 变为 5，输出的 `compose/` 只引用根目录 `E1`。
+
+- 先查根目录，再查 `compose`。提交、根树和子树各读取一次，两条结果分别携带 `E1` 和 `E2`。
+- 连查两次根目录。提交和根树各读取一次，按助手给出的 `call_002`、`call_001` 顺序返回两条结果，共用 `E1`。
+
+提交和根树沿用 D02 的脱敏响应。子树样本按锁定提交的 Git 目录元数据构造，只含文件名、类型、模式和对象编号。换版本时需一起复核树编号、授权和预期清单。真实模型是否会主动查证仍需单独验证。
 
 ## D02 根目录验收
 

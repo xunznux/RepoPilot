@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"io/fs"
 	"net/http"
@@ -93,11 +94,12 @@ func interceptAskRoot(t *testing.T, finalReply string) {
 		if _, ok := req.Context().Deadline(); !ok {
 			t.Error("外部请求必须带截止时间")
 		}
-		if n == 1 || n == 4 {
-			checkAskGeneration(t, req, n == 4)
-			if n == 1 {
-				return doctorToolReply(askCall)
-			}
+		if n == 1 {
+			checkAskGeneration(t, req, askCommit, "")
+			return doctorToolReply(askCall)
+		}
+		if n == 4 {
+			checkAskGeneration(t, req, askCommit, "", expectedTreeCall{"call_001", `{"path":"."}`, ".", "E1", "compose/"})
 			return finalReply
 		}
 		if req.Method != http.MethodGet || req.Header.Get("Authorization") != "" {
@@ -148,11 +150,21 @@ func TestExecuteAskUnknownCitation(t *testing.T) {
 	}
 }
 
+// expectedTreeCall 把原始请求和本次成功列目录的预期证据放在一起，顺序与助手调用一致。
+type expectedTreeCall struct {
+	callID     string // 原始调用编号。每个编号必须且只能收到一条结果。
+	arguments  string // 原样保留的实参 JSON 字符串，包含模型给出的空白。
+	path       string // 返回证据中的查询目录，根目录为 "."。
+	evidenceID string // 任务内证据编号，同一份目录清单允许复用。
+	text       string // 授权后可见的全部直接子项，按名称排序，以换行分隔。
+}
+
 // checkAskGeneration
-// 输入：一次模型请求，second 表示是否已经完成目录读取。
-// 输出：断言只声明 list_tree，第二次请求带原助手调用和一条同号、已过滤的工具结果。
-// 逻辑简述：直接解码传输层收到的请求，独立检查授权、用户问题和模型真正收到的证据。
-func checkAskGeneration(t *testing.T, req *http.Request, second bool) {
+// 输入：模型 HTTP 请求、锁定提交、原助手正文和首轮成功的目录调用。首次请求不传调用。
+// 输出：核对两次请求的授权、预算和问题，逐项检查实际发送的原始调用和结果。
+// 逻辑简述：前两条为 system 和 user，回填后多一条 assistant 和每项各一条 tool。
+// case：查 "." 和 "compose" 后，messages[2] 保存两个调用，后两条分别携带 E1 和 E2。
+func checkAskGeneration(t *testing.T, req *http.Request, commit, assistantText string, want ...expectedTreeCall) {
 	t.Helper()
 	if req.Method != http.MethodPost || req.URL.String() != "https://chat.invalid/v1/chat/completions" ||
 		req.Header.Get("Authorization") != "Bearer test-only" || req.Body == nil {
@@ -168,11 +180,11 @@ func checkAskGeneration(t *testing.T, req *http.Request, second bool) {
 			} // 函数声明，只需核对名称。
 		} // 只有 list_tree 一项。
 		Messages []struct {
-			Role       string            // system、user、assistant 或 tool。
-			Content    string            // 系统指令、用户问题或序列化的工具结果。
-			ToolCalls  []json.RawMessage `json:"tool_calls"`   // 助手发起的完整调用。
-			ToolCallID string            `json:"tool_call_id"` // 工具结果对应的调用编号。
-		} // 首次两条，回填后四条。
+			Role       string           // system、user、assistant 或 tool。
+			Content    string           // 系统指令、用户问题或序列化的工具结果。
+			ToolCalls  []map[string]any `json:"tool_calls"`   // 助手发起的完整调用，保留原始参数字符串。
+			ToolCallID string           `json:"tool_call_id"` // 工具结果对应的调用编号。
+		} // 首次两条，单调用回填后四条，双调用回填后五条。
 	}
 	if json.NewDecoder(req.Body).Decode(&body) != nil || body.Model != "test-chat" || body.ToolChoice != "auto" ||
 		len(body.Tools) != 1 || body.Tools[0].Function.Name != "list_tree" {
@@ -180,36 +192,52 @@ func checkAskGeneration(t *testing.T, req *http.Request, second bool) {
 		return
 	}
 	msg := body.Messages
-	if len(msg) < 2 || msg[0].Role != "system" || !strings.Contains(msg[0].Content, askCommit) ||
+	if len(msg) < 2 || msg[0].Role != "system" || !strings.Contains(msg[0].Content, commit) ||
 		!strings.Contains(msg[0].Content, "cloudwego/eino") || strings.Contains(msg[0].Content, "WeKnora") ||
 		msg[1].Role != "user" || msg[1].Content != askQuestion {
 		t.Error("请求必须保留原始问题，且仅包含选定仓库的授权")
 		return
 	}
-	if !second {
-		if len(msg) != 2 {
-			t.Error("首次生成前不能预填工具历史")
+	if len(want) == 0 {
+		if len(msg) != 2 || !strings.Contains(msg[0].Content, "模型请求剩余 6 次（含本次），工具执行剩余 12 次") {
+			t.Error("首次生成只能携带初始预算、系统要求和用户问题")
 		}
 		return
 	}
-	if len(msg) != 4 || msg[2].Role != "assistant" || len(msg[2].ToolCalls) != 1 ||
-		msg[3].Role != "tool" || msg[3].ToolCallID != "call_001" {
-		t.Error("第二次生成缺少原助手调用或同号工具消息")
+	// 此处的成功样例没有重试。两次同参调用也要扣两次额度，即使没有新增 GET。
+	budget := fmt.Sprintf("模型请求剩余 5 次（含本次），工具执行剩余 %d 次", 12-len(want))
+	if !strings.Contains(msg[0].Content, budget) {
+		t.Error("第二次生成的预算应按实际工具调用次数扣减")
+	}
+	if len(msg) != 3+len(want) || msg[2].Role != "assistant" || len(msg[2].ToolCalls) != len(want) ||
+		msg[2].ToolCallID != "" || msg[2].Content != assistantText {
+		t.Error("第二次生成应保留一条原始助手消息及每项各一条结果")
 		return
 	}
-	var call, expected map[string]any
-	if json.Unmarshal(msg[2].ToolCalls[0], &call) != nil || json.Unmarshal([]byte(askCall), &expected) != nil ||
-		!reflect.DeepEqual(call, expected) {
-		t.Error("原始调用的编号、函数或参数发生变化")
-	}
-	var result struct {
-		Code     string          // 成功列举应为 OK。
-		Evidence []core.Evidence // 实际发给模型的目录证据。
-	}
-	want := core.Evidence{ID: "E1", Kind: "tree", Repo: "cloudwego/eino", SHA: askCommit, Path: ".", Text: "compose/"}
-	if json.Unmarshal([]byte(msg[3].Content), &result) != nil || result.Code != "OK" ||
-		!reflect.DeepEqual(result.Evidence, []core.Evidence{want}) || strings.Contains(msg[3].Content, "private") {
-		t.Error("回填必须只包含本次实际查到且允许展示的 compose/ 证据")
+	for i, item := range want {
+		call := map[string]any{
+			"id": item.callID, "type": "function",
+			"function": map[string]any{"name": "list_tree", "arguments": item.arguments},
+		}
+		if !reflect.DeepEqual(msg[2].ToolCalls[i], call) {
+			t.Errorf("第 %d 项原始调用的编号、函数或参数发生变化", i+1)
+		}
+		result := msg[3+i]
+		if result.Role != "tool" || result.ToolCallID != item.callID || len(result.ToolCalls) != 0 {
+			t.Errorf("第 %d 条工具结果未按原调用 ID 配对", i+1)
+		}
+		// 只检查 ID 会漏掉两份正文互换。解开内层 JSON，逐项核对全部可见字段。
+		content := map[string]any{
+			"code": "OK", "summary": "已列出可见的直接子项", "retryable": false, "truncated": false,
+			"evidence": []any{map[string]any{
+				"id": item.evidenceID, "kind": "tree", "repo": "cloudwego/eino",
+				"sha": commit, "path": item.path, "text": item.text,
+			}},
+		}
+		var got map[string]any
+		if json.Unmarshal([]byte(result.Content), &got) != nil || !reflect.DeepEqual(got, content) {
+			t.Errorf("第 %d 条工具结果的状态、证据或可见字段不符", i+1)
+		}
 	}
 }
 
@@ -301,7 +329,7 @@ func TestExecuteAskFailure(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			interceptAsk(t, tc.calls, func(_ int, req *http.Request) string {
-				checkAskGeneration(t, req, false)
+				checkAskGeneration(t, req, askCommit, "")
 				return askAnswer
 			})
 			ctx, cancel := context.WithCancel(t.Context())

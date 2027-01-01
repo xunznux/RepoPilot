@@ -17,12 +17,13 @@
 | 格式出错后，模型还能看到什么？ | [T161 首次生成](diagrams/10-delivery.md#d03-t161) → [T162 结果回填](diagrams/10-delivery.md#d03-t162) → [T163 禁用工具后重写](diagrams/10-delivery.md#d03-t163) → [M38 交付与停止](diagrams/10-delivery.md#d03-m38) |
 | 复用一个运行时，两份任务会互相影响吗？ | [M43 常驻服务推演](diagrams/11-runtime.md#d03-m43) → [M46 两份余额](diagrams/11-runtime.md#d03-m46) → [M48 重叠运行实验](diagrams/11-runtime.md#d03-m48) |
 | 脚本怎样读取查询结果和运行状态？ | [T182 命令的三种输出](diagrams/11-runtime.md#d03-t182) → [T183 公开字段与 JSON 编码](diagrams/11-runtime.md#d03-t183) → [M50 标准输出与退出码](diagrams/11-runtime.md#d03-m50) |
+| 双调用回放怎样发现结果错配？ | [T184 HTTP 模拟边界](diagrams/11-runtime.md#d03-t184) → [T185 交换结果 ID](diagrams/11-runtime.md#d03-t185) → [T186 四条历史与五条消息](diagrams/11-runtime.md#d03-t186) → [T187 逐项核对请求与结果](diagrams/11-runtime.md#d03-t187) |
 
 <a name="d03-topics"></a>
 
 ## 按主题查图
 
-共 233 张 PNG。M 编号对应 50 张 Mermaid 图，T 编号对应 183 处文字图、调用树和分步示例。每组按讨论先后排列。相同示意用在不同问题时各自保留图注。
+共 237 张 PNG。M 编号对应 50 张 Mermaid 图，T 编号对应 187 处文字图、调用树和分步示例。每组按讨论先后排列。相同示意用在不同问题时各自保留图注。
 
 | 主题 | Mermaid | 文字图 | 阅读线索 |
 | --- | --- | --- | --- |
@@ -36,13 +37,13 @@
 | [08 · 候选答案、引用与配对](diagrams/08-candidates.md) | M27–M30 | T120–T130 | 从模型的候选正文追到它实际收到的证据，判断引用是否有效。 |
 | [09 · 目录事实与证明边界](diagrams/09-facts.md) | M31–M33 | T131–T149 | 用根目录的一行记录判断能证明哪条路径，区分截断、不可见和不存在。 |
 | [10 · 格式修正、停止与交付](diagrams/10-delivery.md) | M34–M40 | T150–T175 | 对照三次请求检查重写前后保留的历史，再看正常和故障时分别能交付什么。 |
-| [11 · 入口授权与任务隔离](diagrams/11-runtime.md) | M41–M50 | T176–T183 | 从授权与装配追到任务状态，再看命令怎样写出 JSON、报告故障并决定退出码。 |
+| [11 · 入口授权与任务隔离](diagrams/11-runtime.md) | M41–M50 | T176–T187 | 从授权与装配追到命令交付，再看双调用回放怎样核对模型收到的每一条结果。 |
 
 ## 如何读这些记录
 
 **原理**解释职责和约束。**案例**给出一组输入与结果。**反例**展示错误做法的后果。**推演**保留当时讨论的方案。**阶段记录**说明当时已做到哪一步。**实测**仅覆盖图注所指的测试或回放，可由图下的「对应记录」回查。
 
-首批图示记录到 [Runtime.Run 离线验证](../../../PROGRESS.md#d03-dialogue-runtime)，M49 补充了 [命令包装配实测](../../../PROGRESS.md#d03-assembly-tests)。T182 保留[命令输出推演](../../../PROGRESS.md#d03-cli-output-exercise)，T183 记录命令包内的 [JSON 字段映射](../../../PROGRESS.md#d03-ask-json)。M50 记录本轮接通的 [`ask` 命令分发、诊断与退出码](../../../PROGRESS.md#d03-ask-cli)。早期图保留当时的阶段说明。D03 端到端脱敏回放、真实模型闭环和本人独立讲解仍待验收。收尾报告另按[配图清单](../../../PROGRESS.md#d03-summary-figure)核对。
+首批图示记录到 [Runtime.Run 离线验证](../../../PROGRESS.md#d03-dialogue-runtime)，M49 补充了 [命令包装配实测](../../../PROGRESS.md#d03-assembly-tests)。T182 保留[命令输出推演](../../../PROGRESS.md#d03-cli-output-exercise)，T183 记录命令包内的 [JSON 字段映射](../../../PROGRESS.md#d03-ask-json)。M50 记录 [`ask` 命令分发、诊断与退出码](../../../PROGRESS.md#d03-ask-cli)。T184–T187 整理[同轮双调用回放的设计示意](../../../PROGRESS.md#d03-replay-boundary)，具体实验范围见[错配实验](../../../PROGRESS.md#d03-replay-boundary-tests)。早期图保留当时的阶段说明。[D03 端到端脱敏回放](../../../PROGRESS.md#d03-ask-replay)已通过，真实模型闭环和本人独立讲解仍待验收。收尾报告另按[配图清单](../../../PROGRESS.md#d03-summary-figure)核对。
 
 **复用图源**　PNG 按原始图示重新排版，保存在 `assets/dialogue/主题目录/`。M 图旁有同名 `.mmd`，M18、M43、M47 另附与 PNG 布局一致的 SVG。T 图下可展开原文，保留当时的缩进和箭头。引用时可复制图号的链接，连同图注和验证依据一起查看。
 

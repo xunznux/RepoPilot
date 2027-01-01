@@ -220,6 +220,9 @@ go list -json ./... | jq -r '[.ImportPath, (.Imports[] | select(startswith("xunz
 # 从命令入口跟踪正常查证、版本错配、未知引用和独立探测
 RP_LIVE=0 go test -count=1 -v -run '^Test(RunAsk|RunAskLocalErrors|ExecuteAskUnknownCitation|DoctorTextAndNamedTool)$' ./cmd/repopilot
 
+# 回放同轮两项请求，核对发往模型的五条消息和两次查询共用的目录缓存
+RP_LIVE=0 go test -count=1 -v -run '^TestAskReplay$' ./cmd/repopilot
+
 # 观察双调用的配对、第二项中止及只凭根清单推断下层路径
 RP_LIVE=0 go test -count=1 -v -run '^Test(RunLoopHistory|RunToolRoundRejected|RunToolRoundAbort|TreeFactText|CheckCitationsTreeFacts)$' ./internal/runtime/native
 
@@ -228,3 +231,5 @@ RP_LIVE=0 go test -count=1 -v -run '^Test(ListTreeRejectsBeforeRead|ListTreeRepl
 ```
 
 调试成功路径时，从 [TestRunAsk 的“根目录有据”](../cmd/repopilot/ask_command_test.go) 进入，依次在 `runLoop`、`ListTree.Execute`、`checkCitations`、`finishAsk` 停下，观察原始请求、可见子项、被保留的结论和退出码。再换成“查证后误引”，目录读取仍成功，最终答复却没有结论，退出码变为 5。
+
+调试[同轮两次查询](../cmd/repopilot/ask_replay_test.go#L53)时，在 [checkAskGeneration](../cmd/repopilot/ask_test.go#L217) 停下。比较 `msg[2].ToolCalls[i]` 和 `msg[3+i]`，再展开解码后的 `got` 看该 ID 对应的目录清单。切换到“两次根目录”，第一条结果应对应 `call_002`，两条结果都引用 `E1`。见[回放结果与错配反例](PROGRESS.md#d03-ask-replay)。
