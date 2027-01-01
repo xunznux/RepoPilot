@@ -2,7 +2,10 @@
 
 RepoPilot 是本地 Go 命令行程序。当前可以检查模型的工具调用能力，也可以查证**指定提交的目录里实际列出了哪些路径**。例如问“Eino 根目录里有 `compose/` 吗”，程序会核对目录清单，给出结论、提交和回查链接。仅凭目录名无法判断里面的代码如何调度。
 
-[分层与依赖](#layers) · [跟一次 ask](#ask) · [循环与故障](#loop) · [doctor](#doctor) · [按模块找源码](#modules) · [离线验证](#checks)
+[项目架构](#layers) · [全局链路](#ask) · [循环分支](#loop) · [双调用对照](#batch) · [doctor](#doctor) · [源码索引](#modules) · [离线验证](#checks)
+
+<details>
+<summary>查看两个子命令的输入、输出和当前交付范围</summary>
 
 | 入口 | 输入 | 实际执行 | 终端结果 |
 | --- | --- | --- | --- |
@@ -11,11 +14,31 @@ RepoPilot 是本地 Go 命令行程序。当前可以检查模型的工具调用
 
 **当前范围为 D03 进行中。** 两个子命令都可能请求真实模型。`make doctor` 只检查本机环境变量，`make verify` 运行离线工程检查。文件内容、历史检索、索引和单文件核验见[交付路线](../README.md#交付路线)。[开发记录](PROGRESS.md#d03)区分离线通过、真实联调和待验收项。
 
+</details>
+
 <a name="layers"></a>
 
-## 四层职责与一组共享契约
+## 项目架构 · 四层职责与共享契约
 
-六个 Go 包按职责分为命令、运行时、工具、外部适配四层，以及共用的 `core` 契约。下图的箭头表示**生产代码直接导入**，可以用 `go list` 核对。命令包知道所有具体实现，其他包只从项目内导入 `core`。
+先看从运行时层出发的两条蓝线。右侧通往模型，取回工具请求或候选答案。下方通往目录工具，只有通过权限检查才会读目录。橙线把结果送回调用方。图中只画 `ask` 的主要调用，`doctor` 有[独立的探测路径](#doctor)。
+
+![RepoPilot 项目架构。ask 启动原生循环，循环分别调用模型和工具。目录工具获准后调用 GitHub 读取器。四层用 core 定义的数据交接。](assets/project/architecture.png)
+
+*图 1　箭头连接运行中的调用方与实现方。* [查看大图](assets/project/architecture.png) · [SVG 图源](assets/project/architecture.svg) · [命令装配](../cmd/repopilot/ask.go#L24) · [任务入口](../internal/runtime/native/runtime.go#L72)
+
+1. **命令层决定查哪个版本。** `cmd/repopilot` 从 [repos.lock](../repos.lock) 选出与仓库、提交同时匹配的记录，把问题和授权范围装进 `Request`。版本错配时，本地直接拒绝，模型和 GitHub 都收不到请求。
+2. **运行时层决定下一步。** `internal/runtime/native` 为每次 `Run` 单独保存消息、证据和剩余额度。模型可以提出调用请求，`runLoop` 决定是否执行。模型给出候选结论后，程序还要核实引用。
+3. **工具层决定能看见什么。** `internal/tools` 按名称找到 `list_tree`。读之前检查目标目录，读之后筛选可见的直接子项。授权清单里写了 `compose/`，只能说明允许查看它。要证明目录存在，还得在返回的清单里找到它。
+4. **适配层分别连接两个服务。** `internal/model` 负责一次 `Generate` 的协议转换。`internal/source/github` 把锁定的提交解析到 Git 树，按需读取并缓存目录。两者各自响应上层请求。
+
+**共享契约**单独画在底部。`internal/core` 定义四层交接时用到的接口和数据。例如工具交回 `ToolResult`，运行时给其中的 `Evidence` 编号，命令层最终把 `Answer` 写到终端。
+
+<a name="imports"></a>
+
+<details>
+<summary>展开六个 Go 包的直接导入图，核对运行时怎样找到具体实现</summary>
+
+这里每条箭头表示**生产代码直接导入**，可以用 [go list](#checks) 核对。命令包知道所有具体实现，其他包只从项目内导入 `core`。
 
 ```mermaid
 flowchart TB
@@ -54,11 +77,30 @@ flowchart TB
 
 例如 `native` 调用 `core.Tool.Execute` 时，实际执行的是 `ListTree.Execute`。更换目录数据源时，沿 `ReadDirFunc` 找装配点即可，不必让循环了解 GitHub 的 HTTP 协议。
 
+</details>
+
 <a name="ask"></a>
 
-## 跟一次 ask 查证根目录
+## 全局链路 · ask 查证根目录
 
-沿用 [README 的命令](../README.md#d03-用-ask-查证目录)，仓库是 `cloudwego/eino`，提交取自 [repos.lock](../repos.lock)，问题是“查询根目录并列出 compose 所在路径”。图中展示一次成功路径，假设目录缓存为空，模型先请求一次工具，再给出候选答案。
+沿用 [README 的问题](../README.md#d03-用-ask-查证目录)“查询根目录并列出 compose 所在路径”。从左到右读五步，留意两次生成之间多了什么。这里用固定响应演示成功路径，目录缓存起初为空。
+
+![ask 查证 cloudwego/eino 的五步。绑定范围，模型请求根目录，工具读到 compose/，运行时按 call_001 回填 E1，第二次生成后本地核实引用并退出 0。](assets/project/workflow.png)
+
+*图 2　蓝箭头表示步骤先后。底部是终端收到的查证结果。* [查看大图](assets/project/workflow.png) · [SVG 图源](assets/project/workflow.svg) · [固定响应](../cmd/repopilot/ask_test.go#L22) · [命令验收](../cmd/repopilot/ask_command_test.go#L55)
+
+1. **锁定范围。** [prepareAsk](../cmd/repopilot/ask_input.go#L31) 核对 `cloudwego/eino` 和完整提交 SHA。模型只需给路径，不能另选仓库或提交。
+2. **请求工具。** 第一次 `Generate` 收到问题、系统规则和工具声明。模型返回 `list_tree` 的请求 `{"path":"."}`，调用 ID 是 `call_001`。到这里还没读过仓库。
+3. **查根目录。** [ListTree.Execute](../internal/tools/list_tree.go#L91) 检查权限，再交给 [ReadDir](../internal/source/github/tree.go#L61) 查提交和根树。工具筛出的清单中有一整行 `compose/`。
+4. **回填结果。** [运行时](../internal/runtime/native/evidence.go#L27) 把这份根目录清单登记为 `E1`，把 `call_001` 写入对应的工具消息。整轮完成后，原始调用和同号结果一起进入[下一次请求](../internal/runtime/native/prompt.go#L67)。
+5. **核验结论。** 第二次 `Generate` 返回引用 `E1` 的候选答案。[checkCitations](../internal/runtime/native/citation.go#L19) 核实编号和目录项，程序才交付“存在路径「compose/」”。本例 `status=answered`，`stop_reason=complete`，退出码为 `0`。
+
+**为什么答复里的 `evidence[0].path` 是 `"."`？** 要证明根目录里有 `compose/`，回查根目录就够了。要证明 `compose/tool_node.go` 存在，还要读 `compose`，从它的清单里找 `tool_node.go`。
+
+<a name="sequence"></a>
+
+<details>
+<summary>展开五个参与方的调用时序，逐字段追踪 call_001 和 E1</summary>
 
 ```mermaid
 sequenceDiagram
@@ -95,37 +137,40 @@ sequenceDiagram
 | 下一次 `Generate` 的历史 | `assistant` 保留原请求，`tool.ToolCallID="call_001"`，正文含 `E1` 和可见清单 | 模型能看到查证结果。系统消息每次重建，不累积到历史 |
 | 公开答复 | `claims[0].text` 为“存在路径「compose/」”，`evidence_ids=["E1"]`，`evidence[0].path="."` | 用户回查的是根目录。定位还带锁定的提交 SHA 和链接，省去清单原文 |
 
+</details>
+
 <a name="loop"></a>
 
-## 谁决定继续查、重写或结束
+## 循环分支 · 何时继续，何时停止
 
-[runLoop](../internal/runtime/native/loop.go) 是唯一的 ReAct 循环。每次生成后，程序在本地决定能否执行请求，或能否把模型正文作为结论交付。图中两条“再次生成”路径都回到同一个循环入口，共用剩余额度。
+图 2 的第 2 步和第 5 步都从同一个 [runLoop](../internal/runtime/native/loop.go#L23) 发起。先沿左侧橙线走完一次工具调用，再从顶部沿中间往下读，就能走通刚才的成功示例。
 
-```mermaid
-flowchart TD
-    start["检查预算 → Generate"] --> kind{"classifyReply"}
-    kind -->|请求工具| tools["允许调用时进入 runToolRound<br/>整批预检、逐项执行"]
-    kind -->|正常停止| parse["parseAnswerCandidate<br/>解析候选正文"]
-    kind -->|异常| fail["保留错误原因<br/>结束循环"]
-    tools -->|完整回填| again["再次生成<br/>带上整轮工具历史"]
-    parse -->|格式有误且可修正| repair["再次生成<br/>禁用工具，只改格式"]
-    parse -->|格式合格| cite["checkCitations<br/>核对引用与路径"]
-    cite --> finish["runAndBuildAnswer<br/>组装答复或报告故障"]
-    fail --> finish
-    classDef entry fill:#17365d,color:#fff,stroke:#17365d
-    classDef repeat fill:#e3f5ed,color:#124739,stroke:#54987f
-    classDef err fill:#ffebe6,color:#71291d,stroke:#bf6756
-    class start,finish entry
-    class again,repair repeat
-    class fail err
-```
+![runLoop 分支。工具整轮完成和允许的一次格式修正回到同一入口。中间核对引用与路径，红线标出越权、格式错误及所有结论误引的失败出口。](assets/project/loop.png)
 
-模型在禁用工具时仍发起调用、执行中越权、格式修正后仍不合法或所有结论都含未知引用时，循环也会返回错误。
+*图 3　两条回路共用生成额度。红线列举三种失败，退出码由命令层决定。* [查看大图](assets/project/loop.png) · [SVG 图源](assets/project/loop.svg) · [回复分类](../internal/runtime/native/reply.go#L40) · [修正测试](../internal/runtime/native/format_repair_test.go#L21) · [退出码](../cmd/repopilot/ask_command.go#L49)
+
+- **左侧带回新的查证结果。** [runToolRound](../internal/runtime/native/tool_round.go#L49) 预检整批请求，按顺序执行，全部处理完才写入历史。工具被禁用时仍收到调用请求，程序在执行前就会拒绝。
+- **右侧沿用已有证据。** 模型正常停止，但[候选正文](../internal/runtime/native/answer.go#L30)格式不对时，只要还有生成额度，就能禁用工具重写一次。错误正文不会追加到历史。重写后格式仍不合格，退出 `3`。
+- **中间核对事实。** 唯一结论误引了未登记的 `E9`，直接退出 `5`，不会重写。若引用的 `E1` 确实存在，却用根清单推断下层文件，程序会[移除这条结论](../internal/runtime/native/tree_fact.go#L16)并记录缺口。没有其他结论和执行故障时，以 `abstained` 交付。
+
+### 预算、预检与最终交付
 
 - **预算**　一次 `Run` 最多生成 6 次、执行工具 12 次。最后一次生成留给回答。默认任务时限 120 秒，模型单次 30 秒，工具单次 10 秒，父上下文可以提前终止。只读工具超时或限流时，时间和次数允许才会用原 ID 重试一次。
-- **整批与单项**　[prepareBatch](../internal/runtime/native/tool_batch.go) 先检查整批预算、调用 ID、开放名称和实现。第二个 ID 重复时，第一项也不会执行。如果第二项执行时越权，第一项已消耗的额度仍计入，但本轮消息和证据一起丢弃。参数错误 `BAD_ARGS` 可以回填，同一任务最多修正一轮，下一批调用共用这次机会。
-- **引用与事实**　假如唯一结论引用了未登记的 `E9`，程序报告引用失败，退出 5。如果引用真实的根目录 `E1` 推断 `compose/tool_node.go` 存在，根清单只列到 `compose/`，程序移除这条结论并记录缺口。要确认文件名，需要再列 `compose`。
+- **整批与单项**　[prepareBatch](../internal/runtime/native/tool_batch.go#L41) 先检查整批预算、调用 ID、开放名称和实现。第二个 ID 重复时，第一项也不会执行。缺少 `path` 等参数错误会得到可回填的 `BAD_ARGS`，同一任务最多修正一轮。这个机会与正文格式修正分开计算。
 - **交付**　[runAndBuildAnswer](../internal/runtime/native/delivery.go) 先看循环和读取故障，再区分 `answered`、`partial`、`abstained`。异常为 `failed`，可保留已完成轮次的定位，越权时收起全部定位。[finishAsk](../cmd/repopilot/ask_command.go) 处理输出故障与[进程退出码](../README.md#d03-用-ask-查证目录)。启动前拒绝时没有运行编号，标准输出留空。
+
+<a name="batch"></a>
+
+## 双调用对照 · 一个斜杠的影响
+
+把图 2 的第一次模型回复换成**同一批两项请求**。两次回放都先请求列根目录，再请求列子目录。对照第二项的 `path`，看第一项暂存的 `E1` 什么时候才会送到模型。
+
+![双调用回放。第二项传 compose 时，模型收到根目录 E1 和子目录 E2，答复只引用 E1。传 compose/ 时，第二项在读子树前被拒绝，整轮不回填，退出 5。](assets/project/batch.png)
+
+*图 4　左右两栏是两次独立回放，每次都按顺序执行两项。* [查看大图](assets/project/batch.png) · [SVG 图源](assets/project/batch.svg) · [正常回放](../cmd/repopilot/ask_replay_test.go#L22) · [路径拒绝](../internal/tools/list_tree_access_test.go#L46) · [整轮中止](../internal/runtime/native/tool_round_test.go#L197)
+
+- **左边传 `compose`。** 根目录和子目录分别得到 `E1`、`E2`。下一次模型请求包含两条工具消息。问题只问目录位置，最终结论只引用 `E1`，答复也只带这一份定位。
+- **右边传 `compose/`。** 清单用末尾的 `/` 标识目录，工具实参要用相对路径 `compose`。[路径检查](../internal/tools/list_tree_access.go#L95)拒绝尾部空段，第二项返回 `FORBIDDEN`。此时提交和根树已读，子树未读。运行时丢弃本轮消息和证据，已消耗的工具次数仍然计入。
 
 <a name="doctor"></a>
 
@@ -223,13 +268,17 @@ RP_LIVE=0 go test -count=1 -v -run '^Test(RunAsk|RunAskLocalErrors|ExecuteAskUnk
 # 回放同轮两项请求，核对发往模型的五条消息和两次查询共用的目录缓存
 RP_LIVE=0 go test -count=1 -v -run '^TestAskReplay$' ./cmd/repopilot
 
-# 观察双调用的配对、第二项中止及只凭根清单推断下层路径
-RP_LIVE=0 go test -count=1 -v -run '^Test(RunLoopHistory|RunToolRoundRejected|RunToolRoundAbort|TreeFactText|CheckCitationsTreeFacts)$' ./internal/runtime/native
+# 观察双调用配对、整轮中止、格式修正、引用核验和交付
+RP_LIVE=0 go test -count=1 -v -run '^Test(RunLoopHistory|RunToolRoundRejected|RunToolRoundAbort|RunLoopFormatRepair|TreeFactText|CheckCitationsTreeFacts|DeliveryOutcomes)$' ./internal/runtime/native
 
 # 验证授权之前不读目录，以及锁定版本的根目录样本
-RP_LIVE=0 go test -count=1 -v -run '^Test(ListTreeRejectsBeforeRead|ListTreeReplay)$' ./internal/tools ./internal/source/github
+RP_LIVE=0 go test -count=1 -v -run '^Test(ListTreeAccessRejectsInvalidPaths|ListTreeRejectsBeforeRead|ListTreeReplay)$' ./internal/tools ./internal/source/github
 ```
 
 调试成功路径时，从 [TestRunAsk 的“根目录有据”](../cmd/repopilot/ask_command_test.go) 进入，依次在 `runLoop`、`ListTree.Execute`、`checkCitations`、`finishAsk` 停下，观察原始请求、可见子项、被保留的结论和退出码。再换成“查证后误引”，目录读取仍成功，最终答复却没有结论，退出码变为 5。
 
 调试[同轮两次查询](../cmd/repopilot/ask_replay_test.go#L53)时，在 [checkAskGeneration](../cmd/repopilot/ask_test.go#L217) 停下。比较 `msg[2].ToolCalls[i]` 和 `msg[3+i]`，再展开解码后的 `got` 看该 ID 对应的目录清单。切换到“两次根目录”，第一条结果应对应 `call_002`，两条结果都引用 `E1`。见[回放结果与错配反例](PROGRESS.md#d03-ask-replay)。
+
+---
+
+图 1 的横向分层和图 2 的编号分栏参考[小林 coding 的 DevFlow 项目架构与全局链路](https://www.xiaolincoding.com/project/devflow.html#项目架构)。各图以 RepoPilot 当前实现和文中链接的测试为准。

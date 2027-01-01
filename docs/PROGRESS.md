@@ -4,7 +4,7 @@
 
 **D03 对话图册**　首批 `4a203e5` · [T184–T187 回放边界与配对](architecture/v0.1/D03/diagrams/11-runtime.md#d03-t184) · [M50 退出码与写入故障](architecture/v0.1/D03/diagrams/11-runtime.md#d03-m50) · [T182 命令输出](architecture/v0.1/D03/diagrams/11-runtime.md#d03-t182) · [T183 公开字段](architecture/v0.1/D03/diagrams/11-runtime.md#d03-t183) · [M49 装配与查证实测](architecture/v0.1/D03/diagrams/11-runtime.md#d03-m49) · [按问题找图](architecture/v0.1/D03/diagrams.md) · [11 个主题](architecture/v0.1/D03/diagrams.md#d03-topics) · [归档范围与核验](#d03-dialogue-figures)
 
-**最近验证**　[双调用回放](#d03-ask-replay)两组均通过。根目录和子目录共 3 次 GET，两次根目录共 2 次 GET。两组的第二次模型请求都有 5 条消息，分别核对助手原文、调用顺序和两份结果。11 种临时故障均被检出。六包离线竞态测试、`go vet` 和 `make verify` 通过。此前的[错配实验](#d03-replay-boundary-tests)、[项目结构专项](#d03-readability-tests)和[进程测试](#d03-ask-cli-tests)另列。
+**最近验证**　[项目结构图文复验](#d03-structure-figures)通过，四张图配有源码入口和离线用例。[双调用回放](#d03-ask-replay)两组均通过。根目录和子目录共 3 次 GET，两次根目录共 2 次 GET。两组的第二次模型请求都有 5 条消息，分别核对助手原文、调用顺序和两份结果。11 种临时故障均被检出。六包离线竞态测试、`go vet` 和 `make verify` 通过。此前的[错配实验](#d03-replay-boundary-tests)、[项目结构专项](#d03-readability-tests)和[进程测试](#d03-ask-cli-tests)另列。
 
 **下一步**　按 [D03 验收要求](feishu/TECHNICAL_PLAN.md#L833)准备真实模型闭环验收。先确定如何在不记录请求原文的前提下证明模型主动提出 `list_tree`、应用实际执行且按原 ID 回填。配置齐全后再用指定问题核对 `compose/` 和锁定提交，直接猜中仍失败。本人独立讲解单独验收。D03 章总结须核对[四类状态的更新时间和失败结果](#d03-state-timing)、[双调用思考题详答](#d03-state-exercise)与[收尾清单](#d03-summary-figure)。
 
@@ -920,7 +920,7 @@ prepareAsk(dir, args)                       本步只用本地输入
 
 #### 为什么 native 不导入 tools，却能执行 list_tree？
 
-**当前实现**　从包导入图只能看出两个包都依赖 `core`。查询根目录时，[registerAskTools](../cmd/repopilot/ask.go#L60) 把 `reader.ReadDir` 交给目录工具，[NewRuntime](../internal/runtime/native/runtime.go#L40) 从注册表保存声明和查找方法。运行时查表拿到 `core.Tool`，执行时才进入 [ListTree.Execute](../internal/tools/list_tree.go#L91)。因此查“谁创建了读取器”要看命令包，查“这次请求为何没有读取”要从预检和工具授权开始。见[结构图](PROJECT_STRUCTURE.md#layers)和[一次查证的时序](PROJECT_STRUCTURE.md#ask)。
+**当前实现**　从包导入图只能看出两个包都依赖 `core`。查询根目录时，[registerAskTools](../cmd/repopilot/ask.go#L60) 把 `reader.ReadDir` 交给目录工具，[NewRuntime](../internal/runtime/native/runtime.go#L40) 从注册表保存声明和查找方法。运行时查表拿到 `core.Tool`，执行时才进入 [ListTree.Execute](../internal/tools/list_tree.go#L91)。因此查“谁创建了读取器”要看命令包，查“这次请求为何没有读取”要从预检和工具授权开始。见[分层架构](PROJECT_STRUCTURE.md#layers)、[包导入图](PROJECT_STRUCTURE.md#imports)和[一次查证的时序](PROJECT_STRUCTURE.md#sequence)。
 
 **源码对照**　以模型请求根目录为例，Eino `2a53e467` 的 [NewAgent](https://github.com/cloudwego/eino/blob/2a53e467b071335fc9010f829f7a9aae76743668/flow/agent/react/react.go#L353-L380) 根据模型是否请求工具选择工具节点或结束。eino-ext `03db0f5c5bdf69f798db7ca6418fa499cf86a228` 的 [ChatModel.Generate](https://github.com/cloudwego/eino-ext/blob/03db0f5c5bdf69f798db7ca6418fa499cf86a228/components/model/openai/chatmodel.go#L250-L259) 把消息和选项交给客户端，返回消息或转换后的错误。WeKnora `3d8a8142` 的 [executeLoop](https://github.com/Tencent/WeKnora/blob/3d8a814284a4622f48c9353df37044d3c8265142/internal/agent/engine.go#L732-L772) 检查预算和取消，再由单轮返回值控制循环。RepoPilot 已有手写循环，本次依照实际调用点分别标出单次生成、工具执行与整次交付。图的分层和内部名称是本项目的阅读约定。
 
@@ -1134,7 +1134,7 @@ prepareAsk(dir, args)                       本步只用本地输入
 
 #### D03-P29 · 读包依赖看导入，读执行路径找装配点
 
-**已采用**　若把“能调用”都画成直接导入，就会误以为 `native` 绑定了 GitHub。现在[分层图](PROJECT_STRUCTURE.md#layers)按生产导入画边，[时序图](PROJECT_STRUCTURE.md#ask)按一次实际调用的消息顺序画边。读到接口或函数参数时，先查谁提供实现，再沿一次请求验证。代价是改装配时要同时复核两张图。仅改实现内部步骤时，检查附近的方法注释即可。依据见[设计问答](#d03-readability)和[专项验证](#d03-readability-tests)。
+**已采用**　若把“能调用”都画成直接导入，就会误以为 `native` 绑定了 GitHub。[包导入图](PROJECT_STRUCTURE.md#imports)按生产导入画边，[时序图](PROJECT_STRUCTURE.md#sequence)按一次实际调用的消息顺序画边。读到接口或函数参数时，先查谁提供实现，再沿一次请求验证。代价是改装配时要同时复核两张图。仅改实现内部步骤时，检查附近的方法注释即可。依据见[设计问答](#d03-readability)和[专项验证](#d03-readability-tests)。
 
 <a name="d03-p30"></a>
 
@@ -1607,6 +1607,13 @@ GOPROXY=off RP_LIVE=0 go test -mod=readonly -race -count=20 -cpu=1,4 -shuffle=on
 - **导航和图**　按 `go list -json ./...` 逐条比对六包之间的 9 条生产导入，检查文档链接和锚点，确认总览覆盖全部 47 个生产 Go 文件。实际渲染三张 Mermaid 图。初稿的异常返回线交叉，改为标明两处再次生成，重复失败路径放到图下说明。用 `go doc` 检查运行入口和工具执行的注释图。
 - **行为和回放**　逐条运行[文档命令](PROJECT_STRUCTURE.md#checks)，11 个顶层测试通过。覆盖版本错配零请求、按原 ID 回填、越权丢弃半轮、误引退出 5、目录事实与 D02 根目录样本。用 Go 标准库 `go/scanner` 对比起点与修改后的 24 个 Go 文件，忽略注释后 24,487 个词法单元逐位核对，仅非导出标识符不同。另用 `RP_LIVE=0 go test -mod=readonly -race -count=1 ./...`、`go vet -mod=readonly ./...` 和 `make verify` 复核，六包通过。
 - **未测边界**　没有访问真实模型或 GitHub。`make doctor` 仍提示三项 Chat 配置缺失。包内双调用测试不能替代 D03 同轮两次调用的端到端脱敏回放，下次从核对第二次模型请求的两条结果开始。
+
+<a name="d03-structure-figures"></a>
+
+**项目结构图文复验 · 起点 `f92b956`**　D03 · FR01、FR03、FR07 · `feat/d03-react-loop`。保留工作区已有的提示词 v4、联调和报告改动。原来的导入图能说明谁依赖 `core`，但读者很难据此判断谁调用模型、谁读仓库。这次只改[项目结构与调用链](PROJECT_STRUCTURE.md)、配套图源与成图及本记录。参考[DevFlow 的分层与编号分栏](https://www.xiaolincoding.com/project/devflow.html#项目架构)，用同一个根目录问题分别讲清职责、五步查证、循环分支和[双调用对照](PROJECT_STRUCTURE.md#batch)。导入图和时序图保留在对应的展开区。
+
+- **读图核对**　用 `go list` 核对六包之间的 9 条生产导入。在本地渲染 Markdown，复查 740 像素正文和 390 像素深色视口下的四张图及两处可展开的 Mermaid。调整证据编号处的行距后，四份 SVG 均无文本框重叠，按两倍尺寸重绘与对应 PNG 一致。
+- **离线验收**　在独立的提交快照中执行[文档命令](PROJECT_STRUCTURE.md#checks)，15 个顶层测试通过。工作区另有 6 个未随图文提交的联调断言与拒绝回放测试，也已通过。第二项传 `compose` 时回填两条结果，答复只引用 `E1`。传 `compose/` 时第二项被拒绝，未发起第二次模型请求，答复无证据，退出 5。`RP_LIVE=0 make verify` 和 `go vet ./...` 通过。本轮没有发起真实模型或 GitHub 请求。
 
 <a name="d03-replay-boundary-tests"></a>
 
