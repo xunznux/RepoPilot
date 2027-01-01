@@ -2,7 +2,7 @@
 
 RepoPilot 是本地 Go 命令行程序。当前可以检查模型的工具调用能力，也可以查证**指定提交的目录里实际列出了哪些路径**。例如问“Eino 根目录里有 `compose/` 吗”，程序会核对目录清单，给出结论、提交和回查链接。仅凭目录名无法判断里面的代码如何调度。
 
-[项目架构](#layers) · [全局链路](#ask) · [循环分支](#loop) · [双调用对照](#batch) · [doctor](#doctor) · [源码索引](#modules) · [离线验证](#checks)
+[项目架构](#layers) · [全局链路](#ask) · [循环分支](#loop) · [双调用对照](#batch) · [doctor](#doctor) · [源码索引](#modules) · [离线验证](#checks) · [真实闭环](#live-checks)
 
 <details>
 <summary>查看两个子命令的输入、输出和当前交付范围</summary>
@@ -12,7 +12,7 @@ RepoPilot 是本地 Go 命令行程序。当前可以检查模型的工具调用
 | `repopilot ask` | 仓库、完整提交 SHA、一个问题 | 由模型请求工具，程序按授权执行 `list_tree`、回填结果、核验引用 | 任务启动后向标准输出写一份答复 JSON，诊断和运行编号另写到标准错误 |
 | `repopilot doctor` | 模型配置、本地锁清单 | 依次探测普通文本和按名请求工具，收到调用请求即检查协议 | 成功输出仓库版本、实际模型 ID 和能力报告，不执行目录工具 |
 
-**当前范围为 D03 进行中。** 两个子命令都可能请求真实模型。`make doctor` 只检查本机环境变量，`make verify` 运行离线工程检查。文件内容、历史检索、索引和单文件核验见[交付路线](../README.md#交付路线)。[开发记录](PROGRESS.md#d03)区分离线通过、真实联调和待验收项。
+**当前已完成 D03 原生 ReAct 循环。** 两个子命令都可能请求真实模型。`make doctor` 只检查本机环境变量，`make verify` 运行离线工程检查。文件内容、历史检索、索引和单文件核验见[交付路线](../README.md#交付路线)。[开发记录](PROGRESS.md#d03)分列离线回放、真实联调和独立讲解。
 
 </details>
 
@@ -268,6 +268,9 @@ RP_LIVE=0 go test -count=1 -v -run '^Test(RunAsk|RunAskLocalErrors|ExecuteAskUnk
 # 回放同轮两项请求，核对发往模型的五条消息和两次查询共用的目录缓存
 RP_LIVE=0 go test -count=1 -v -run '^TestAskReplay$' ./cmd/repopilot
 
+# 固定响应下检验联调观察点，以及首项成功、第二项越权的整轮中止
+RP_LIVE=0 go test -count=1 -v -run '^Test(AskProof.*|AskReplayForbiddenSecondCall)$' ./cmd/repopilot
+
 # 观察双调用配对、整轮中止、格式修正、引用核验和交付
 RP_LIVE=0 go test -count=1 -v -run '^Test(RunLoopHistory|RunToolRoundRejected|RunToolRoundAbort|RunLoopFormatRepair|TreeFactText|CheckCitationsTreeFacts|DeliveryOutcomes)$' ./internal/runtime/native
 
@@ -278,6 +281,21 @@ RP_LIVE=0 go test -count=1 -v -run '^Test(ListTreeAccessRejectsInvalidPaths|List
 调试成功路径时，从 [TestRunAsk 的“根目录有据”](../cmd/repopilot/ask_command_test.go) 进入，依次在 `runLoop`、`ListTree.Execute`、`checkCitations`、`finishAsk` 停下，观察原始请求、可见子项、被保留的结论和退出码。再换成“查证后误引”，目录读取仍成功，最终答复却没有结论，退出码变为 5。
 
 调试[同轮两次查询](../cmd/repopilot/ask_replay_test.go#L53)时，在 [checkAskGeneration](../cmd/repopilot/ask_test.go#L217) 停下。比较 `msg[2].ToolCalls[i]` 和 `msg[3+i]`，再展开解码后的 `got` 看该 ID 对应的目录清单。切换到“两次根目录”，第一条结果应对应 `call_002`，两条结果都引用 `E1`。见[回放结果与错配反例](PROGRESS.md#d03-ask-replay)。
+
+<a name="live-checks"></a>
+
+## 真实闭环的核对位置
+
+[单独运行真实测试](../README.md#ask-live)会请求模型和 GitHub。测试在 [runObservedAsk](../cmd/repopilot/ask_live_test.go#L49) 中复用生产装配函数，给现有接口加上仅测试使用的观察点，调用同一个 `Runtime.Run`。真实 CLI 另行验收命令分发、JSON 和退出码。两次运行的编号与证据不能混用。
+
+| 观察位置 | 用根目录问题核对什么 |
+| --- | --- |
+| [Generate](../cmd/repopilot/ask_live_test.go#L127) | 核对本次请求实际采用的工具策略，按模型返回顺序暂存助手正文、调用 ID 和参数 |
+| [Lookup](../cmd/repopilot/ask_live_test.go#L161) 与 [Execute](../cmd/repopilot/ask_live_test.go#L179) | 每项单独绑定工具。执行时核对仓库、提交和实参，按尝试计数，记录最后一次结果 |
+| [RoundTrip](../cmd/repopilot/ask_live_test.go#L236) 与 [checkHistory](../cmd/repopilot/ask_live_test.go#L276) | 确认成功读取锁定提交及根树，用请求体副本逐项比对随后每次 POST 中的原调用、同号结果和证据正文。原请求仍由真实传输层发送 |
+| [confirmsCompose](../cmd/repopilot/ask_live_test.go#L378) | 核实根树清单中有完整一行 `compose/`，最终结论引用已回填的证据编号，其定位与本次提交一致 |
+
+详见[两次真实失败、改进和复测](PROGRESS.md#d03-live-results)。测试临时接管默认 HTTP 传输层，限串行使用，结束后恢复。生产命令不保存验收快照。
 
 ---
 

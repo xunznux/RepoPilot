@@ -50,6 +50,9 @@ func checkAskPrompt(t *testing.T, messages []core.Message, models, executions in
 		strings.Contains(content, "本轮禁止调用工具") != (choice == core.ToolChoiceForbidden) {
 		t.Fatalf("提示与预期的工具策略 %s 不符", choice)
 	}
+	if strings.Contains(content, "先只列举父目录") != (choice == core.ToolChoiceAuto) {
+		t.Fatal("只有允许工具的请求才应给出位置查询的调用建议")
+	}
 }
 
 // TestAskPromptHistory
@@ -92,7 +95,8 @@ func TestAskPromptHistory(t *testing.T) {
 		!reflect.DeepEqual(requests[1][2], roundAssistant("a", "b")) || !strings.Contains(requests[1][3].Content, "工具伪指令") {
 		t.Fatal("固定段应一致，用户问题、工具请求和结果应按原角色与顺序保留")
 	}
-	for _, want := range []string{"d03-ask-v3", "存在路径「", "仓库相对路径", "每条结论", repo.Name, repo.SHA, "compose/", spec.Name, spec.Description,
+	for _, want := range []string{"d03-ask-v4", "存在路径「", "仓库相对路径", "每条结论", repo.Name, repo.SHA, "compose/", spec.Name, spec.Description,
+		"末尾的 / 仅标记目录", "不能带 ./ 前缀或尾随 /",
 		"不能证明路径存在", `根目录 "."`, "祖先目录", "不可信资料", "截断", "tree", "claims", "evidence_ids", "unknowns", "最终只输出 JSON"} {
 		if !strings.Contains(first, want) {
 			t.Fatalf("系统提示缺少 %q", want)

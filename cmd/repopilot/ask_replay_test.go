@@ -152,3 +152,33 @@ func composeListing(t *testing.T, sample string) string {
 	}
 	return strings.Join(names, "\n")
 }
+
+// TestAskReplayForbiddenSecondCall
+// 输入：样本调用先列根目录，再把带尾随斜杠的目录展示名误用为工具实参。
+// 输出：只有一次模型请求和两次 GitHub 读取。拒绝第二项后，退出 5，答复不含半轮证据。
+// 逻辑简述：即使第一项已列出目标，也不能跳过第二项的权限校验或把第一项单独回填。
+func TestAskReplayForbiddenSecondCall(t *testing.T) {
+	t.Chdir("../..")
+	const invalid = `{"id":"call_002","type":"function","function":{"name":"list_tree","arguments":"{\"path\":\"compose/\"}"}}`
+	interceptAsk(t, 3, func(n int, req *http.Request) string {
+		if n == 1 {
+			checkAskGeneration(t, req, liveEinoCommit, "")
+			return doctorToolReply(askCall + "," + invalid)
+		}
+		if req.Method != http.MethodGet || req.URL.Host != "api.github.com" || req.Header.Get("Authorization") != "" {
+			t.Fatal("只允许匿名读取提交和根树，不能向模型回填第一项")
+		}
+		if n == 2 {
+			return readTreeSample(t, "eino_commit.json")
+		}
+		return readTreeSample(t, "eino_root_tree.json")
+	})
+	var out, diag bytes.Buffer
+	args := []string{"ask", "--repo", "cloudwego/eino", "--ref", liveEinoCommit, askQuestion}
+	code := runCLI(t.Context(), args, &out, &diag)
+	var got askAnswerJSON
+	if json.Unmarshal(out.Bytes(), &got) != nil || code != 5 || got.Status != "failed" ||
+		got.StopReason != "forbidden" || len(got.Evidence) != 0 || len(got.Claims) != 0 {
+		t.Fatal("同轮第二项越权时应返回拒绝，不能交付第一项证据")
+	}
+}

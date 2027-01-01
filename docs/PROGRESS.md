@@ -1,14 +1,14 @@
 # RepoPilot 开发记录
 
-**当前进度**　[D03 · 手写最小 ReAct 循环](#d03) · `IN_PROGRESS` · FR03、FR07 · `feat/d03-react-loop` 从已合入 D02 的 `main`（`ad8b1a3`）开出。[单轮模型响应分类](#d03-branch)已提交为 `2933cb2`，[同轮 ID 校验](#d03-call-ids)为 `917495e`，[任务级跨轮查重](#d03-id-scope)为 `06396e0`，[单条工具消息转换](#d03-tool-message)为 `3f10970`，[字段与枚举注释](#d03-field-comments)为 `b345d38`，[任务内目录证据编号与反查](#d03-evidence)为 `6a2d332`，[整轮工具调用预检](#d03-batch)为 `cbd3fe7`。[串行执行和整轮写入](#d03-tool-round)已提交为 `947e0ee`。[包内原生循环](#d03-loop)已提交为 `e57c7f4`。[参数错误修正](#d03-correction)已提交为 `0c86099`，含[连续两次 BAD_ARGS 的流转案例](#d03-correction-case)。[单项工具超时重试](#d03-tool-retry)已提交为 `aad0817`。[限流处理](#d03-rate-limit)已提交为 `8580df7`。[系统提示词](#d03-prompt) `d03-ask-v1` 已提交为 `0e5119f`。[候选正文解析](#d03-answer-parse)已提交为 `8e40fe4`。[候选引用编号核验](#d03-citations)已提交为 `1a4b4ab`，含[工具结果配对说明](#d03-answer-pairing)。[目录事实核验](#d03-tree-fact)和提示词 `d03-ask-v2` 已提交为 `6d9a958`。[一次格式修正](#d03-format-role)与 `d03-ask-v3` 已提交为 `376e100`。[最终回答组装与停止原因](#d03-delivery)已提交为 `bdb922a`。[ask 参数解析与单仓授权](#d03-ask-scope)已提交为 `1c5732b`。[运行入口与任务隔离](#d03-runtime-ownership)已提交为 `b27dbb6`。[命令包依赖装配](#d03-assembly)已提交为 `262f042`。[答复 JSON 映射](#d03-ask-json)已提交为 `613db0b`。[ask 命令分发、诊断与退出码](#d03-ask-cli)已提交为 `6536d3f`。[项目结构与调用链](PROJECT_STRUCTURE.md)及[内部命名与注释](#d03-readability-tests)已提交为 `0728b61`。[同轮两次工具调用的端到端脱敏回放](#d03-ask-replay)通过，待提交。
+**当前进度**　[D03 · 手写最小 ReAct 循环](#d03) · `DONE` · FR03、FR07 · `feat/d03-react-loop` 从已合入 D02 的 `main`（`ad8b1a3`）开出。[单轮模型响应分类](#d03-branch)已提交为 `2933cb2`，[同轮 ID 校验](#d03-call-ids)为 `917495e`，[任务级跨轮查重](#d03-id-scope)为 `06396e0`，[单条工具消息转换](#d03-tool-message)为 `3f10970`，[字段与枚举注释](#d03-field-comments)为 `b345d38`，[任务内目录证据编号与反查](#d03-evidence)为 `6a2d332`，[整轮工具调用预检](#d03-batch)为 `cbd3fe7`。[串行执行和整轮写入](#d03-tool-round)已提交为 `947e0ee`。[包内原生循环](#d03-loop)已提交为 `e57c7f4`。[参数错误修正](#d03-correction)已提交为 `0c86099`，含[连续两次 BAD_ARGS 的流转案例](#d03-correction-case)。[单项工具超时重试](#d03-tool-retry)已提交为 `aad0817`。[限流处理](#d03-rate-limit)已提交为 `8580df7`。[系统提示词](#d03-prompt) `d03-ask-v1` 已提交为 `0e5119f`。[候选正文解析](#d03-answer-parse)已提交为 `8e40fe4`。[候选引用编号核验](#d03-citations)已提交为 `1a4b4ab`，含[工具结果配对说明](#d03-answer-pairing)。[目录事实核验](#d03-tree-fact)和提示词 `d03-ask-v2` 已提交为 `6d9a958`。[一次格式修正](#d03-format-role)与 `d03-ask-v3` 已提交为 `376e100`。[最终回答组装与停止原因](#d03-delivery)已提交为 `bdb922a`。[ask 参数解析与单仓授权](#d03-ask-scope)已提交为 `1c5732b`。[运行入口与任务隔离](#d03-runtime-ownership)已提交为 `b27dbb6`。[命令包依赖装配](#d03-assembly)已提交为 `262f042`。[答复 JSON 映射](#d03-ask-json)已提交为 `613db0b`。[ask 命令分发、诊断与退出码](#d03-ask-cli)已提交为 `6536d3f`。[项目结构与调用链](PROJECT_STRUCTURE.md)及[内部命名与注释](#d03-readability-tests)已提交为 `0728b61`。[同轮两次工具调用的端到端脱敏回放](#d03-ask-replay)通过，已提交为 `f92b956`。[真实闭环与提示词 v4](#d03-live-results)已验证，待提交。
 
 **D03 对话图册**　首批 `4a203e5` · [T184–T187 回放边界与配对](architecture/v0.1/D03/diagrams/11-runtime.md#d03-t184) · [M50 退出码与写入故障](architecture/v0.1/D03/diagrams/11-runtime.md#d03-m50) · [T182 命令输出](architecture/v0.1/D03/diagrams/11-runtime.md#d03-t182) · [T183 公开字段](architecture/v0.1/D03/diagrams/11-runtime.md#d03-t183) · [M49 装配与查证实测](architecture/v0.1/D03/diagrams/11-runtime.md#d03-m49) · [按问题找图](architecture/v0.1/D03/diagrams.md) · [11 个主题](architecture/v0.1/D03/diagrams.md#d03-topics) · [归档范围与核验](#d03-dialogue-figures)
 
-**最近验证**　[项目结构图文复验](#d03-structure-figures)通过，四张图配有源码入口和离线用例。[双调用回放](#d03-ask-replay)两组均通过。根目录和子目录共 3 次 GET，两次根目录共 2 次 GET。两组的第二次模型请求都有 5 条消息，分别核对助手原文、调用顺序和两份结果。11 种临时故障均被检出。六包离线竞态测试、`go vet` 和 `make verify` 通过。此前的[错配实验](#d03-replay-boundary-tests)、[项目结构专项](#d03-readability-tests)和[进程测试](#d03-ask-cli-tests)另列。
+**最近验证**　[项目结构图文复验](#d03-structure-figures)通过，四张图配有源码入口和离线用例。[独立讲解的离线核对](#d03-oral-checks)确认两项调用的状态变化，并复现了“有证据但答非所问”的情形。此前[真实模型闭环与指定 CLI 命令](#d03-live-results)分别通过。提示词 v3 下发生整轮拒绝，v4 下两次观察均核实模型自主发起一次根目录查询、实际执行、按 ID 回填和最终引用。另有[六个离线对照用例](#d03-live-proof-tests)。[双调用回放](#d03-ask-replay)两组均通过。根目录和子目录共 3 次 GET，两次根目录共 2 次 GET。两组的第二次模型请求都有 5 条消息，分别核对助手原文、调用顺序和两份结果。11 种临时故障均被检出。六包离线竞态测试、`go vet` 和 `make verify` 通过。此前的[错配实验](#d03-replay-boundary-tests)、[项目结构专项](#d03-readability-tests)和[进程测试](#d03-ask-cli-tests)另列。
 
-**下一步**　按 [D03 验收要求](feishu/TECHNICAL_PLAN.md#L833)准备真实模型闭环验收。先确定如何在不记录请求原文的前提下证明模型主动提出 `list_tree`、应用实际执行且按原 ID 回填。配置齐全后再用指定问题核对 `compose/` 和锁定提交，直接猜中仍失败。本人独立讲解单独验收。D03 章总结须核对[四类状态的更新时间和失败结果](#d03-state-timing)、[双调用思考题详答](#d03-state-exercise)与[收尾清单](#d03-summary-figure)。
+**下一步**　D03 实现、专项验收和[本人独立讲解](#d03-oral)已完成。下一项是归档 D03 图文报告与思考题。进入 D04 前另行确认分支和工作范围。
 
-**阻塞**　离线推演和开发无阻塞。`make doctor` 提示当前终端缺少 `RP_CHAT_BASE_URL`、`RP_CHAT_MODEL`、`RP_CHAT_KEY`，真实模型联调前需恢复运行配置。
+**阻塞**　无技术阻塞。产品不自动加载 `.env`。在新终端中按 [README 使用教程](../README.md#run-ask)加载并导出三项 Chat 变量后，[查询 flow 的真实命令](#d03-ask-env)已通过。
 
 **D02 提交记录**　[D02 · 实现工具契约和注册表](#d02) · `DONE` · FR01 · 路线 A · `feat/d02-tool-registry` 从 `main` 的 `17d1f08` 开出。[Tool 契约](../internal/core/tool_execution.go#L10)已提交为 `fe4dc87`，[Registry](../internal/tools/registry.go#L25) 已提交为 `1838599`，[list_tree 实参解析](#d02-args)已提交为 `416aeed`，[清单授权冲突检查](#d02-allow)已提交为 `ab91a36`，[排序和前缀树优化](#d02-allow-sort)已提交为 `2eb56a9`，[列目录权限判断](#d02-list-scope)已提交为 `1be2e92`。[list_tree.Execute](#d02-list-execute) 已提交为 `dc69c12`。[GitHub 根目录读取](#d02-github-root)已提交为 `aa41363`，方法注释已提交为 `15aad0c`。[子目录定位](#d02-github-path)已提交为 `39faef8`。[目录树缓存](#d02-cache)已提交为 `0912529`，按 [ADR-019](DECISIONS.md#adr-019) 保留 `sync.Mutex`。根目录真实验收和离线回放已提交为 `8544e84`，单测调试配置已提交为 `5614c5d`。实现、验收和[本人独立讲解](#d02-learning)已完成，见[日终复盘](#d02-review)。
 
@@ -26,7 +26,7 @@
 
 | 开发日 | 状态 | 设计思想与原则 | 快速定位 |
 | --- | --- | --- | --- |
-| [D03 · 手写最小 ReAct 循环](#d03) | IN_PROGRESS | [调用身份与完整轮次](#d03-principles) · [跨轮状态](#d03-p03) · [生成与验收](#d03-p04) · [整批校验](#d03-p05) · [编号作用域](#d03-p06) · [并发访问](#d03-p07) · [结果与协议](#d03-p08) · [证据复用](#d03-p09) · [权限检查时机](#d03-p10) · [状态写入时机](#d03-p11) · [收尾预算](#d03-p12) · [参数修正](#d03-p13) · [超时重试](#d03-p14) · [限流职责](#d03-p15) · [时间与共享范围](#d03-p16) · [请求与历史](#d03-p17) · [断言与证据](#d03-p18) · [外部输入与应用字段](#d03-p19) · [引用资格](#d03-p20) · [事实与表述](#d03-p21) · [纠错与消息角色](#d03-p22) · [执行与交付](#d03-p23) · [授权来源](#d03-p24) · [装配与探测](#d03-p25) · [交付与退出](#d03-p26) · [公开字段测试](#d03-p27) · [写入与重试](#d03-p28) · [依赖与调用](#d03-p29) · [配对断言](#d03-p30) | [双调用回放](#d03-ask-replay) · [回放四问](#d03-replay-exercise) · [错配实验](#d03-replay-boundary-tests) · [项目结构](PROJECT_STRUCTURE.md) · [可读性验证](#d03-readability-tests) · [对话图册](architecture/v0.1/D03/diagrams.md) · [设计问答](#d03-qa) · [单轮判断流程图](#d03-branch) · [错误分类](#d03-reply-errors) · [同轮 ID](#d03-call-ids) · [跨轮 ID](#d03-id-scope) · [结果回填](#d03-tool-message) · [目录证据](#d03-evidence) · [整轮预检](#d03-batch) · [串行执行](#d03-tool-round) · [自动循环](#d03-loop) · [状态表](#d03-state-timing) · [双调用题](#d03-state-exercise) · [预算四问](#d03-budget-exercise) · [修正思考题](#d03-correction-exercise) · [连续参数错误](#d03-correction-case) · [超时重试](#d03-tool-retry) · [重试四问](#d03-tool-retry-exercise) · [限流处理](#d03-rate-limit) · [限流四问](#d03-rate-limit-exercise) · [系统提示词](#d03-prompt) · [提示词四问](#d03-prompt-exercise) · [答案校验](#d03-answer-check) · [正文解析](#d03-answer-parse) · [证据四问](#d03-answer-exercise) · [调用配对与候选](#d03-answer-pairing) · [引用四问](#d03-citation-exercise) · [逐条核验](#d03-citations) · [核验测试](#d03-citation-tests) · [目录支持范围](#d03-tree-support) · [目录四问](#d03-tree-support-exercise) · [路径事实](#d03-tree-fact) · [路径核验测试](#d03-tree-fact-tests) · [格式修正四问](#d03-format-exercise) · [重写与预算](#d03-format-role) · [修正测试](#d03-format-tests) · [最终回答](#d03-delivery) · [交付四问](#d03-delivery-exercise) · [入口授权](#d03-ask-scope) · [入口四问](#d03-ask-scope-exercise) · [运行入口与隔离](#d03-runtime-ownership) · [运行入口四问](#d03-runtime-exercise) · [装配四问](#d03-assembly-exercise) · [装配实测](#d03-assembly-tests) · [命令输出四问](#d03-cli-output-exercise) · [答复 JSON](#d03-ask-json) · [输出实测](#d03-ask-json-tests) · [命令入口](#d03-ask-cli) · [写入四问](#d03-ask-cli-exercise) · [进程实测](#d03-ask-cli-tests) · [验收证据](#d03-tests) · [自测](#d03-learning) |
+| [D03 · 手写最小 ReAct 循环](#d03) | DONE | [调用身份与完整轮次](#d03-principles) · [跨轮状态](#d03-p03) · [生成与验收](#d03-p04) · [整批校验](#d03-p05) · [编号作用域](#d03-p06) · [并发访问](#d03-p07) · [结果与协议](#d03-p08) · [证据复用](#d03-p09) · [权限检查时机](#d03-p10) · [状态写入时机](#d03-p11) · [收尾预算](#d03-p12) · [参数修正](#d03-p13) · [超时重试](#d03-p14) · [限流职责](#d03-p15) · [时间与共享范围](#d03-p16) · [请求与历史](#d03-p17) · [断言与证据](#d03-p18) · [外部输入与应用字段](#d03-p19) · [引用资格](#d03-p20) · [事实与表述](#d03-p21) · [纠错与消息角色](#d03-p22) · [执行与交付](#d03-p23) · [授权来源](#d03-p24) · [装配与探测](#d03-p25) · [交付与退出](#d03-p26) · [公开字段测试](#d03-p27) · [写入与重试](#d03-p28) · [依赖与调用](#d03-p29) · [配对断言](#d03-p30) · [验收依据](#d03-p31) · [展示名与实参](#d03-p32) | [真实联调](#d03-live-results) · [尾随斜杠反例](#d03-live-path) · [真实闭环四问](#d03-live-proof-exercise) · [双调用回放](#d03-ask-replay) · [回放四问](#d03-replay-exercise) · [错配实验](#d03-replay-boundary-tests) · [项目结构](PROJECT_STRUCTURE.md) · [可读性验证](#d03-readability-tests) · [对话图册](architecture/v0.1/D03/diagrams.md) · [设计问答](#d03-qa) · [单轮判断流程图](#d03-branch) · [错误分类](#d03-reply-errors) · [同轮 ID](#d03-call-ids) · [跨轮 ID](#d03-id-scope) · [结果回填](#d03-tool-message) · [目录证据](#d03-evidence) · [整轮预检](#d03-batch) · [串行执行](#d03-tool-round) · [自动循环](#d03-loop) · [状态表](#d03-state-timing) · [双调用题](#d03-state-exercise) · [预算四问](#d03-budget-exercise) · [修正思考题](#d03-correction-exercise) · [连续参数错误](#d03-correction-case) · [超时重试](#d03-tool-retry) · [重试四问](#d03-tool-retry-exercise) · [限流处理](#d03-rate-limit) · [限流四问](#d03-rate-limit-exercise) · [系统提示词](#d03-prompt) · [提示词四问](#d03-prompt-exercise) · [答案校验](#d03-answer-check) · [正文解析](#d03-answer-parse) · [证据四问](#d03-answer-exercise) · [调用配对与候选](#d03-answer-pairing) · [引用四问](#d03-citation-exercise) · [逐条核验](#d03-citations) · [核验测试](#d03-citation-tests) · [目录支持范围](#d03-tree-support) · [目录四问](#d03-tree-support-exercise) · [路径事实](#d03-tree-fact) · [路径核验测试](#d03-tree-fact-tests) · [格式修正四问](#d03-format-exercise) · [重写与预算](#d03-format-role) · [修正测试](#d03-format-tests) · [最终回答](#d03-delivery) · [交付四问](#d03-delivery-exercise) · [入口授权](#d03-ask-scope) · [入口四问](#d03-ask-scope-exercise) · [运行入口与隔离](#d03-runtime-ownership) · [运行入口四问](#d03-runtime-exercise) · [装配四问](#d03-assembly-exercise) · [装配实测](#d03-assembly-tests) · [命令输出四问](#d03-cli-output-exercise) · [答复 JSON](#d03-ask-json) · [输出实测](#d03-ask-json-tests) · [命令入口](#d03-ask-cli) · [写入四问](#d03-ask-cli-exercise) · [进程实测](#d03-ask-cli-tests) · [验收证据](#d03-tests) · [自测](#d03-learning) · [日终复盘](#d03-review) |
 | [D02 · 实现工具契约和注册表](#d02) | DONE | [工具契约与注册](#d02-principles) · [校验位置](#d02-p06) · [抽象时机](#d02-p07) · [授权边界](#d02-p12) · [错误顺序](#d02-p13) · [性能取舍](#d02-p14) · [默认拒绝](#d02-p15) · [零读取](#d02-p16) · [空集判断](#d02-p17) · [提交与目录树](#d02-p18) · [下一次访问前的校验](#d02-p19) · [缓存与授权](#d02-p20) · [并发复用](#d02-p21) · [回放边界](#d02-p22) | [设计问答](#d02-qa) · [验收证据](#d02-tests) · [自测](#d02-learning) · [日终复盘](#d02-review) |
 | [D01 · 锁定仓库与模型协议](#d01) | DONE | [架构演进、协议与验证](#d01-principles) | [设计与选型](#d01-design) · [设计问答](#d01-qa) · [多厂商取舍](#d01-provider-design) · [实现与变更](#d01-changes) · [验收证据](#d01-tests) · [问题与改进](#d01-fixes) · [自测](#d01-learning) · [日终复盘](#d01-review) |
 | [D00 · 工程准备](#d00) | DONE | [可复现性与证据边界](#d00-principles) | [验收证据](#d00-tests) · [问题与改进](#d00-fixes) · [日终复盘](#d00-review) |
@@ -70,8 +70,8 @@ FR03 源码问答、FR07 自主查证 · P0 · 2026-12-30 开工 · [D03 计划]
 - [x] [接通 ask 命令分发、标准输出、脱敏诊断与退出码](#d03-ask-cli-tests)，从命令入口验证非法请求零外呼。
 - [x] 补齐[六包结构和核心调用图](PROJECT_STRUCTURE.md)，验证内部改名、源码注释和导航，保持业务行为不变。
 - [x] [离线脱敏回放](#d03-ask-replay)验证同轮两次调用的结果数量、顺序、编号与内容。
-- [ ] 真实模型至少请求一次 `list_tree`，实际执行并回填，最终回答包含 `compose/` 和 [Eino 锁定提交](../repos.lock#L6)。直接猜中仍失败。
-- [ ] 本人独立讲解完整调用链、状态转换、异常路径与验证依据。
+- [x] [真实模型](#d03-live-results)至少请求一次 `list_tree`，实际执行并回填，最终回答包含 `compose/` 和 [Eino 锁定提交](../repos.lock#L6)。直接猜中仍失败。
+- [x] 本人独立讲解完整调用链、状态转换、异常路径与验证依据，完成[多调用状态推演](#d03-oral)。
 
 <a name="d03-dialogue-figures"></a>
 
@@ -118,7 +118,7 @@ FR03 源码问答、FR07 自主查证 · P0 · 2026-12-30 开工 · [D03 计划]
 
 #### 工具执行之后，第二次模型请求怎样获得目录证据？
 
-**包内已验证，端到端待验收**　[Generate](../internal/model/generate.go#L24) 返回助手消息时，第一次非流式请求已经结束。再次调用时，[buildRequest](../internal/model/request.go#L25) 只转换调用方传入的历史。复用客户端、记录日志或命中目录缓存都不会把 Go 返回值自动发给模型。[Tool.Execute](../internal/core/tool_execution.go#L14) 可独立返回 `ToolResult`，由持有原请求的外层负责回填，沿用 [ADR-010](DECISIONS.md#adr-010) 和 [ADR-011](DECISIONS.md#adr-011)。
+**[双调用回放](#d03-ask-replay)和[真实闭环](#d03-live-results)均已验证**　[Generate](../internal/model/generate.go#L24) 返回助手消息时，第一次非流式请求已经结束。再次调用时，[buildRequest](../internal/model/request.go#L25) 只转换调用方传入的历史。复用客户端、记录日志或命中目录缓存都不会把 Go 返回值自动发给模型。[Tool.Execute](../internal/core/tool_execution.go#L14) 可独立返回 `ToolResult`，由持有原请求的外层负责回填，沿用 [ADR-010](DECISIONS.md#adr-010) 和 [ADR-011](DECISIONS.md#adr-011)。
 
 | 案例中的历史变化（推演） | 模型请求能够表达的信息 |
 | --- | --- |
@@ -596,7 +596,7 @@ core.ToolResult{Code:"RATE_LIMITED", Retryable:true, RetryAfter:5*time.Second, S
 **先区分两个切片**　`taskState.messages` 记录这个任务已经发生的对话，首条是用户问题，之后按[整轮发布规则](#d03-state-timing)追加。`Generate` 收到本次请求的 `messages`，首条是应用按此刻状态生成的指令。和 Go 服务构造一次下游 RPC 请求类似，重用业务记录，单独设置本次调用的控制信息。上次还可调用工具的指令不应在本次收尾时继续生效。
 
 ```text
-任务开始 → s.buildAskPrompt(specs) 读取 s.scope 并检查初始输入 → 固定段 d03-ask-v3
+任务开始 → s.buildAskPrompt(specs) 读取 s.scope 并检查初始输入 → 固定段 d03-ask-v4
 每次生成 → 检查模型余额 → 计算 canCallTools
                           ├─ 固定段 + 当前两项余额 + 本轮工具开关 + 按需加入的格式修正要求 → system
                           ├─ WithTools(specs) + 本轮工具策略 → opts
@@ -784,6 +784,12 @@ Generate → classifyReply 判定为候选 → parseAnswerCandidate 检查正文
 
 **判断范围**　[提示词 v2](../internal/runtime/native/prompt.go#L20)保留 `claims` 和 `unknowns`，要求每条只说一个路径。[整句匹配](../internal/runtime/native/tree_fact.go#L38)保留大小写、父目录和末尾斜杠，兼容标准句末尾的中文句号及两种旧版根目录表述。截断清单中已完整返回的条目仍可用。未命中时不能借其他清单、授权列表或被截掉的部分补齐。`unknowns` 里的模型说明仍是未核实的说明。固定句式可能漏掉正确的同义表达，匹配成功也不能保证该路径回答了用户所问。见[专项验证](#d03-tree-fact-tests)。
 
+<a name="d03-relevance"></a>
+
+#### 如果用户问 compose，模型引用真实根目录清单只回答 flow，能通过吗？
+
+**通用事实核验能通过，指定问题的验收不能通过。** [checkCitations](../internal/runtime/native/citation.go#L19) 接收仓库、候选与任务证据表，没有接收原问题。[treeFactText](../internal/runtime/native/tree_fact.go#L16) 逐份检查目录证据、仓库、提交和直接子项。根目录确实列出 `flow/` 时，这条结论有据。若候选无其他缺口，[交付层](../internal/runtime/native/delivery.go#L56) 可返回 `answered/complete`。D03 的[专项断言](../cmd/repopilot/ask_live_test.go#L393)还要求结论明确指出 `compose/` 并引用对应根目录。见[固定响应对照](#d03-oral-checks)。
+
 #### 为什么不能根据 len(checked.Claims) 判断引用是否有效？
 
 **反例**　只有一条结论时，引用未登记的 `E9` 与用真实 `E1` 推断 DAG 调度，最后都没有能交付的结论。前者返回 `errInvalidCitation`，后者保留缺口且 `err == nil`。因此 [hasClaimWithKnownIDs](../internal/runtime/native/citation.go#L30) 在某一条的**全部编号**都能查回之后、判断内容之前置为真。若在首次命中编号时就置位，唯一一条 `[E2,E9]` 会被误判。若等到保留结论后才置位，又会把材料不足误判成编号错误。原本仅有缺口的候选在进入遍历前直接返回。
@@ -948,6 +954,48 @@ prepareAsk(dir, args)                       本步只用本地输入
 
 **三种测试分别观察什么？**　Eino [TestWithMessageFuture_NestedGraph](https://github.com/cloudwego/eino/blob/2a53e467b071335fc9010f829f7a9aae76743668/flow/agent/react/option_test.go#L978-L1065) 让同一工具问候两位用户，通过消息迭代器核对一条助手请求、两条工具消息和最终正文。WeKnora [TestResumeFinishesInterruptedRoundAndContinues](https://github.com/Tencent/WeKnora/blob/3d8a814284a4622f48c9353df37044d3c8265142/internal/agent/resume_test.go#L32-L77) 核对恢复后模型收到的三个结果编号和顺序。仅作开发参考的 eino-ext [TestChatModelCallsAfterHistorySerialization](https://github.com/cloudwego/eino-ext/blob/03db0f5c5bdf69f798db7ca6418fa499cf86a228/components/model/ark/v2/message_history_test.go#L81-L116) 以一条手工工具结果验证历史还原后的第二次 HTTP 请求。本次沿用逐项核对的思路，让真实目录工具产生两份结果，在 HTTP 请求里检查配对。没有接入图运行时、恢复或历史持久化。
 
+<a name="d03-live-proof"></a>
+
+#### 真实联调时，怎样证明模型发起了查询，应用也把结果交还给它？
+
+**当前实现与证据边界**　查询根目录时，编号 `E1` 由[任务内证据表](../internal/runtime/native/evidence.go#L58)按首次登记顺序分配。一次成功答复中，`answered / complete` 与引用 E1 的 `compose/` 结论说明本次任务有能直接支持该路径的清单。单看 E1 甚至不能确认任务成功。[异常交付](../internal/runtime/native/delivery.go#L47)可能保留已完成轮次的定位，见[生成超时反例](#d03-live-proof-tests)。
+
+**[真实验收已通过](#d03-live-results)**　同一次运行要能串起以下事实。像排查 Go 服务的下游 RPC 一样，业务层组装完请求后还可能遇到编码失败、发送失败或响应超时。
+
+| 核对位置 | 本例需要确认的事实 |
+| --- | --- |
+| [模型回复与分支](../internal/runtime/native/loop.go#L62) | 真实服务在允许自主选择工具的请求后返回有效的 `list_tree` 调用，保存原 ID 供本次内存比对。工具声明或 `doctor` 的强制探测都不能证明这一点 |
+| [实际执行](../internal/runtime/native/tool_round.go#L154)与[整轮写入](../internal/runtime/native/tool_round.go#L113) | 核实工具确实启动，最终返回本次授权下的根目录清单，含 `compose/`。按原 ID 构造消息，整轮成功写入后才能把证据视为可用于下一轮 |
+| [模型请求与响应](../internal/model/generate.go#L24) | 对照实际编码的后续请求，核对原助手调用、每项唯一的同号结果及对应证据。另确认真实服务给出了可解析的后续响应。客户端只能验证可观察到的交互，不能证明模型内部如何使用信息 |
+| [结论核验](../internal/runtime/native/citation.go#L19)与[交付](../internal/runtime/native/delivery.go#L63) | 核实结论引用本次已回填的证据，清单直接列出 `compose/`，证据定位包含指定仓库和完整锁定提交。真实模型可能多轮查证，不能写死两次生成或固定引用 E1 |
+
+**源码对照**　Eino [WithMessageFuture](https://github.com/cloudwego/eino/blob/2a53e467b071335fc9010f829f7a9aae76743668/flow/agent/react/option.go#L151-L162) 用回调收集模型消息与带调用编号的结果。仅作开发参考的 eino-ext [Client.Generate](https://github.com/cloudwego/eino-ext/blob/03db0f5c5bdf69f798db7ca6418fa499cf86a228/libs/acl/openai/chat_model.go#L754-L792) 分开处理请求构造、服务调用、响应转换和错误。WeKnora [buildToolSpanInput](https://github.com/Tencent/WeKnora/blob/3d8a814284a4622f48c9353df37044d3c8265142/internal/agent/act.go#L83-L113) 的敏感分支保留参数键和调用 ID，省去参数值。RepoPilot 在[测试观察点](PROJECT_STRUCTURE.md#live-checks)分阶段核验，用轮次和项序号代替原始调用 ID。没有新增生产回调接口或接入追踪服务。见 [ADR-043](DECISIONS.md#adr-043)。
+
+<a name="d03-live-path"></a>
+
+#### 根目录已经查到了目标，为什么这次任务仍然越权？
+
+**[真实复测](#d03-live-results)定位到第二项的路径写法。** 同轮的第一项查询根目录并取得了清单。第二项用了尾随斜杠。一个非空字符串能通过 [JSON 参数检查](../internal/tools/list_tree_args.go#L19)，仍须通过[目录权限检查](../internal/tools/list_tree_access.go#L27)。尾随斜杠造成空路径段，[validTreePath](../internal/tools/list_tree_access.go#L95) 拒绝该写法，[Execute](../internal/tools/list_tree.go#L105) 在读取前返回 `FORBIDDEN`。不需要 GitHub 返回 403 就能出现此结果。
+
+| 同一个目录在不同位置的写法 | 以 compose 为例 | 能说明什么 |
+| --- | --- | --- |
+| 授权项 | `compose/` | 允许查询该目录及后代，不能证明它存在 |
+| 查位置的工具参数 | `{"path":"."}` | 读父目录，根清单直接列出 `compose/` 就能回答位置 |
+| 查内容的工具参数 | `{"path":"compose"}` | 仅在需要了解目录内部时列出直接子项，不能照抄展示名的末尾斜杠 |
+| 模型结论 | `存在路径「compose/」` | 目录保留标记，必须引用本次已回填的父目录证据 |
+
+**为什么不保留第一项继续回答？** 两个调用已经由同一条助手消息发起。只送第一项会留下无结果的调用，越权项也不能像 `BAD_ARGS` 那样反馈给模型修正。按[状态更新时间表](#d03-state-timing)，两个 ID 已登记，两次执行均已扣减工具预算，第一项的网络读取已经发生。新消息和新证据仍在暂存区，[中途返回](../internal/runtime/native/tool_round.go#L68)使其一起丢弃。本例初始模型与工具预算为 6 / 12，终止时按代码推算为 5 / 10，任务历史仅有用户问题。没有第二次模型请求，交付结果隐藏证据。
+
+**取舍**　按[提示词 v4](../internal/runtime/native/prompt.go#L73)引导模型按问题选择最少的查证步骤。位置问题通常只需一个父目录请求。明确要求列出多个目录时，仍可在同轮发起多项。用提示减少无用调用，由应用照常拒绝非法路径。若先用 `Clean` 修整模型实参，`a/../b` 等原始跳转也会被抹去。用[反例](../cmd/repopilot/ask_replay_test.go#L160)验证提示失效时仍会拒绝整轮。
+
+<a name="d03-visible-root"></a>
+
+#### 询问根目录有哪些文件和目录得到 forbidden，能推断根目录禁止列举吗？
+
+**不能。** 同一提交上查询单项位置成功、询问根目录清单却返回 `failed/forbidden`、退出 5。[授权规则](../repos.lock#L7)允许用 `{"path":"."}` 列出根目录可见的直接子项。未授权条目由[过滤逻辑](../internal/tools/list_tree_access.go#L67)隐藏。可见的 `flow/` 是通往 `flow/agent/react/` 的入口，不代表允许任意读取它的所有后代。
+
+**排查结果**　[根目录回放与真实 GitHub 查询](../internal/source/github/tree_acceptance_test.go#L109)分别通过，均核实 `README.md`、`adk/`、`components/`、`compose/`、`flow/`、`schema/` 六项，未调用模型。非法路径、第二项越权和异常交付的离线对照通过。原 CLI 摘要未记录实际调用或拒绝位置。[路径检查](../internal/tools/list_tree.go#L105)和[数据源拒绝](../internal/source/github/tree.go#L266)都可能触发相同结果，[交付层](../internal/runtime/native/delivery.go#L50)又会隐藏此前的定位。因此原运行的具体原因未知，不能从空证据推断从未读到根目录，也不能把早先的尾随斜杠反例当作本次实参。见 [D03-P31](#d03-p31)。
+
 <a name="d03-principles"></a>
 
 ### 设计思想与原则
@@ -987,6 +1035,8 @@ prepareAsk(dir, args)                       本步只用本地输入
 #### D03-P06 · 用标识符要关联的数据决定查重范围
 
 **已采用并单测**　承接 [D03-P01](#d03-p01) 和 [D03-P03](#d03-p03)。用调用编号在一份完整历史里定位请求，就需要覆盖这份历史的查重范围。只查一轮会漏掉跨轮冲突，共享到进程级会误伤独立任务。若按轮次分组关联，则要连同轮次定位。另一个边界是用途，调用 ID 只能表明结果要回给谁，无法证明两个操作业务等价或某次 HTTP 请求被重试。见[两个同号案例](#d03-id-scope)和[跨轮测试](#d03-task-id-tests)。
+
+**补充反例**　运行时的 [acceptBatch](../internal/runtime/native/call_ids.go#L53) 每轮只看新增调用，必须使用任务级集合。联调观察器在[每次请求](../cmd/repopilot/ask_live_test.go#L315)中都能看到从任务开始到现在的全部调用，每次应从空集合检查。若它也跨请求累计，格式修正重发的一条旧调用就会被错当成新调用。两者都要在任务内查重，输入是增量还是全量决定如何保存已见集合。见[同轮与跨轮反例](#d03-live-results)。
 
 <a name="d03-p07"></a>
 
@@ -1060,7 +1110,7 @@ prepareAsk(dir, args)                       本步只用本地输入
 
 #### D03-P17 · 把已经发生的事实与本次生效的指令分开保存
 
-**已实现并离线验证**　延续 [D03-P11](#d03-p11) 和 [D03-P12](#d03-p12)。上轮使用哪个调用 ID、返回哪份证据，需要在下一轮原样保留。还能否调用工具，要按此刻的余额和修正状态重新判断。把旧指令追加进历史会同时留下两套预算，直接改写共享切片又会让旧请求失真。为每次请求另建切片，付出一次顶层复制的代价。若引入可变消息对象，还要核对嵌套数据的所有权。见[同一任务的两次请求](#d03-prompt)和[保留旧请求的测试](../internal/runtime/native/prompt_test.go#L59)。
+**已实现并离线验证**　延续 [D03-P11](#d03-p11) 和 [D03-P12](#d03-p12)。上轮使用哪个调用 ID、返回哪份证据，需要在下一轮原样保留。还能否调用工具，要按此刻的余额和修正状态重新判断。把旧指令追加进历史会同时留下两套预算，直接改写共享切片又会让旧请求失真。为每次请求另建切片，付出一次顶层复制的代价。若引入可变消息对象，还要核对嵌套数据的所有权。见[同一任务的两次请求](#d03-prompt)和[保留旧请求的测试](../internal/runtime/native/prompt_test.go#L62)。
 
 <a name="d03-p18"></a>
 
@@ -1087,6 +1137,8 @@ prepareAsk(dir, args)                       本步只用本地输入
 #### D03-P21 · 核验结论时明确对象、范围和判断条件
 
 **已采用并离线验证**　沿用 [D02-P17](#d02-p17) 和 [D03-P18](#d03-p18)。确认存在需要找到同一版本、同一父目录下的准确条目。确认缺失还要保证目标在授权范围内且清单完整。“根目录有 `compose/`”与“根目录没有 `compose/`”都含相同路径，关键词命中无法识别判断方向。应用只能为实际验证过的事实背书。见[路径核验实现](#d03-tree-fact)、[对照测试](#d03-tree-fact-tests)与[目录四问](#d03-tree-support-exercise)。
+
+**补充验证**　[同一份根目录清单](#d03-relevance)能证明多个目录存在。检查“所说的路径是否有依据”和“是否回答了所问路径”需要不同输入。前者逐条比对证据，后者还需知道问题目标。对固定验收题，单独断言目标路径和引用即可。这个断言不能泛化为任意问题的相关性或完整性保证。
 
 <a name="d03-p22"></a>
 
@@ -1141,6 +1193,18 @@ prepareAsk(dir, args)                       本步只用本地输入
 #### D03-P30 · 在还能区分两次调用的位置检查配对
 
 **[双调用回放已验证](#d03-ask-replay)**　延续 [D03-P01](#d03-p01)。最终回答可以只引用根目录，无法据此判断子目录结果交给了哪次调用。像核对批量 RPC 的响应一样，在接收方入口同时检查请求编号和业务内容。只比较编号集合会漏掉互换，只比较回答会漏掉未引用的结果。让请求顺序有意区别于编号顺序，还能暴露误排序。逐项检查需要维护独立样例，优先覆盖会丢失关联信息的边界。见[回放设计](#d03-replay-boundary)和[错配实验](#d03-replay-boundary-tests)。
+
+<a name="d03-p31"></a>
+
+#### D03-P31 · 核验需要原值，记录只保留判断所需的信息
+
+**[联调与反例均已验证](#d03-live-results)**　沿用 [D03-P30](#d03-p30) 的逐项核对。原始调用 ID、实参、证据编号和结果正文在内存中比对。测试输出按运行编号、轮次和项序号定位，另给固定工具名、路径类别、结果码、次数和核验结果。第二次联调记录了“第 1 轮第 2 项、尾随斜杠、FORBIDDEN”，据此定位了仅凭计数无法确认的拒绝原因。只记总数会丢失关联，直接打印整份请求再删字段容易遗漏新增内容。最小记录无法还原上游原文，排查时可用[固定样本](#d03-ask-replay)复现，并用敏感标记检查成功与失败输出。见[真实闭环验收讨论](#d03-live-proof)。
+
+<a name="d03-p32"></a>
+
+#### D03-P32 · 传给下一个接口前，先分清标记和参数
+
+**[实际故障与离线反例](#d03-live-path)**　`compose/` 末尾的斜杠在授权清单中表示目录前缀，在目录结果里区分文件与目录。在工具的路径实参中它却会引入一个空段。编写工具说明时，应同时给出如何识别结果和如何发起下次请求。应用仍按原始输入校验，代价是模型写法出错会使本轮终止。如果要接受更多写法，须先明确允许的语法，再核对绝对路径、跳转、空段和越权测试。不能用无条件清理路径来掩盖错误。
 
 <a name="d03-tests"></a>
 
@@ -1335,8 +1399,8 @@ GOPROXY=off RP_LIVE=0 go test -count=1 -v -mod=readonly \
 
 | 专项 | 本次实测 |
 | --- | --- |
-| [保留两次请求](../internal/runtime/native/prompt_test.go#L59) | 6 / 12 变为 5 / 10，结束后重读首轮仍为 6 / 12。两次各有一条 `system`，固定段相同。用户和工具中的伪指令保留在原角色内，入库路径和参数表不进系统消息。 |
-| [无声明](../internal/runtime/native/prompt_test.go#L112)与[启动错误](../internal/runtime/native/prompt_test.go#L136) | 只授权 `schema/` 时，用户提到的 `compose/` 未进入系统消息。无工具也可接收缺证候选。问题无效、携带调用字段、预置旧系统消息、仓库数不对或授权字段缺失时均未请求模型、未扣次数。 |
+| [保留两次请求](../internal/runtime/native/prompt_test.go#L62) | 6 / 12 变为 5 / 10，结束后重读首轮仍为 6 / 12。两次各有一条 `system`，固定段相同。用户和工具中的伪指令保留在原角色内，入库路径和参数表不进系统消息。 |
+| [无声明](../internal/runtime/native/prompt_test.go#L116)与[启动错误](../internal/runtime/native/prompt_test.go#L140) | 只授权 `schema/` 时，用户提到的 `compose/` 未进入系统消息。无工具也可接收缺证候选。问题无效、携带调用字段、预置旧系统消息、仓库数不对或授权字段缺失时均未请求模型、未扣次数。 |
 | [工具开关](../internal/runtime/native/loop_test.go#L35)、[修正收尾](../internal/runtime/native/correction_test.go#L32)和[重试计费](../internal/runtime/native/rate_limit_test.go#L22) | 最后一次生成、工具额度耗尽或修正关闭时提示与选项一致。重试只多扣实际执行次数，不增加历史中的结果条数。 |
 
 **本机协议实验**　临时 `TestD03PromptWire` 通过 D01 适配器向本机 HTTP 模拟模型发请求，使用 D02 注册表和 `list_tree`，目录读取注入本地函数。`GOPROXY=off RP_LIVE=0 go test -mod=readonly -overlay=… -race -count=3 -run '^TestD03PromptWire$' ./internal/runtime/native` 定稿四组各过三轮。测试辅助函数尚未写完时首次编译失败，补齐后用完整包复测。实际发送的系统指令均含根目录、祖先目录及授权不能证明路径存在的说明。
@@ -1624,7 +1688,7 @@ GOPROXY=off RP_LIVE=0 go test -mod=readonly -race -count=20 -cpu=1,4 -shuffle=on
 | 仅交换 `ToolCallID` | 通过。模拟模型按脚本返回候选，交付环节仍可核实证据 | [TestRunLoopHistory](../internal/runtime/native/loop_test.go#L95) 的同参双调用按预期失败。两项都返回 E1，第一条结果的 ID 已变 |
 | 仅交换 `Content` | 通过。候选和证据表都没变 | [TestRunToolRoundListTree](../internal/runtime/native/tool_round_test.go#L99) 的第二项缺参用例按预期失败。第一项本应是 `OK`，却收到 `BAD_ARGS` |
 
-**复测范围**　覆盖前和清理后，`GOPROXY=off RP_LIVE=0 go test -mod=readonly -count=1 -run '^Test(RunLoopHistory|DeliveryOutcomes|AskPromptHistory|RunToolRoundListTree|ToToolResultMessage|RunAsk|ExecuteAsk)$' ./internal/runtime/native ./internal/model ./cmd/repopilot` 均通过。`make verify` 离线通过。[消息数测试](../internal/runtime/native/prompt_test.go#L84)检查模型接口的输入，当时的命令包 HTTP 断言只覆盖一项调用。该实验没有验收端到端配对，后续结果如下。
+**复测范围**　覆盖前和清理后，`GOPROXY=off RP_LIVE=0 go test -mod=readonly -count=1 -run '^Test(RunLoopHistory|DeliveryOutcomes|AskPromptHistory|RunToolRoundListTree|ToToolResultMessage|RunAsk|ExecuteAsk)$' ./internal/runtime/native ./internal/model ./cmd/repopilot` 均通过。`make verify` 离线通过。[消息数测试](../internal/runtime/native/prompt_test.go#L87)检查模型接口的输入，当时的命令包 HTTP 断言只覆盖一项调用。该实验没有验收端到端配对，后续结果如下。
 
 <a name="d03-ask-replay"></a>
 
@@ -1648,6 +1712,56 @@ GOPROXY=off RP_LIVE=0 go test -mod=readonly -race -count=20 -cpu=1,4 -shuffle=on
 | [目录缓存](../internal/source/github/tree_cache.go#L37) · 1 组 | 禁止保留已读取的树。第 4 次请求应取子树却重复取根树，被固定 URL 断言检出 |
 
 **复测**　`GOPROXY=off RP_LIVE=0 go test -mod=readonly -count=1 -v -run '^TestAskReplay$' ./cmd/repopilot` 两组通过。连同原单调用、启动与引用异常用例，命令包专项用 `-race -count=20 -cpu=1,4 -shuffle=on` 通过。六包离线竞态测试、`go vet -mod=readonly ./...`、`make verify` 和 D02 根目录回放通过。D02 真实 GitHub 用例按开关跳过。`make doctor` 缺三项 Chat 配置，未请求真实模型，未验收本人独立讲解。
+
+<a name="d03-live-proof-tests"></a>
+
+**真实闭环验收讨论 · 离线对照**　`f92b956` 上以 `GOPROXY=off RP_LIVE=0`、`-mod=readonly -count=1` 复跑两组现有测试。[TestRunAsk](../cmd/repopilot/ask_command_test.go#L55) 的根目录有据、查证后误引和猜中仍无依据均通过。直接猜中并引用不存在的 E1 时退出 5，答复无证据。[TestDeliveryStopAfterEvidence](../internal/runtime/native/delivery_test.go#L152) 的生成超时、本次无效引用和第二轮越权均通过。前两项失败时保留 E1，越权时隐藏定位。六个用例验证的是验收判断依据。`make doctor` 仍缺三项 Chat 配置，该阶段未执行真实模型验收。随后已完成[独立联调](#d03-live-results)。
+
+<a name="d03-live-results"></a>
+
+#### 真实模型、命令和离线反例分开验收
+
+**范围**　起点 `f92b956`，FR03、FR07。按[方案修订 157](feishu/TECHNICAL_PLAN.md#L833)使用“查询根目录并列出 compose 所在路径”和 `cloudwego/eino@2a53e467b071335fc9010f829f7a9aae76743668`。手册修订 29。测试只输出脱敏摘要。下表每行都是独立任务，次数不跨行相加。GET 指本任务的匿名 GitHub 成功读取。
+
+| 运行 | 模型 POST | 工具执行 | GET | 结果与判断依据 |
+| --- | --- | --- | --- | --- |
+| v3 首次联调 | 1 | 2 | 2 | `failed/forbidden`。已知整轮没有回填，仅凭总数不能还原哪项被拒绝或具体路径 |
+| v3 增加路径类别后复测 | 1 | 2 | 2 | 第一项根目录 `OK`，第二项尾随斜杠 `FORBIDDEN`。第二项未读取子树，结果未进入后续请求。具体路径未记录 |
+| v4 专项联调 | 3 | 1 | 2 | `answered/complete`。只有一轮工具。按[生成循环](../internal/runtime/native/loop.go#L73)和每次生成一次 POST 的断言可推知第二次生成返回的首份候选存在格式问题，第三次生成用于修正。未保存原始候选，无法确定具体格式问题 |
+| v4 指定的实际 CLI | 未采集 | 未采集 | 未采集 | 进程正常退出。`answered/complete`，一条结论、一份根目录定位、零缺口，标准错误与 JSON 的运行编号一致 |
+| v4 全量联调中的 `TestAskLive` | 2 | 1 | 2 | `answered/complete`，未修正格式。模型在 `auto` 下自主请求根目录，原助手消息和同号工具结果通过逐项核对，结论引用对应的锁定提交 |
+
+**本次请求如何变化**　两次成功的观察中，第一次请求只有 `system` 和 `user`。工具收到根目录参数，读取指定提交和根树 `0c8042133737f262f8c767372f5fd8267456ab98`，返回的授权清单有完整一行 `compose/`。第二次请求有四条消息，新增原 `assistant` 调用与对应的 `tool` 结果。需修正格式时第三次仍为四条消息，只改本轮系统要求和工具策略。没有把错误候选加入历史，也没有重新执行目录工具。实际命令输出的结论为 `存在路径「compose/」`，它引用的 `tree` 定位指向 `.` 和上述完整提交。
+
+**真实命令与配置**　原终端 `make doctor` 缺三项 Chat 变量，裸环境显式开启的测试按规则跳过。仅给子进程提供本机已有的三项 Chat 配置后，`make doctor` 离线检查通过。先执行 [TestAskLive](../cmd/repopilot/ask_live_test.go#L29) 专项，再执行 [指定的 `go run ./cmd/repopilot ask` 命令](../README.md#ask-cli)。依照[联调约定](feishu/TECHNICAL_PLAN.md#L1488)运行 `RP_LIVE=1 go test -count=1 -v ./...`，六包通过，`TestAskLive` 和 D02 的 `TestListTreeLive` 均明确显示通过。没有导出调用 ID、实参、密钥或会话原文。通过只能证明这几次可观察的交互，不能保证每次生成都遵守提示。
+
+**改动与回归**　[提示词测试](../internal/runtime/native/prompt_test.go#L34)先在 v3 上发现缺少调用建议。v4 区分展示名与查询实参，仅在允许工具时加入定位建议。授权、工具策略、协议和多调用能力不变。[同轮越权回放](../cmd/repopilot/ask_replay_test.go#L160)用合成的 `.` 和 `compose/` 参数复现拒绝，调整前后均只发生一次模型请求和两次目录相关 GET，退出 5，零结论、零定位。它演示同类错误，不据此推断真实第二项的目录名。
+
+**验收代码也要有反例。** [多轮对照](../cmd/repopilot/ask_proof_test.go#L16)使用四次固定生成、三次同目录工具执行、两次 GET 和一份证据，最后一次是禁用工具的格式修正。[错配检查](../cmd/repopilot/ask_proof_test.go#L56)拒绝强制调用、原调用改号、结果错号、清单变更、证据改号、少填和多填。[诊断测试](../cmd/repopilot/ask_proof_test.go#L102)核对固定类别，缺少请求副本或 GitHub 携带认证头均禁止转发。
+
+**审查后的补测**　如果原请求和回填一起重号，单看第 i 项与第 i 条结果仍能匹配。绕过生产预检构造[同轮与跨轮重号](../cmd/repopilot/ask_proof_test.go#L151)，原观察器两例均漏检。[每次扫描完整历史](../cmd/repopilot/ask_live_test.go#L313)时从空集合核对一次，两个反例均被检出，下一次 POST 重发相同历史仍合法。生产[任务级查重](../internal/runtime/native/call_ids.go#L53)未改变。这条测试专用断言在全量联调后补入，使用离线反例验证。
+
+**离线回归**　[双调用回放](#d03-ask-replay)两组通过。命令、观察器、回放和提示词专项 `-race -count=20 -cpu=1,4 -shuffle=on` 通过。六包 `go test -mod=readonly -race -count=1 ./...`、`go vet -mod=readonly ./...` 和 `make verify` 分别通过。离线设置 `GOPROXY=off RP_LIVE=0`，联网测试的跳过不计入真实验收。本人独立讲解仍待完成。
+
+<a name="d03-ask-env"></a>
+
+**新终端查询 flow 提示缺少模型配置**　上次联调只向验收子进程注入了三项变量，无法改变另一个终端的环境。保留本地 `.env`、在进程环境中移除这三项后，`go run ./cmd/repopilot ask` 复现缺少变量和 `exit status 2`。[chatConfigFromEnv](../cmd/repopilot/config.go#L11) 通过 `os.Getenv` 取值，[executeAsk](../cmd/repopilot/ask.go#L30) 在装配模型和工具之前返回，此时尚未查询目录。
+
+**处理与复测**　[使用教程](../README.md#usage)分开说明首次填写配置与新终端加载。对自己维护的可信配置，用 `source` 设置当前 shell 变量，用 `export` 让随后启动的进程继承。直接取 README 中的命令，在没有预先导出 Chat 变量的 zsh 和 Bash 下分别通过 `make doctor`。在同一 zsh 会话实际查询 Eino 锁定提交的 `flow`，进程退出 0，答复为 `answered/complete`，结论 `存在路径「flow/」` 引用一份根目录证据，提交与输入一致，零缺口。Bash 仅做离线配置检查。未变更程序配置行为或私有配置文件。
+
+<a name="d03-oral-checks"></a>
+
+**独立讲解核对 · 离线**　复跑[同轮两项与状态](../internal/runtime/native/tool_round_test.go#L24)、[中止后保留上一轮](../internal/runtime/native/tool_round_test.go#L197)、[修正预算](../internal/runtime/native/correction_test.go#L165)、[模型请求历史](../internal/runtime/native/loop_test.go#L35)、[交付分支](../internal/runtime/native/delivery_test.go#L22)、[双调用回放](#d03-ask-replay)和[第二项越权](../cmd/repopilot/ask_replay_test.go#L160)等用例，均通过。未重新请求真实模型。
+
+**固定问题与三份候选**　用临时 `go test -overlay` 在命令包中复用内存传输替身和已锁定的提交、根树样本。问题始终要求查询 `compose`。首轮一次 `list_tree` 查根目录，核对第二次模型请求的四条消息和含六个可见项的 E1。最后一次响应固定引用 E1，`unknowns` 为空，只替换标准句中的路径。以下结果来自 `runCLI`，临时用例已清理。
+
+| 候选路径 | 交付结果 | 结论数 / 缺口数 | 是否满足指定问题的路径要求 |
+| --- | --- | --- | --- |
+| `compose/` | `answered/complete` | 1 / 0 | 是 |
+| `flow/` | `answered/complete` | 1 / 0 | 否，路径真实但答非所问 |
+| `missing/` | `abstained/insufficient_evidence` | 0 / 1 | 否，E1 未列出该项 |
+
+三组均退出 0。退出码只能区分运行结果类别，[固定问题的目标](#d03-relevance)须单独核对。这是受控反例，不能推断真实模型出错的频率。
 
 <a name="d03-learning"></a>
 
@@ -2208,6 +2322,68 @@ GOPROXY=off RP_LIVE=0 go test -mod=readonly -race -count=20 -cpu=1,4 -shuffle=on
 **正确答案**　在放行第二次模型响应前，检查实际请求中原始调用和两条工具消息的数量、顺序、ID、状态、证据目录与可见项。固定预期为 `call_001 → . → E1` 和 `call_002 → compose → E2`，每个 ID 各有且仅有一条结果。
 
 **注意事项**　交换 ID 后编号集合仍然相同。只交换正文时 ID 仍然正确。两类错误都要能检出，见[错配实验](#d03-replay-boundary-tests)。无需让最终答案为每次调用各写一条结论。
+
+<a name="d03-live-proof-exercise"></a>
+
+#### 82. 最终答复中有 E1，能证明模型主动发起了工具调用吗？
+
+**正确答案**　单看 E1 不能。它是应用分配的证据编号。还需确认真实模型在可自主选择的条件下返回了 `list_tree`，应用执行了对应调用，结果进入下一次请求，最终结论通过目录和版本核验。
+
+**注意事项**　后续生成超时仍可能保留 E1。模型直接猜出正确路径或仅在输出中写出 E1，均不能通过验收。
+
+#### 83. 在哪些位置观察请求、执行和回填？
+
+**正确答案**　在模型响应中确认原始调用，在运行时核对工具执行、返回值与整轮写入，在实际发出的模型请求中核对原助手调用和同号结果，再检查后续响应及最终答复。见[逐层核对表](#d03-live-proof)。
+
+**注意事项**　每个观察点的结论都有边界。运行时历史正确时，适配层仍可能发错编号。即使构造了正确的请求，发送也可能失败。
+
+#### 84. 只记录调用次数能证明严格配对吗？
+
+**正确答案**　不能。按每个原始 ID 检查对应结果恰好一条，再核对顺序、目录和证据内容。即使只有一项，也要确认结果 ID 与请求一致。
+
+**注意事项**　两份结果互换后数量仍然相等。同一调用内部重试允许多次执行，仍只回填一条最终结果。之后重发完整历史时，同一条记录再次出现不等于重复追加。
+
+#### 85. 怎样保留验收依据又不泄露敏感信息？
+
+**正确答案**　在内存中用原值完成严格比对，只输出预先选定的安全字段。可为每个原始调用分配本次任务内的代号，同一调用的各阶段沿用该代号。
+
+**注意事项**　代号只供诊断，发送给模型时必须保留原 ID。成功和失败路径都不记录密钥、请求头、完整会话、原始实参、工具正文或上游原始错误。截短原文仍可能泄露开头的敏感信息。
+
+<a name="d03-oral"></a>
+
+#### 86. 从 ask 启动到最终交付，哪些信息要随任务延续？
+
+**正确答案**　[命令层](../cmd/repopilot/ask.go#L24)校验参数、匹配锁定版本、装配模型及注册表。[Run](../internal/runtime/native/runtime.go#L72) 为一次提问建立独立授权、历史、编号集合、预算和证据表。首个请求带 `system` 与 `user`，工具声明和策略单独传入。工具按授权和原始参数调用读取器，缓存未命中才去 GitHub。整轮完成后保留一条含全部调用的原始助手消息，每个调用按原 ID 配一条 `tool` 消息。下一次请求在完整历史前加本轮 `system`。正常停止且无调用时先解析候选，再核对引用和目录事实，最后由应用生成状态和证据定位，CLI 分开输出 JSON 与诊断。
+
+**注意事项**　`ToolCallID` 配对调用与结果，证据编号配对结论与材料。工具余额为零仍可用剩余模型请求回答，最后一次生成禁用工具。生成失败、取消、截断与禁止访问有各自的终止条件。[结论有依据](#d03-relevance)、[后续请求确实携带依据](#d03-live-proof)和回答切题需要分别核对。
+
+#### 87. 同轮首项查到目录，第二项失败时，哪些状态已经生效？
+
+**正确答案**　[整批预检](../internal/runtime/native/tool_batch.go#L87)通过即登记所有调用 ID，每次实际执行前消耗一次工具额度。第二项返回 `BAD_ARGS` 时原调用与两条结果一起进入历史，首项证据转为正式证据。预算充分时，模型可以用新 ID 发起修正调用，也可以直接作答。第二项返回 `FORBIDDEN` 时立即停止，丢弃整轮暂存消息和新增证据，未启动的后续项不扣工具额度。此前完整轮次的记录在任务内部保持原状，越权答复不展示任何定位。
+
+**注意事项**　一次参数修正机会由同一任务共享，在下一批工具真正启动时消耗。超时或限流的内部重试沿用原调用 ID。目录读取已发生不代表结果已正式登记，缓存命中也不能替代回填。见[四类状态的更新时间](#d03-state-timing)和[两种失败的对照](#d03-state-exercise)。
+
+#### 88. 已有 E1，余下五次执行额度，新一批三个请求在第二项越权，会留下什么？
+
+**正确答案**　设上一轮已登记 `call_001`。本轮通过预检，`call_002`、`call_003`、`call_004` 一起登记。第一项得到与 E1 不同的新材料，暂存 E2。第二项返回 `FORBIDDEN`，第三项不启动。剩余工具额度为 5 − 2 = 3，四个调用 ID 都在集合中。历史保持上一轮结束时的样子，本轮原始助手请求和工具消息一条也不追加。正式证据表仍只有 E1。停止生成，用户收到 `failed/forbidden` 和空定位，退出 5。
+
+**注意事项**　登记表证明请求已接纳，不能用其长度推算执行次数。已经发生的执行要扣费，未交给模型的 E2 不能参与引用，旧 E1 在任务内仍存在也不能在越权时公开。见[三项中止测试](../internal/runtime/native/tool_round_test.go#L197)及[失败交付](../internal/runtime/native/delivery.go#L47)。题中 ID 为教学别名。
+
+<a name="d03-review"></a>
+
+### 日终复盘
+
+**目标与结果**　D03 的 FR03、FR07 用一次真实的目录查证连接了 D01 的模型通信和 D02 的工具执行。基线 `ad8b1a3` 到 `f92b956` 加上本次工作区的提示词 v4 和验收代码，完成[双调用回放](#d03-ask-replay)、[真实专项和 CLI](#d03-live-results)、异常测试与[本人独立讲解](#d03-oral)。收尾离线复跑 `make verify` 与六包 `go test -mod=readonly -race -count=1 ./...` 通过。真实结果沿用已记录的各次运行，未把离线重跑算作新的真实联调。
+
+**最影响正确性的选择**　同一批中，首项产生目录后第二项可能拒绝。若边执行边把消息和证据写进正式历史，下一次生成就可能只看见半轮请求。若一并撤销额度和 ID，又会掩盖实际发生过的尝试。按[四种状态所代表的事实](#d03-state-timing)分开写入，才既能处理参数错误，又能在越权时安全中止。代价是需要暂存和额外的中止测试。
+
+**暴露问题的反例**　根目录已经列出 `compose/`，继续把带尾斜杠的展示名用作参数仍会拒绝整轮。v4 提醒先查父目录，不改权限规则。两次真实观察均成功，仍不能断言任意提问都能定位。另一次“列出全部根目录”失败缺少逐项记录，原因保持未知。今后保留脱敏的失败阶段和路径类别，避免从状态码猜测参数。新终端缺少环境变量的故障已补[加载与复测步骤](../README.md#usage)。
+
+**验证方法的变化**　两次相同请求会共享 E1，光看答案无法发现交换结果。回放改用可区分的两份清单，在下一次模型请求上逐项比较。观察器也曾漏过原调用和结果一起重号，补充[同轮和跨轮反例](#d03-live-results)后检出。问 `compose` 答 `flow/` 仍能通过事实核验，后续要继续[单独核对目标](#d03-oral-checks)。
+
+**暂缓与下一步**　当前只证明授权清单内的路径。要定位函数，D04 先补固定版本、授权文件和行号引用。多项串行会累加延迟，D05 再用慢调用、取消、重复查询及竞态测试评估调度与无进展检测。没有长期会话或超长历史的实测需求前，保留完整轮次并限制步数，暂不压缩上下文。
+
+**协作回顾**　计划 5 小时，实际投入未计时。AI 分步实现、补测和整理图文，开发者参与取舍、核对分支、在本机复现查询并独立讲解。返工集中在提示词、观察器和配置教程。独立复写完整循环未验证。下次先设计能识别“答对但没查”和“查对但没答”的对照，再扩展工具。
 
 <a name="d02"></a>
 

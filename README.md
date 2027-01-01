@@ -2,13 +2,15 @@
 
 开源工程实践助手，面向希望核实依赖行为的 Go 开发者。比如两个参数都是 string，即使传反也能编译。RepoPilot 的目标是从固定版本的定义、调用点和测试核对实参含义，给出可回读的依据，缺少上下文时指出未知项。
 
+**使用教程**　[首次配置](#usage) · [新开终端后查询 flow](#run-ask) · [输出与退出码](#ask-cli) · [真实模型验收](#ask-live)
+
 **读当前代码**　[项目结构与职责边界](docs/PROJECT_STRUCTURE.md) · [跟一次 ask 查目录](docs/PROJECT_STRUCTURE.md#ask) · [按模块找源码](docs/PROJECT_STRUCTURE.md#modules) · [离线验证调用链](docs/PROJECT_STRUCTURE.md#checks)
 
 **D01 已完成。** `doctor` 已通过本地仓库清单检查，真实模型也通过了普通文本和按名调用 `list_tree` 两项探测。第二份配置只用本地 HTTP 模拟验证。`doctor` 仅检查调用请求，不执行工具。详见[验收记录](docs/PROGRESS.md#d01-live-probes)。
 
 **D02 已完成。** `list_tree` 已通过 Eino 锁定提交的 [GitHub 根目录真实验收](docs/PROGRESS.md#d02-live)和[脱敏回放](docs/PROGRESS.md#d02-replay)。子目录查询和[目录树缓存](docs/PROGRESS.md#d02-cache-tests)已用本地 HTTP 服务验证。
 
-**D03 进行中。** `ask` 已接通原生 ReAct 循环和 `list_tree`。[命令入口离线测试](docs/PROGRESS.md#d03-ask-cli-tests)和[同轮两次调用的端到端脱敏回放](docs/PROGRESS.md#d03-ask-replay)已通过。真实模型闭环和本人独立讲解仍待验收。
+**D03 已完成。** `ask` 已接通原生 ReAct 循环和 `list_tree`。[命令入口离线测试](docs/PROGRESS.md#d03-ask-cli-tests)、[双调用脱敏回放](docs/PROGRESS.md#d03-ask-replay)和[真实模型闭环](docs/PROGRESS.md#d03-live-results)分别通过。[本人独立讲解与复盘](docs/PROGRESS.md#d03-review)已完成。
 
 [工程学习笔记](docs/architecture/README.md) · [D01 从查询根目录读懂工具调用](docs/architecture/v0.1/D01/README.md) · [D01 复盘与闭卷练习](docs/architecture/v0.1/D01/review.md) · [D02 详细工具调用图](docs/architecture/v0.1/D02/README.md#sequence) · [D02 独立报告](docs/architecture/v0.1/D02/review.md)
 
@@ -29,9 +31,66 @@ make verify
 - `verify` 检查协作文件、锁清单基本结构、已暂存和未暂存的 Git 差异，调用 `make test`。已有 Go 包时执行 `RP_LIVE=0 go test ./...`，失败会中止检查。`[no test files]` 表示该包尚无测试文件。
 - `make doctor` 仅离线检查 D01 三个环境变量是否非空。缺少时列出变量名并非零退出，不影响 D00。即使返回成功也不能证明模型支持工具调用。
 
+<a name="usage"></a>
+
+## 使用教程
+
+以下命令适用于 macOS 的 zsh 和 Linux 的 Bash。请在 RepoPilot 仓库根目录运行，当前目录应有 `go.mod`、`Makefile` 和 `repos.lock`。**已有填好的 `.env` 时，直接从[第 2 步](#run-ask)开始。**
+
+### 1. 首次配置模型
+
+仅在还没有 `.env` 时，从模板创建本地文件。用编辑器填写配置，避免把密钥写进终端历史。
+
+```sh
+test -f .env || cp .env.example .env
+chmod 600 .env
+nano .env
+```
+
+在文件中找到下面三项，换成同一模型服务提供的实际值。每行一个赋值，等号两侧不留空格。使用英文单引号可避免 shell 展开值中的 `$` 等字符。
+
+```dotenv
+RP_CHAT_BASE_URL='https://example.invalid/compatible-mode/v1'
+RP_CHAT_MODEL='替换为模型名称'
+RP_CHAT_KEY='替换为该服务的密钥'
+```
+
+示例地址不可用。基地址保留服务商要求的路径前缀，去掉末尾的 `/chat/completions`。模型需支持原生工具调用。`.env` 已由 Git 忽略，请勿提交或分享。使用 nano 时，按 Ctrl+O、回车保存，按 Ctrl+X 退出。
+
+<a name="run-ask"></a>
+
+### 2. 在当前终端加载配置并检查
+
+**每次新开终端或修改 `.env` 后，重新执行下面这组命令。** `source` 会执行文件中的 shell 语句，只加载自己维护且可信的 `.env`。下面只显式导出 Chat 所需的三项变量。
+
+```sh
+source ./.env &&
+  export RP_CHAT_BASE_URL RP_CHAT_MODEL RP_CHAT_KEY &&
+  make doctor
+```
+
+看到 `变量已设置，未请求模型` 后，在**同一终端**继续。这个检查不联网，只确认三项变量非空。首次接入或切换模型时，可先用 `go run ./cmd/repopilot doctor` 真实探测文本和工具调用能力，可能产生费用。日常提问无需重复探测。
+
+### 3. 查询 Eino 根目录中的 flow
+
+`ask` 会请求真实模型，可能产生费用。模型请求目录工具且授权通过时，应用会匿名访问 GitHub。运行命令无需设置测试开关 `RP_LIVE=1`。
+
+```sh
+go run ./cmd/repopilot ask \
+  --repo cloudwego/eino \
+  --ref 2a53e467b071335fc9010f829f7a9aae76743668 \
+  "查询根目录并列出 flow 所在路径"
+```
+
+查证成功时，检查 JSON 中的 `status` 为 `answered`、`stop_reason` 为 `complete`，结论包含 `flow/`。结论引用的 `tree` 证据应指向根目录 `.` 和命令中的完整 SHA。后续可以直接换问题，保留同一组仓库和提交参数。
+
+**如果提示缺少三项变量并显示 `exit status 2`**，说明程序在创建模型客户端前就停止了。[配置读取函数](cmd/repopilot/config.go#L11)只读取进程环境，不会自动加载 `.env`。单独执行 `source` 也可能只设置了 shell 内部变量。请核对当前目录、配置文件中的变量名和非空值，再完整执行第 2 步。不要打印密钥排查。
+
+<a name="ask-cli"></a>
+
 ## D03 用 ask 查证目录
 
-在仓库根目录运行。先按下方开发配置设置 `RP_CHAT_BASE_URL`、`RP_CHAT_MODEL`、`RP_CHAT_KEY`。此命令会请求真实模型，可能产生费用。模型请求列目录且授权通过时，工具会查询 GitHub。每次提问独立运行，最多生成 6 次、执行工具 12 次，默认总时限 120 秒。不会额外运行 `doctor`。
+按[使用教程](#run-ask)加载配置后，可以在同一终端查询 `compose`。每次提问独立运行，最多生成 6 次、执行工具 12 次，默认总时限 120 秒。不会额外运行 `doctor`。
 
 ```sh
 go run ./cmd/repopilot ask \
@@ -67,7 +126,19 @@ RP_LIVE=0 go test -count=1 -v -run '^TestAskReplay$' ./cmd/repopilot
 - 先查根目录，再查 `compose`。提交、根树和子树各读取一次，两条结果分别携带 `E1` 和 `E2`。
 - 连查两次根目录。提交和根树各读取一次，按助手给出的 `call_002`、`call_001` 顺序返回两条结果，共用 `E1`。
 
-提交和根树沿用 D02 的脱敏响应。子树样本按锁定提交的 Git 目录元数据构造，只含文件名、类型、模式和对象编号。换版本时需一起复核树编号、授权和预期清单。真实模型是否会主动查证仍需单独验证。
+提交和根树沿用 D02 的脱敏响应。子树样本按锁定提交的 Git 目录元数据构造，只含文件名、类型、模式和对象编号。换版本时需一起复核树编号、授权和预期清单。
+
+<a name="ask-live"></a>
+
+### 单独验收真实模型的自主查证
+
+先设置上面的三项 Chat 环境变量。下面的命令会向模型服务发送问题和获准展示的工具结果，也会匿名请求 GitHub，可能产生费用。只为本次测试开启联网。
+
+```sh
+RP_LIVE=1 go test -count=1 -v -run '^TestAskLive$' ./cmd/repopilot
+```
+
+[TestAskLive](cmd/repopilot/ask_live_test.go#L29) 使用同一个问题和锁定提交。它核对模型在 `auto` 下发起调用、工具实际执行、下一次请求携带配对的原始调用和目录证据、最终结论引用该证据。直接猜中仍失败。测试只输出轮次、路径类别、结果码和核验摘要。未开启或缺配置时显示 `SKIP`，只有该用例显示 `PASS` 才算通过。联调失败不会改用固定样本。
 
 ## D02 根目录验收
 
@@ -93,7 +164,7 @@ RP_LIVE=1 go test -count=1 -v -run '^TestListTreeLive$' ./internal/source/github
 
 项目内包统一使用 `xunznux.top/repopilot` 作为导入前缀。本地开发直接使用仓库根目录的 [go.mod](go.mod)，无需配置 DNS。按模块路径远程安装前，需在个人域名上配置指向实际 Git 仓库的 HTTPS `go-import` 元数据，详见 [ADR-003](docs/DECISIONS.md)。
 
-[.env.example](.env.example) 列出各阶段变量。用本机安全方式向启动进程导出变量，项目不会自动加载 `.env`。不要把凭据粘贴到聊天、终端命令历史或版本库。
+[.env.example](.env.example) 列出各阶段变量。按[使用教程](#usage)向启动进程导出变量，项目不会自动加载 `.env`。不要把凭据粘贴到聊天、终端命令历史或版本库。
 
 D01 需要 `RP_CHAT_BASE_URL`、`RP_CHAT_MODEL`、`RP_CHAT_KEY`。所选服务须支持原生 tools 及按名称强制选择函数。
 
